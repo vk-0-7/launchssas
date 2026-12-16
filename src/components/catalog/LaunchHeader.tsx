@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   RiAddLine,
   RiUser3Line,
-  RiNotification3Line,
   RiDashboardLine,
   RiBox3Line,
   RiBarChartBoxLine,
@@ -16,6 +15,7 @@ import {
 } from "react-icons/ri";
 import { useEffect, useId, useRef, useState } from "react";
 import { authClient } from "~/lib/auth-client";
+import { NotificationBell } from "./NotificationBell";
 
 export function LaunchHeader({ home = false }: { home?: boolean }) {
   const { data: session } = authClient.useSession();
@@ -102,23 +102,14 @@ export function LaunchHeader({ home = false }: { home?: boolean }) {
         {action}
       </Link>
       <div className="header-notifications" ref={notificationPanel}>
-        <button
-          type="button"
-          className="notification-button"
-          aria-label="Notifications"
-          aria-expanded={notifications}
-          onClick={() => {
+        <NotificationBell
+          open={notifications}
+          onToggle={() => {
             setAccountOpen(false);
             setNotifications(!notifications);
           }}
-        >
-          <RiNotification3Line />
-        </button>
-        {notifications && (
-          <div className="alerts" role="status">
-            No new notifications
-          </div>
-        )}
+          onNavigate={() => setNotifications(false)}
+        />
       </div>
       <div className="header-account" ref={accountPanel}>
         <button

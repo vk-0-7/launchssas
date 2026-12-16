@@ -105,6 +105,12 @@ Every published launch has a public page at `/products/<id>` that anyone can ope
 
 Upvotes are stored one per person per product in `lms_product_vote`, and the catalog listing's `score` is the vote count that ranks the homepage. Repeated or simultaneous clicks count once. Comments are stored in `lms_product_comment` and limited to 1,000 characters, 5 per person per 10 minutes and 50 per day. The comment's author or the product's maker can delete it. Comment authors show by name only, never by email. Until a paid launch is confirmed, only its maker can open its page, which shows a "Only you can see this page" notice. Apply the migration with `pnpm db:setup`.
 
+#### Replies and notifications
+
+Comments can be replied to, one level deep. A reply to a reply joins the same thread, and the person replied to is the one notified. Deleting a comment deletes its replies. The **Discussion** count includes replies.
+
+The header bell shows notifications stored in `lms_notification`. The maker is notified about upvotes, comments and replies on their launch. A comment's author is notified about replies to it. Nobody is notified about their own actions, and nobody gets two notifications for the same event. Each person's upvote notifies the maker once. Removing the upvote withdraws an unread notification, and upvoting again doesn't add another. The bell polls every 60 seconds while the tab is visible. Opening it marks everything read, and each item links to the product or the exact comment (`#comment-<id>`). Notifications are in-app only; no email is sent. Apply the migration with `pnpm db:setup`.
+
 ### Sidebar advertising
 
 Both ad slots are 220 × 200 CSS pixels and link to `/dashboard/ads/new?slot=left` or `slot=right`. The authenticated form reuses OpenAI extraction, accepts an optional logo, previews the ad and requires explicit consent to automatic weekly renewal. Placements rotate every 20 seconds when more than one paid ad uses a sidebar.

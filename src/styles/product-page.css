@@ -315,16 +315,74 @@
 .comment-list {
   display: grid;
 }
-.comment-list li {
+.comment-thread {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.comment {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr) auto;
   gap: 12px;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
+  border-radius: 10px;
+  scroll-margin-top: 90px;
+}
+.comment:target {
+  background: #fff7ef;
+  box-shadow: 0 0 0 8px #fff7ef;
 }
 .comment-list .comment-avatar {
   width: 34px;
   height: 34px;
+}
+.comment-replies {
+  display: grid;
+  gap: 14px;
+  margin: 14px 0 0 17px;
+  padding-left: 27px;
+  border-left: 2px solid #eef0f4;
+}
+.comment-replies .comment {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.comment-replies .comment-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+.comment-reply {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 2px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--copy);
+}
+.comment-reply svg {
+  font-size: 14px;
+}
+.replying-to {
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.replying-to strong {
+  color: #323b4e;
+  font-weight: 600;
+}
+.comment-form div > span {
+  display: flex;
+  gap: 8px;
+}
+.launch-page .comment-form .comment-cancel {
+  background: transparent;
+  color: var(--copy);
+}
+.launch-page .comment-form .comment-cancel:hover {
+  background: #f1f3f7;
+  color: #141927;
 }
 .comment-meta {
   display: flex;
@@ -368,6 +426,10 @@
 }
 
 @media (max-width: 590px) {
+  .comment-replies {
+    margin-left: 10px;
+    padding-left: 14px;
+  }
   .product {
     padding: 18px 8px 0;
     gap: 18px;

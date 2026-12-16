@@ -21,6 +21,8 @@ model User {
   sessions      Session[]
   votes         ProductVote[]
   comments      ProductComment[]
+  notifications Notification[]   @relation("NotificationRecipient")
+  actions       Notification[]   @relation("NotificationActor")
 
   @@map("user")
 }
@@ -129,6 +131,8 @@ model ProductLaunch {
   votes      ProductVote[]
   comments   ProductComment[]
 
+  notifications Notification[]
+
   @@index([userId, createdAt])
   @@index([website, createdAt])
   @@map("lms_product_launch")
@@ -155,8 +159,14 @@ model ProductComment {
   product   ProductLaunch @relation(fields: [productId], references: [id], onDelete: Cascade)
   user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  parentId      String?
+  parent        ProductComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies       ProductComment[] @relation("CommentReplies")
+  notifications Notification[]
+
   @@index([productId, createdAt])
   @@index([userId, createdAt])
+  @@index([parentId])
   @@map("lms_product_comment")
 }
 
@@ -182,4 +192,26 @@ model AdBooking {
   @@index([userId, createdAt])
   @@index([status, paidUntil])
   @@map("lms_ad_booking")
+}
+
+model Notification {
+  id        String          @id @default(cuid())
+  userId    String
+  actorId   String
+  productId String
+  commentId String?
+  /// "upvote" | "comment" | "reply"
+  type      String
+  /// Stops duplicates, e.g. "upvote:<product>:<actor>".
+  dedupeKey String?         @unique
+  readAt    DateTime?
+  createdAt DateTime        @default(now())
+  user      User            @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor     User            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  product   ProductLaunch   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  comment   ProductComment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@map("lms_notification")
 }

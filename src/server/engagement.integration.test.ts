@@ -149,6 +149,122 @@ describe.skipIf(!database)("upvotes and comments", () => {
     );
   });
 
+  it("threads replies one level deep and deletes them with their parent", async () => {
+    const top = await engagement.addComment(
+      productId,
+      maker,
+      "Ask me anything",
+    );
+    if (!top.ok) throw new Error("comment failed");
+    const reply = await engagement.addComment(
+      productId,
+      fan,
+      "Q1",
+      top.comment.id,
+    );
+    if (!reply.ok) throw new Error("reply failed");
+    expect(reply.comment.parentId).toBe(top.comment.id);
+    // A reply to a reply joins the same thread.
+    const nested = await engagement.addComment(
+      productId,
+      maker,
+      "A1",
+      reply.comment.id,
+    );
+    if (!nested.ok) throw new Error("nested reply failed");
+    expect(nested.comment.parentId).toBe(top.comment.id);
+    expect(await engagement.addComment(productId, fan, "x", "missing")).toEqual(
+      { ok: false, reason: "parent_not_found" },
+    );
+    const before = (await listing()).comments;
+    expect(
+      await engagement.deleteComment(productId, top.comment.id, maker),
+    ).toBe("deleted");
+    expect((await listing()).comments).toBe(before - 3);
+    expect(
+      await db.productComment.count({
+        where: { id: { in: [reply.comment.id, nested.comment.id] } },
+      }),
+    ).toBe(0);
+  });
+
+  it("notifies the maker and the person replied to, never yourself", async () => {
+    await db.notification.deleteMany({ where: { productId } });
+    const notices = (userId: string) =>
+      db.notification.findMany({
+        where: { userId, productId },
+        select: { type: true, actorId: true },
+        orderBy: { createdAt: "asc" },
+      });
+    // Maker commenting on their own launch: nobody is notified.
+    const own = await engagement.addComment(productId, maker, "Launch day!");
+    if (!own.ok) throw new Error("comment failed");
+    expect(await db.notification.count({ where: { productId } })).toBe(0);
+    // Fan replies to the maker: the maker gets one "reply", not two notices.
+    await engagement.addComment(productId, fan, "Congrats", own.comment.id);
+    expect(await notices(maker)).toEqual([{ type: "reply", actorId: fan }]);
+    // A third person replies to the fan: the fan gets "reply", the maker "comment".
+    const third = "eng-third-" + run;
+    await db.user.create({
+      data: { id: third, email: third + "@example.invalid" },
+    });
+    const fanComment = await engagement.addComment(productId, fan, "Love it");
+    if (!fanComment.ok) throw new Error("comment failed");
+    await engagement.addComment(
+      productId,
+      third,
+      "Same",
+      fanComment.comment.id,
+    );
+    expect(await notices(fan)).toEqual([{ type: "reply", actorId: third }]);
+    expect((await notices(maker)).map((n) => n.type)).toEqual([
+      "reply",
+      "comment",
+      "comment",
+    ]);
+    await db.user.delete({ where: { id: third } });
+  });
+
+  it("tells the maker about an upvote once, and withdraws it if unread", async () => {
+    await db.notification.deleteMany({ where: { productId } });
+    const upvotes = () =>
+      db.notification.count({ where: { productId, type: "upvote" } });
+    await engagement.setVote(productId, fan, false);
+    for (let i = 0; i < 3; i++) {
+      await engagement.setVote(productId, fan, true);
+      await engagement.setVote(productId, fan, true);
+    }
+    expect(await upvotes()).toBe(1);
+    await engagement.setVote(productId, fan, false);
+    expect(await upvotes()).toBe(0);
+    await engagement.setVote(productId, fan, true);
+    await engagement.markNotificationsRead(maker);
+    await engagement.setVote(productId, fan, false);
+    await engagement.setVote(productId, fan, true);
+    expect(await upvotes()).toBe(1);
+    // The maker's own upvote never notifies them.
+    await engagement.setVote(productId, maker, true);
+    expect(await upvotes()).toBe(1);
+  });
+
+  it("lists notifications with names, never emails, and marks them read", async () => {
+    await engagement.addComment(productId, fan, "Ping for the list");
+    const feed = await engagement.listNotifications(maker);
+    expect(feed.unread).toBeGreaterThan(0);
+    expect(feed.items[0]).toMatchObject({
+      type: "comment",
+      read: false,
+      product: { id: productId, name: "Engagement Test" },
+      excerpt: "Ping for the list",
+    });
+    expect(JSON.stringify(feed)).not.toContain("@example.invalid");
+    expect(await engagement.listNotifications(fan)).toMatchObject({
+      unread: 0,
+    });
+    await engagement.markNotificationsRead(maker);
+    expect((await engagement.listNotifications(maker)).unread).toBe(0);
+  });
+
   it("removes a deleted user's votes and comments", async () => {
     const before = await db.productComment.count({ where: { productId } });
     await db.user.delete({ where: { id: other } });

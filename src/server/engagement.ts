@@ -3,18 +3,24 @@ import { db } from "~/server/db";
 
 export const COMMENT_MAX_LENGTH = 1000;
 export const commentBody = z.string().trim().min(1).max(COMMENT_MAX_LENGTH);
+export const commentId = z.string().regex(/^[a-z0-9]{1,40}$/i);
 
 const MINUTE = 60 * 1000;
-/** [window, max comments per user in that window] */
+/** [window, max comments per user in that window], replies included. */
 const COMMENT_LIMITS = [
   [10 * MINUTE, 5],
   [24 * 60 * MINUTE, 50],
 ] as const;
 
+const upvoteKey = (productId: string, actorId: string) =>
+  `upvote:${productId}:${actorId}`;
+
 /**
  * Adds or removes one user's upvote. The catalog listing's score is the vote
  * count; it only moves when a vote row is actually inserted or deleted, so
  * repeated or concurrent requests can't double count.
+ * The maker is told once per person: voting again after removing a vote
+ * doesn't notify twice, and removing a vote withdraws an unread notice.
  * Returns null when the product doesn't exist or isn't public.
  */
 export async function setVote(
@@ -25,7 +31,7 @@ export async function setVote(
   return db.$transaction(async (tx) => {
     const product = await tx.productLaunch.findFirst({
       where: { id: productId, published: true },
-      select: { id: true },
+      select: { id: true, userId: true },
     });
     if (!product) return null;
     const { count } = voted
@@ -34,11 +40,32 @@ export async function setVote(
           skipDuplicates: true,
         })
       : await tx.productVote.deleteMany({ where: { productId, userId } });
-    if (count)
+    if (count) {
       await tx.catalogListing.updateMany({
         where: { slug: productId },
         data: { score: voted ? { increment: count } : { decrement: count } },
       });
+      if (product.userId !== userId) {
+        const dedupeKey = upvoteKey(productId, userId);
+        if (voted)
+          await tx.notification.createMany({
+            data: [
+              {
+                userId: product.userId,
+                actorId: userId,
+                productId,
+                type: "upvote",
+                dedupeKey,
+              },
+            ],
+            skipDuplicates: true,
+          });
+        else
+          await tx.notification.deleteMany({
+            where: { dedupeKey, readAt: null },
+          });
+      }
+    }
     const listing = await tx.catalogListing.findUnique({
       where: { slug: productId },
       select: { score: true },
@@ -48,13 +75,27 @@ export async function setVote(
 }
 
 export type CommentResult =
-  | { ok: true; comment: { id: string; body: string; createdAt: Date } }
-  | { ok: false; reason: "not_found" | "rate_limited" };
+  | {
+      ok: true;
+      comment: {
+        id: string;
+        body: string;
+        createdAt: Date;
+        parentId: string | null;
+      };
+    }
+  | { ok: false; reason: "not_found" | "parent_not_found" | "rate_limited" };
 
+/**
+ * Posts a comment, or a reply when `replyTo` is given. Threads are one level
+ * deep: a reply to a reply joins the same thread, and the person replied to
+ * is still the one notified. The maker hears about every comment by others.
+ */
 export async function addComment(
   productId: string,
   userId: string,
   body: string,
+  replyTo?: string,
 ): Promise<CommentResult> {
   const now = Date.now();
   for (const [window, max] of COMMENT_LIMITS) {
@@ -63,25 +104,54 @@ export async function addComment(
     });
     if (recent >= max) return { ok: false, reason: "rate_limited" };
   }
-  return db.$transaction(async (tx) => {
+  return db.$transaction(async (tx): Promise<CommentResult> => {
     const product = await tx.productLaunch.findFirst({
       where: { id: productId, published: true },
-      select: { id: true },
+      select: { id: true, userId: true },
     });
-    if (!product) return { ok: false, reason: "not_found" } as const;
+    if (!product) return { ok: false, reason: "not_found" };
+    const target = replyTo
+      ? await tx.productComment.findFirst({
+          where: { id: replyTo, productId },
+          select: { id: true, parentId: true, userId: true },
+        })
+      : null;
+    if (replyTo && !target) return { ok: false, reason: "parent_not_found" };
     const comment = await tx.productComment.create({
-      data: { productId, userId, body },
-      select: { id: true, body: true, createdAt: true },
+      data: {
+        productId,
+        userId,
+        body,
+        parentId: target ? (target.parentId ?? target.id) : null,
+      },
+      select: { id: true, body: true, createdAt: true, parentId: true },
     });
     await tx.catalogListing.updateMany({
       where: { slug: productId },
       data: { comments: { increment: 1 } },
     });
-    return { ok: true, comment } as const;
+    const notices = new Map<string, "reply" | "comment">();
+    if (target && target.userId !== userId) notices.set(target.userId, "reply");
+    if (product.userId !== userId && !notices.has(product.userId))
+      notices.set(product.userId, "comment");
+    if (notices.size)
+      await tx.notification.createMany({
+        data: [...notices].map(([recipient, type]) => ({
+          userId: recipient,
+          actorId: userId,
+          productId,
+          commentId: comment.id,
+          type,
+        })),
+      });
+    return { ok: true, comment };
   });
 }
 
-/** The comment's author or the product's maker can delete a comment. */
+/**
+ * The comment's author or the product's maker can delete a comment. Deleting
+ * a comment also deletes its replies and their notifications.
+ */
 export async function deleteComment(
   productId: string,
   commentId: string,
@@ -95,13 +165,16 @@ export async function deleteComment(
     if (!comment) return "not_found" as const;
     if (comment.userId !== userId && comment.product.userId !== userId)
       return "forbidden" as const;
+    const replies = await tx.productComment.count({
+      where: { parentId: commentId },
+    });
     const { count } = await tx.productComment.deleteMany({
       where: { id: commentId },
     });
     if (count)
       await tx.catalogListing.updateMany({
         where: { slug: productId },
-        data: { comments: { decrement: count } },
+        data: { comments: { decrement: count + replies } },
       });
     return "deleted" as const;
   });
@@ -115,4 +188,60 @@ export async function votedProductIds(userId: string, productIds: string[]) {
     select: { productId: true },
   });
   return votes.map((vote) => vote.productId);
+}
+
+export type PublicNotification = {
+  id: string;
+  type: "upvote" | "comment" | "reply";
+  read: boolean;
+  createdAt: string;
+  actor: string | null;
+  product: { id: string; name: string };
+  commentId: string | null;
+  excerpt: string | null;
+};
+
+/** The newest notifications for a user, and how many are unread. */
+export async function listNotifications(userId: string, take = 20) {
+  const [items, unread] = await Promise.all([
+    db.notification.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      take,
+      select: {
+        id: true,
+        type: true,
+        readAt: true,
+        createdAt: true,
+        commentId: true,
+        actor: { select: { name: true } },
+        product: { select: { id: true, name: true } },
+        comment: { select: { body: true } },
+      },
+    }),
+    db.notification.count({ where: { userId, readAt: null } }),
+  ]);
+  return {
+    unread,
+    items: items.map(
+      (item): PublicNotification => ({
+        id: item.id,
+        type: item.type as PublicNotification["type"],
+        read: !!item.readAt,
+        createdAt: item.createdAt.toISOString(),
+        actor: item.actor.name?.trim() ?? null,
+        product: item.product,
+        commentId: item.commentId,
+        excerpt: item.comment ? item.comment.body.slice(0, 140) : null,
+      }),
+    ),
+  };
+}
+
+export async function markNotificationsRead(userId: string) {
+  const { count } = await db.notification.updateMany({
+    where: { userId, readAt: null },
+    data: { readAt: new Date() },
+  });
+  return count;
 }

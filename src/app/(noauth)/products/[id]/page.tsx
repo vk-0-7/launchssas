@@ -87,6 +87,7 @@ export default async function ProductPage({
         id: true,
         body: true,
         createdAt: true,
+        parentId: true,
         user: { select: { id: true, name: true, image: true } },
       },
     }),
@@ -256,6 +257,7 @@ export default async function ProductPage({
             id: comment.id,
             body: comment.body,
             createdAt: comment.createdAt.toISOString(),
+            parentId: comment.parentId,
             author: comment.user,
           }))}
         />
