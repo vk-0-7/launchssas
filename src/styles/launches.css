@@ -913,7 +913,7 @@ body:has(.launch-page) .bg-page {
 }
 .footer-sections {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 26px;
   border-block: 1px dashed var(--line);
   padding: 33px;

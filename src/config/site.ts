@@ -1,7 +1,9 @@
 const configuredUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
 
 if (process.env.NODE_ENV === "production" && !configuredUrl) {
-  throw new Error("NEXT_PUBLIC_APP_URL must be set before deploying ListMySaaS.");
+  throw new Error(
+    "NEXT_PUBLIC_APP_URL must be set before deploying ListMySaaS.",
+  );
 }
 
 const siteUrl = configuredUrl ?? "http://localhost:3000";
@@ -21,7 +23,10 @@ export const siteConfig = {
   description:
     "Get your SaaS listed on 100 high-quality directories and launch platforms, submitted for you.",
   email: process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "",
+  // Full profile URLs, e.g. "https://x.com/yourhandle". Icons show only when set.
   twitter: "",
+  linkedin: "",
 };
 
-export const absoluteUrl = (path = "/") => new URL(path, `${siteConfig.url}/`).toString();
+export const absoluteUrl = (path = "/") =>
+  new URL(path, `${siteConfig.url}/`).toString();
