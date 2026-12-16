@@ -1,0 +1,108 @@
+# ListMySaaS
+
+Get your SaaS listed on 100+ directories and launch platforms from one product URL.
+
+This project started from the Slizo codebase. The product features were removed and the UI shell was kept:
+
+- **Theme:** `src/styles/globals.css` (classes prefixed `lms-`), Tailwind, and the fonts in `public/fonts/brand`.
+- **Marketing pages:** landing (`src/components/site/Landing.tsx`), pricing, privacy, and terms.
+- **Auth:** Better Auth with Google sign-in and Amazon SES magic links at `/api/auth`, plus `/sign-in` and `/sign-up`.
+- **Dashboard:** a protected placeholder at `/dashboard`.
+- **Analytics:** PostHog, Vercel Analytics, and first-touch attribution in the middleware.
+
+Copy and images marked `TODO` or `placeholder` still need replacing. That includes `src/config/landing.ts`, `src/config/pricing.ts`, the FAQ and founder story in `Landing.tsx`, the legal pages, and the logo, favicon and OG images in `src/app` and `public`.
+
+## Setup
+
+```bash
+cp .env.example .env.local # fill in DATABASE_URL, AUTH_SECRET, Google OAuth
+pnpm install
+pnpm db:setup             # applies the schema, including authentication tables
+pnpm dev
+```
+
+Google OAuth redirect URI: `<NEXT_PUBLIC_APP_URL>/api/auth/callback/google`.
+
+For the port 3042 preview, set `NEXT_PUBLIC_APP_URL=http://localhost:3042`, register `http://localhost:3042/api/auth/callback/google` in Google Cloud, and run `pnpm dev --port 3042`. Authentication requires the `user`, `account`, `session`, and `verification` tables. Having a database URL alone does not install them. `pnpm db:setup` applies the initial migration to a fresh database. Existing databases created through the SQL scripts need a Prisma migration baseline before using this initial migration.
+
+### Amazon SES email sign-in
+
+Magic links use the same SES v2 SDK and region selection as `email-workspace/lib/email-provider.ts`. Set `AUTH_EMAIL_FROM` to an SES-verified sender, for example `ListMySaaS <login@your-verified-domain.com>`. Set `SES_OUTBOUND_REGION` to the sender's SES region. The fallback is `AWS_REGION`, then `ap-south-1`.
+
+The AWS SDK resolves credentials through its standard provider chain. Use an IAM role on supported hosting, a local AWS profile, or `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. Temporary credentials also require `AWS_SESSION_TOKEN`. The identity needs `ses:SendEmail` permission for the chosen SES sender. Keep credentials in `.env.local` or the hosting environment.
+
+`SES_CONFIGURATION_SET` is optional. Set it to the existing configuration set from `email-workspace` when delivery, bounce, and complaint events should go through that workspace's SES event destination. The set must exist in the selected region. No SES inbound setup is needed for sign-in links.
+
+Ensure the database's Better Auth tables exist and `NEXT_PUBLIC_APP_URL` matches the URL where the app runs. After restarting, open `/sign-in`, enter an email address, and click Send magic link. Sign-in links expire after 10 minutes. SES sandbox accounts can send only to verified recipients or the SES mailbox simulator. Live email delivery requires valid AWS credentials and a verified sender. Unit tests mock SES and do not deliver messages.
+
+To check the database portion of sign-in, run `RUN_AUTH_DATABASE_TESTS=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run src/lib/auth.integration.test.ts src/lib/oauth.integration.test.ts`. These tests mock email delivery and Google's token/profile responses, create temporary accounts and sessions, verify that magic links can only be used once and repeat Google login uses the same account, and remove the accounts afterward. They do not send through SES or complete real Google consent. The regular tests also compare Better Auth's required fields with the Prisma models.
+
+## Product and directory catalog
+
+The launch board (`/`) and directory explorer (`/directories`) read the catalog in PostgreSQL. To add the catalog and submission request tables to an existing database and seed the sample products from `src/config/catalog.ts` and the real directories from `src/config/directories.ts`, run the following with your database settings in `.env.local`.
+
+```bash
+pnpm exec prisma generate
+node --env-file=.env.local node_modules/prisma/build/index.js db execute --schema prisma/schema.prisma --file prisma/catalog.sql
+node --env-file=.env.local --import tsx scripts/seed-catalog.ts
+```
+
+The seed command can be rerun. It skips existing products, removes sample directories, and overwrites each listed directory with the values in the config. The public pages show the same catalog if the database is empty or unavailable. Directory ratings are Ahrefs Domain Ratings checked on 16 December 2026, and logos are in `public/directory-logos`. Pricing, link types and ratings change, so recheck them periodically. Submission requests are saved for review in PostgreSQL. No request is forwarded automatically.
+
+## Dodo Payments checkout
+
+All hosted checkouts use the official `dodopayments` SDK. Set `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_ENVIRONMENT=test_mode` (or `live_mode`), and `DODO_PAYMENTS_WEBHOOK_KEY`. Use credentials and product IDs from the same Dodo environment.
+
+For `/pricing`, configure `DODO_STARTER_MONTHLY_PRODUCT_ID` ($39/month), `DODO_STARTER_YEARLY_PRODUCT_ID` ($348/year), `DODO_GROWTH_MONTHLY_PRODUCT_ID` ($79/month), and `DODO_GROWTH_YEARLY_PRODUCT_ID` ($708/year). Each interval needs its own recurring Dodo product. Server-side checkout checks the configured USD amount, product type, billing frequency and absence of a trial before creating a session. Discounts are disabled in checkout. Directory fulfillment remains manual.
+
+Register one Dodo webhook at `/api/billing/webhook` for `payment.succeeded` and all `subscription.*` events. Set the endpoint's signing secret as `DODO_PAYMENTS_WEBHOOK_KEY`. Existing `/api/launch/webhook` and `/api/ads/webhook` paths are aliases to the same handler. Use one endpoint to avoid duplicate deliveries. The SDK verifies Standard Webhooks signatures before processing. Checkout redirects grant no access. Use [Dodo's webhook documentation](https://docs.dodopayments.com/developer-resources/webhooks) and dashboard test-mode payments to validate credentials before live use.
+
+## Checks
+
+```bash
+pnpm typecheck && pnpm test && pnpm lint && pnpm build
+```
+
+## Still to build
+
+- The dashboard and the workflow for fulfilling directory submission requests.
+
+### Product launches
+
+New Launch opens `/dashboard/product/new` after sign-in. Use `/dashboard/product/new?preview=1` to inspect the editor without signing in. Anonymous previews cannot submit or invoke AI.
+
+Apply `prisma/launch.sql` after `prisma/catalog.sql` on an existing PostgreSQL installation and run `pnpm exec prisma generate`. The launch script adds a unique index on published website URLs. Images are compressed to WebP and saved in PostgreSQL. The application publishes free launches immediately. Paid launches remain pending until a matching verified Dodo payment arrives.
+
+Set `OPENAI_API_KEY` to enable optional URL extraction and description rewrites. The server retrieves the public HTML page, extracts readable content, and sends a limited text excerpt to OpenAI.
+
+`OPENAI_EXTRACTION_MODEL` defaults to `gpt-6-luna`, using the Responses API with strict JSON output, reasoning disabled, a 1,200 output token limit and response storage disabled. Website content is capped at 16,000 characters. Website retrieval checks public IP addresses and pins DNS results on each redirect. Live extraction requires a valid key and quota. Automated AI tests mock the provider response.
+
+Launch weeks run Monday through Sunday in UTC. The catalog stores `launchedAt` when a listing is first published, and the homepage selects the current week by default. Free submissions publish immediately. Paid submissions use the week in which verified payment confirmation publishes them. Repeated publication does not move an existing listing into another week. Apply pending Prisma migrations with `pnpm db:setup` before running the updated app.
+
+With the app running, `RUN_AUTH_DATABASE_TESTS=1 RUN_AUTH_HTTP_TESTS=1 RUN_PRODUCT_HTTP_TESTS=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run src/lib/oauth.integration.test.ts` tests a temporary free submission through the HTTP API, its current-week homepage row, exclusion from the previous week, and the complete product page. Google responses are mocked and temporary records are removed afterward.
+
+Configure the one-time USD Dodo products below in the same environment as the server key. Checkout uses the provider plan prices, so verify that each configured ID matches its displayed amount before enabling checkout.
+
+| Environment variable | USD | Includes |
+| --- | ---: | --- |
+| DODO_LAUNCH_PREMIUM_ID | 39 | Premium |
+| DODO_LAUNCH_GROWTH_ID | 217 | Growth including homepage ad |
+| DODO_LAUNCH_TAKEOVER_ID | 335 | Takeover including homepage ad |
+| DODO_LAUNCH_FREE_AD_ID | 19 | Standard listing with homepage ad |
+| DODO_LAUNCH_PREMIUM_AD_ID | 58 | Premium with homepage ad |
+
+Successful `payment.succeeded` events publish matching paid launches. The handler retrieves the current payment and checks the saved checkout and owner before publication. Ads bundled with product launches, launch stories, directory submissions and newsletter placements require manual fulfillment.
+
+For the optional publication test set `LAUNCH_TEST_DATABASE` to a local test database on 127.0.0.1 with both tables installed, then run `pnpm check`. This test uses simulated authentication, inserts a temporary product and removes it afterward.
+
+### Sidebar advertising
+
+Both ad slots are 220 × 200 CSS pixels and link to `/dashboard/ads/new?slot=left` or `slot=right`. The authenticated form reuses OpenAI extraction, accepts an optional logo, previews the ad and requires explicit consent to automatic weekly renewal. Placements rotate every 20 seconds when more than one paid ad uses a sidebar.
+
+Set `DODO_AD_WEEKLY_PRODUCT_ID` to a recurring USD product priced at **499 cents every 1 Week**, with no trial. Configure a long subscription duration (Dodo recommends 20 Years for ongoing subscriptions), independently of the weekly billing frequency. The app checks the amount and interval before checkout. Applicable taxes appear at checkout. No real subscription has been charged by the automated tests.
+
+The shared webhook retrieves current payment and subscription records. An ad receives paid coverage only for the service period on a successful payment. Old payments cannot grant a new week, and usage-only or failed payments cannot extend coverage. Subscription events refresh cancellation and pause status from Dodo. Expired coverage is excluded from public inventory, which refreshes every minute.
+
+Users can open **Your ads** from the account dropdown at `/dashboard/ads` and use **Manage / cancel subscription** to access the Dodo customer portal. No email is sent when creating the portal session. Apply database migrations with `pnpm db:setup`.
+
+AI URL autofill imports website media in both product and ad forms. The server resolves favicon/apple-touch-icon links (including a `/favicon.ico` fallback) and Open Graph/Twitter preview images against the final page URL. Downloads reuse public-address DNS checks on every redirect, byte limits and timeouts. PNG, JPEG, SVG, WebP and ICO inputs are converted to bounded WebP uploads. Product icons fill the logo field, preview images fill the gallery, and ads save both the logo and optional preview artwork. Existing uploaded images are preserved. Missing or invalid media never blocks text autofill. Apply the ad preview migration with `pnpm db:setup`.

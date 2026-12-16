@@ -1,0 +1,49 @@
+# dependencies
+node_modules
+.pnp
+.pnp.js
+
+# testing
+coverage
+
+# next.js
+.next/
+out/
+build
+
+# misc
+.DS_Store
+._*
+.watermark-work/
+.ingest-work/
+.poster-work/
+.usecase-upload-work/
+
+*.pem
+*.tsbuildinfo
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.trigger/
+
+# env files
+.env
+.env*.local
+
+# vercel
+.vercel
+
+# prisma
+prisma/*.db
+prisma/*.db-journal
+
+# ide
+.idea
+.vscode
+.claude
+
+# Local usecase marketing media (canonical copies live on R2: bundles/usecases/)
+public/usecases/

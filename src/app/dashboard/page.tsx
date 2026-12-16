@@ -1,0 +1,60 @@
+import Link from "next/link";
+import { db } from "~/server/db";
+import { type Metadata } from "next";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { Nav } from "~/components/site/Nav";
+import { auth } from "~/lib/auth";
+
+export const metadata: Metadata = {
+  title: "Dashboard",
+  robots: { index: false, follow: false },
+};
+
+export default async function DashboardPage() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user) redirect("/sign-in?returnTo=%2Fdashboard");
+
+  const launches = await db.productLaunch.findMany({
+    where: {
+      userId: session.user.id,
+      OR: [{ published: true }, { checkoutId: { not: null } }],
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, name: true, plan: true, published: true },
+  });
+  const firstName = session.user.name?.split(" ")[0];
+
+  return (
+    <main className="lms-page min-h-screen">
+      <Nav />
+      <section className="mx-auto w-full max-w-5xl px-5 py-12 sm:px-8">
+        <h1 className="lms-display-bold text-3xl font-extrabold tracking-tight text-[#232323] md:text-4xl">
+          {firstName ? `Welcome, ${firstName}` : "Welcome"}
+        </h1>
+        <Link
+          className="my-6 inline-block rounded-xl bg-orange-600 px-4 py-2 text-white"
+          href="/dashboard/product/new"
+        >
+          New Launch
+        </Link>
+        {launches.length === 0 && <p>No products yet.</p>}
+        {launches.map((item) => (
+          <div
+            key={item.id}
+            className="flex items-center justify-between border-t py-4"
+          >
+            <div>
+              {item.name} · {item.plan}
+            </div>
+            {item.published ? (
+              <Link href={"/products/" + item.id}>View listing ↗</Link>
+            ) : (
+              <span>Awaiting payment confirmation</span>
+            )}
+          </div>
+        ))}
+      </section>
+    </main>
+  );
+}

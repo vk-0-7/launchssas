@@ -1,0 +1,125 @@
+.sign-in-page .weekly-feed {
+  display: flex;
+  align-items: center;
+  min-height: calc(100dvh - 72px);
+  padding: 0 0 40px;
+}
+.sign-in-page .weekly-feed::before,
+.sign-in-page .weekly-feed::after {
+  top: 0;
+}
+.sign-in-page .weekly-feed::before {
+  left: 0;
+}
+.sign-in-page .weekly-feed header {
+  border: 0;
+}
+.sign-in-panel {
+  width: min(378px, calc(100% - 40px));
+  margin: auto;
+  padding: 36px 0;
+  text-align: center;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.sign-in-panel img {
+  margin: 0 auto 20px;
+}
+.sign-in-panel h1 {
+  font-size: 20px;
+  font-weight: 720;
+  letter-spacing: -0.04em;
+}
+.sign-in-panel p {
+  margin-top: 6px;
+  color: var(--copy);
+}
+.sign-in-panel button,
+.sign-in-panel label {
+  display: flex;
+  align-items: center;
+  height: 41px;
+  width: 100%;
+  gap: 10px;
+  padding: 0 10px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 3px #14192706;
+}
+.sign-in-panel button {
+  justify-content: center;
+  font-weight: 500;
+}
+.sign-in-google {
+  margin-top: 27px;
+}
+.sign-in-divider {
+  display: flex;
+  align-items: center;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-size: 10px;
+  margin: 19px 0;
+}
+.sign-in-divider::before,
+.sign-in-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px dashed #cdd3dd;
+}
+.sign-in-divider span {
+  padding: 0 10px;
+  background: white;
+}
+.sign-in-panel label svg,
+.sign-in-panel input::placeholder {
+  color: var(--muted);
+}
+.sign-in-panel input {
+  flex: 1;
+  min-width: 0;
+  outline: none;
+}
+.sign-in-panel label:focus-within {
+  outline: 2px solid var(--orange);
+}
+.sign-in-panel form button {
+  margin-top: 13px;
+  gap: 6px;
+  border: 0;
+  color: white;
+  background: var(--orange);
+  box-shadow: 0 1px 2px #14192715;
+}
+.sign-in-panel form button:disabled {
+  background: #85888f;
+  color: white;
+}
+.sign-in-panel form button:hover:not(:disabled) {
+  background: #c34606;
+  color: white;
+}
+.sign-in-panel small {
+  display: block;
+  font-size: 10px;
+  margin-top: 20px;
+  color: var(--copy);
+}
+.sign-in-panel small a {
+  color: #141927;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.sign-in-panel [role="alert"] {
+  color: #b32c0a;
+  margin-top: 14px;
+}
+@media (max-width: 590px) {
+  .sign-in-page .weekly-feed {
+    padding: 0 0 56px;
+  }
+  .sign-in-panel input {
+    font-size: 16px;
+  }
+}

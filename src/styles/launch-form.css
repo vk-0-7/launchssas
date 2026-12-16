@@ -1,0 +1,531 @@
+.launch-page.lf-page:not(.with-rails) {
+  display: block;
+  width: min(648px, calc(100% - 8px));
+  padding: 0;
+}
+.lf-page .weekly-feed:before,
+.lf-page .weekly-feed:after {
+  top: 0;
+  z-index: 1;
+}
+.lf-page .weekly-feed:before {
+  left: 0;
+}
+.lf {
+  --accent: #057ac1;
+  padding-bottom: 0;
+  font-weight: 500;
+  font-size: 12px;
+}
+.lf :is(section, .lf-title, .lf-heading) {
+  padding: 26px 27px;
+  border-bottom: 1px solid var(--line);
+}
+.lf .lf-title {
+  padding-top: 38px;
+}
+.lf h1 {
+  font-size: 25px;
+  font-weight: 740;
+  letter-spacing: -0.045em;
+  line-height: 1.3;
+}
+.lf p {
+  font-weight: 400;
+  color: #565657;
+  margin-top: 3px;
+}
+.lf .lf-start {
+  background: linear-gradient(160deg, #eef9ff, #fbfcfd 80%);
+  color: #104669;
+}
+.lf-start h2 {
+  font-size: 15px;
+  font-weight: 640;
+  letter-spacing: -0.025em;
+}
+.lf-start p {
+  color: #075384;
+  margin: 5px 0 18px;
+}
+.lf-start label {
+  color: #111;
+}
+.lf-start > div {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+.lf svg {
+  width: 16px;
+  height: 16px;
+}
+.lf :where(input:not([type="checkbox"]), select, .lf-editor) {
+  min-width: 0;
+  border: 1px solid #e1e1e1;
+  background: white;
+  box-shadow: inset 0 1px 3px #00000007;
+  border-radius: 10px;
+  color: #141927;
+  font-weight: 400;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+}
+.lf :is(input, textarea)::placeholder {
+  color: #868686;
+}
+.lf :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+}
+.lf-start button,
+.lf-sticky button,
+.lf-total > button,
+.lf-pick {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  color: white;
+  border-radius: 10px;
+  background: var(--orange);
+  box-shadow: 0 1px 2px #0001;
+}
+.lf-start button {
+  flex: none;
+  width: 144px;
+  background: #007bc5;
+}
+.lf-page
+  .lf
+  :is(.lf-start, .lf-sticky, .lf-total)
+  > button:hover:not(:disabled) {
+  color: white;
+  filter: brightness(0.94);
+}
+.lf .lf-heading {
+  padding-bottom: 14px;
+}
+.lf-heading h2,
+.lf th {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.lf-heading h2:before {
+  content: "";
+  display: inline-block;
+  background: currentColor;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  margin: 0 7px 1px 0;
+}
+.lf .purple {
+  --accent: #783aff;
+}
+.lf .orange {
+  --accent: #df6400;
+}
+.lf .gray {
+  --accent: #656974;
+}
+.lf .green {
+  --accent: #00845d;
+}
+.lf .gold {
+  --accent: #bb5900;
+}
+.lf .lf-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding-block: 20px;
+  color: #111;
+}
+.lf i {
+  color: #e11;
+  font-style: normal;
+}
+.lf-fields label > input,
+.lf-fields label > span,
+.lf-editor,
+.lf-upload,
+.lf select {
+  display: block;
+  margin-top: 8px;
+}
+.lf small {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  color: #747982;
+  margin-top: 7px;
+}
+.lf-fields label > span {
+  position: relative;
+}
+.lf-fields label > span svg {
+  position: absolute;
+  top: 9px;
+  left: 10px;
+  color: #808080;
+}
+.lf .lf-fields label > span input {
+  padding-left: 34px;
+}
+.lf .lf-editor {
+  padding: 0;
+  overflow: hidden;
+  height: auto;
+}
+.lf-editor > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10px;
+  color: #777;
+  background: #fafafa;
+  border-bottom: 1px solid #eee;
+  padding: 9px 10px;
+}
+.lf-editor button {
+  padding-inline: 4px;
+}
+.lf-editor textarea {
+  resize: vertical;
+  min-height: 135px;
+  display: block;
+  width: 100%;
+  padding: 10px;
+  outline-offset: -2px;
+}
+.lf-editor small {
+  border-top: 1px solid #eee;
+  text-align: right;
+  padding: 5px 10px;
+  margin: 0;
+}
+.lf-logo,
+.lf-gallery {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.lf-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.lf-upload :is(.lf-gallery, .lf-logo) > div,
+.lf-gallery > button,
+.lf-logo > button:first-child {
+  position: relative;
+  aspect-ratio: 16/9;
+  border-radius: 10px;
+  border: 1px dashed #cdd2db;
+  background: #fafafa;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #62646a;
+  font-size: 10px;
+  gap: 5px;
+}
+.lf-upload .lf-logo > div,
+.lf-logo > button:first-child {
+  width: 55px;
+  aspect-ratio: 1;
+}
+.lf-logo > button:last-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 1px 3px #0001;
+}
+.lf-upload img {
+  object-fit: contain;
+  border-radius: 10px;
+}
+.lf-upload div > div button {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  border-radius: 50%;
+  background: white;
+  padding: 2px;
+  border: 1px solid var(--line);
+}
+.lf-plans {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.lf-plans > button {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  background: linear-gradient(135deg, #f2f4f8, transparent);
+  border-bottom: 1px solid var(--line);
+  font-size: 11.5px;
+}
+.lf-plans > button:nth-child(2) {
+  background: linear-gradient(125deg, #fff5da, #faf8f6);
+  border-inline: 1px solid var(--line);
+}
+.lf-plans strong {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  font-size: 13px;
+  letter-spacing: -0.03em;
+}
+.lf-plans b {
+  color: #bb5200;
+  border: 1px solid #ffd398;
+  background: #fffae8;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  padding: 1px 5px;
+  border-radius: 12px;
+}
+.lf-plans [aria-pressed="true"] b,
+.lf-benefits svg {
+  color: #068963;
+  background: #ecfff6;
+  border: 1px solid #aee7d6;
+}
+.lf-plans p {
+  color: var(--copy);
+  min-height: 38px;
+}
+.lf-price {
+  font-size: 25px;
+  font-weight: 720;
+  letter-spacing: -0.04em;
+  margin-block: 12px;
+}
+.lf-price small {
+  display: inline;
+  letter-spacing: 0;
+}
+.lf-benefits {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  flex: 1;
+  color: #414c60;
+  font-weight: 400;
+}
+.lf-benefits > span {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.lf-benefits svg {
+  border-radius: 50%;
+  padding: 2px;
+}
+.lf-pick {
+  width: 100%;
+  background: white;
+  border: 1px solid var(--line);
+  color: #313b4c;
+}
+.lf-plans [aria-pressed="true"] .lf-pick {
+  background: var(--orange);
+  color: white;
+  border-color: transparent;
+}
+.lf .lf-choice {
+  font-size: 11px;
+  font-weight: 400;
+}
+.lf-choice button,
+.lf-sticky a {
+  text-decoration: underline;
+  font-weight: 500;
+}
+.lf :is(.lf-choice, .lf-total, .lf-sticky) p {
+  font-size: 12px;
+  color: #c32620;
+  margin: 0 0 12px;
+}
+.lf-option {
+  width: 100%;
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  padding: 21px 24px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--accent);
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--accent) 9%, white),
+    transparent
+  );
+  border-block: 1px solid var(--line);
+  font-weight: 400;
+}
+.lf-option span {
+  flex: 1;
+}
+.lf-option strong {
+  display: block;
+  font-size: 14px;
+  letter-spacing: -0.025em;
+  color: color-mix(in srgb, currentColor 65%, black);
+  margin-bottom: 3px;
+}
+.lf-option svg {
+  border: 1px solid color-mix(in srgb, currentColor 35%, white);
+  background: white;
+  border-radius: 10px;
+  padding: 8px;
+  width: 35px;
+  height: 35px;
+}
+.lf-option svg:last-child {
+  border-radius: 50%;
+  width: 27px;
+  height: 27px;
+  padding: 5px;
+}
+.lf details {
+  margin-top: 26px;
+}
+.lf details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.lf details > label {
+  display: block;
+  padding: 18px 26px;
+  background: white;
+}
+.lf input[type="checkbox"] {
+  accent-color: var(--orange);
+}
+.lf table {
+  table-layout: fixed;
+  width: 100%;
+  text-align: left;
+}
+.lf :is(th, td) {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.lf :is(th, td):first-child {
+  width: 37%;
+  padding-left: 26px;
+}
+.lf th {
+  color: #868e9f;
+}
+.lf th:last-child {
+  color: var(--orange);
+}
+.lf td:not(:last-child) {
+  font-weight: 400;
+  color: #535e70;
+}
+.lf-total > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 11px;
+}
+.lf-total strong {
+  margin-left: auto;
+}
+.lf-total > div:last-of-type {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  font-size: 14px;
+}
+.lf-total > button {
+  width: 100%;
+  height: 38px;
+  margin: 8px 0 12px;
+}
+.lf-total small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.lf-sticky {
+  position: sticky;
+  bottom: 0;
+  margin-top: 26px;
+  width: 100%;
+  padding: 11px 17px max(10px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: 1fr min(40%, 180px);
+  align-items: center;
+  background: #fffffff7;
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--line);
+  border-radius: 14px 14px 0 0;
+  box-shadow: 0 -6px 24px #1825320a;
+  z-index: 5;
+  color: var(--copy);
+  font-size: 10px;
+}
+.lf-sticky strong {
+  font-size: 12px;
+  color: #141927;
+}
+.lf-sticky small {
+  margin: 0;
+}
+.lf-sticky button {
+  height: 38px;
+  font-size: 12px;
+}
+.lf-sticky p {
+  grid-column: 1/-1;
+}
+@media (max-width: 590px) {
+  .lf :is(section, .lf-title, .lf-heading, .lf-option) {
+    padding: 18px 14px;
+  }
+  .lf-start button {
+    width: 102px;
+  }
+  .lf-plans {
+    grid-template-columns: 1fr;
+  }
+  .lf-plans p {
+    min-height: auto;
+  }
+  .lf-price {
+    margin: 6px 0;
+  }
+  .lf-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lf :is(th, td),
+  .lf :is(th, td):first-child {
+    padding: 9px;
+  }
+  .lf-editor > div {
+    gap: 3px;
+  }
+  .lf-sticky {
+    padding: 10px;
+    gap: 5px;
+  }
+  .lf-sticky small {
+    font-size: 9px;
+  }
+}
