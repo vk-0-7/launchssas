@@ -42,10 +42,15 @@ export function findBlockingLaunch(tx: Tx, website: string, userId: string) {
   });
 }
 
-export async function publishWith(tx: Tx, id: string, eventId?: string) {
+export async function publishWith(
+  tx: Tx,
+  id: string,
+  eventId?: string,
+  paymentId?: string,
+) {
   const product = await tx.productLaunch.update({
     where: { id },
-    data: { published: true, eventId },
+    data: { published: true, eventId, paymentId },
   });
   const details = product.details as { category: string; pricing: string };
   const existing = await tx.catalogListing.findUnique({
@@ -73,6 +78,6 @@ export async function publishWith(tx: Tx, id: string, eventId?: string) {
   });
 }
 
-export function publish(id: string, eventId?: string) {
-  return db.$transaction((tx) => publishWith(tx, id, eventId));
+export function publish(id: string, eventId?: string, paymentId?: string) {
+  return db.$transaction((tx) => publishWith(tx, id, eventId, paymentId));
 }

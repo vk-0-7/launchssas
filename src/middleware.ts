@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { classifyAcquisitionSource } from "~/lib/attribution";
 
 const TRACKING_PARAMS = new Set(["fbclid", "gclid", "msclkid", "ref", "source", "utm_campaign", "utm_content", "utm_medium", "utm_source", "utm_term"]);
-const INTERNAL_PREFIXES = ["/api", "/dashboard", "/sign-in", "/sign-up"];
+const INTERNAL_PREFIXES = ["/api", "/admin", "/dashboard", "/sign-in", "/sign-up"];
 const FIRST_TOUCH_COOKIE = "lms_first_touch";
 
 /** Host from NEXT_PUBLIC_APP_URL (e.g. www.listmysaas.com); apex/www twins redirect to it. */

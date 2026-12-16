@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { Nav } from "~/components/site/Nav";
 import { EmailSettings } from "~/components/site/EmailSettings";
 import { auth } from "~/lib/auth";
+import { isAdmin } from "~/server/admin";
 import { getEmailPreferences } from "~/server/email-notifications";
 
 export const metadata: Metadata = {
@@ -41,6 +42,14 @@ export default async function DashboardPage() {
         >
           New Launch
         </Link>
+        {isAdmin(session.user) && (
+          <Link
+            className="my-6 ml-3 inline-block rounded-xl border border-[#d9dbe2] bg-white px-4 py-2 text-[#232323]"
+            href="/admin"
+          >
+            Admin
+          </Link>
+        )}
         {launches.length === 0 && <p>No products yet.</p>}
         {launches.map((item) => (
           <div
@@ -52,7 +61,12 @@ export default async function DashboardPage() {
             </div>
             {item.published ? (
               <Link href={"/products/" + item.id}>View listing ↗</Link>
-            ) : item.issue === "duplicate_after_payment" ? (
+            ) : item.issue === "refunded" ? (
+              <span>Not listed · Payment refunded</span>
+            ) : item.issue === "removed_by_admin" ? (
+              <Link href={"/products/" + item.id}>Taken down · Details</Link>
+            ) : item.issue === "duplicate_after_payment" ||
+              item.issue === "refunding" ? (
               <span>
                 This website was listed before your payment cleared. We’ll
                 refund you.

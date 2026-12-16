@@ -63,9 +63,18 @@ Register one Dodo webhook at `/api/billing/webhook` for `payment.succeeded` and 
 pnpm typecheck && pnpm test && pnpm lint && pnpm build
 ```
 
-## Still to build
+## Admin
 
-- The dashboard and the workflow for fulfilling directory submission requests.
+`/admin` is for the team running ListMySaaS. Set `ADMIN_EMAILS` to a comma-separated list of emails; anyone signed in with one of them (and a verified email, which Google and magic-link sign-in both give) sees an **Admin** button on their dashboard. Signed-out visitors are sent to sign in, and everyone else gets a 404. Every admin action checks this again on the server and is written to the `lms_admin_action` audit log shown on the overview.
+
+- **Overview:** what needs attention (refunds, new directory requests, failed emails) and site activity, plus a button that removes the sample products the homepage shows before real launches exist.
+- **Launches:** search and filter all launches. **Hide** takes a live launch off the site (its page 404s and it leaves the homepage and rankings) but keeps its votes, comments and launch week, and **Restore** puts it back unless the same website has gone live since. The maker sees a "taken down" notice on their preview.
+- **Refunds:** launches flagged *Needs refund* (paid, but the website went live elsewhere first) have a **Refund** button that refunds the full payment through Dodo's API and records the refund id. Launches that are live must be hidden first. The payment id is saved on launches paid from now on; older ones without it show **Mark refunded**, for after you refund in the Dodo dashboard.
+- **Comments:** search and delete any comment (its replies go with it).
+- **Directory requests:** requests from the directory pages, with a status (New, In progress, Done, Rejected) and a note for each.
+- **Emails:** failed notification emails with their error, and a **Retry** button.
+
+Apply the migration with `pnpm db:setup`.
 
 ### Product launches
 

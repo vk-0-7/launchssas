@@ -7,7 +7,9 @@ export async function loadCatalog(kind: "product" | "directory") {
       where: { kind },
       orderBy: [{ score: "desc" }, { name: "asc" }],
     });
-    if (listings.length) return listings;
+    // An empty kind in a seeded catalog is real (e.g. sample products were
+    // removed before the first launch); only an empty catalog uses defaults.
+    if (listings.length || (await db.catalogListing.count())) return listings;
   } catch {
     // Keep the public preview usable before the catalog tables are installed.
   }

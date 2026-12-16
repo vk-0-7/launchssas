@@ -47,7 +47,7 @@ export async function handleDodoEvent(event: unknown, eventId: string) {
     if (launch.checkoutId !== payment.checkout_session_id) return;
     if (launch.published || launch.issue === "duplicate_after_payment") return;
     try {
-      await publish(launch.id, eventId);
+      await publish(launch.id, eventId, payment.payment_id);
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
       await flagDuplicate(launch.id, launch.website, payment.payment_id);
@@ -76,7 +76,7 @@ async function flagDuplicate(id: string, website: string, paymentId: string) {
   if (!live) throw new Error("Launch publication failed.");
   await db.productLaunch.update({
     where: { id },
-    data: { issue: "duplicate_after_payment" },
+    data: { issue: "duplicate_after_payment", paymentId },
   });
   console.error(
     `Paid launch ${id} (payment ${paymentId}) can't publish: ${website} is already listed by launch ${live.id}. Refund needed.`,

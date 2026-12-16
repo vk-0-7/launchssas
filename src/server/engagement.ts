@@ -168,13 +168,15 @@ export async function addComment(
 }
 
 /**
- * The comment's author or the product's maker can delete a comment. Deleting
- * a comment also deletes its replies and their notifications.
+ * The comment's author, the product's maker or an admin can delete a
+ * comment. Deleting a comment also deletes its replies and their
+ * notifications.
  */
 export async function deleteComment(
   productId: string,
   commentId: string,
   userId: string,
+  { asAdmin = false }: { asAdmin?: boolean } = {},
 ) {
   return db.$transaction(async (tx) => {
     const comment = await tx.productComment.findFirst({
@@ -182,7 +184,11 @@ export async function deleteComment(
       select: { userId: true, product: { select: { userId: true } } },
     });
     if (!comment) return "not_found" as const;
-    if (comment.userId !== userId && comment.product.userId !== userId)
+    if (
+      !asAdmin &&
+      comment.userId !== userId &&
+      comment.product.userId !== userId
+    )
       return "forbidden" as const;
     const replies = await tx.productComment.count({
       where: { parentId: commentId },

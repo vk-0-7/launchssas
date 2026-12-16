@@ -18,6 +18,7 @@ export const env = createEnv({
     SES_CONFIGURATION_SET: z.string().trim().min(1).optional(),
     AUTH_EMAIL_FROM: z.string().optional(),
     NOTIFY_EMAIL_FROM: z.string().optional(),
+    ADMIN_EMAILS: z.string().optional(),
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
     DODO_PAYMENTS_ENVIRONMENT: z
@@ -44,6 +45,7 @@ export const env = createEnv({
     SES_CONFIGURATION_SET: process.env.SES_CONFIGURATION_SET,
     AUTH_EMAIL_FROM: process.env.AUTH_EMAIL_FROM,
     NOTIFY_EMAIL_FROM: process.env.NOTIFY_EMAIL_FROM,
+    ADMIN_EMAILS: process.env.ADMIN_EMAILS,
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
     DODO_PAYMENTS_ENVIRONMENT: process.env.DODO_PAYMENTS_ENVIRONMENT,

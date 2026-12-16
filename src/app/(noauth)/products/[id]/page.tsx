@@ -114,9 +114,13 @@ export default async function ProductPage({
       {!product.published && (
         <p className="product-pending" role="status">
           Only you can see this page.{" "}
-          {product.issue === "duplicate_after_payment"
-            ? "This website was listed before your payment cleared, so this launch won’t go live. We’ll refund you."
-            : "It goes public once your payment is confirmed."}
+          {product.issue === "refunded"
+            ? "This launch won’t go live, and your payment was refunded."
+            : product.issue === "removed_by_admin"
+              ? "This launch was taken down by the ListMySaaS team. Contact us if you think this is a mistake."
+              : product.issue === "duplicate_after_payment"
+                ? "This website was listed before your payment cleared, so this launch won’t go live. We’ll refund you."
+                : "It goes public once your payment is confirmed."}
         </p>
       )}
       <article className="product">

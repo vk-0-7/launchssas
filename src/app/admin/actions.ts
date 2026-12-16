@@ -1,0 +1,98 @@
+"use server";
+
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
+import { auth } from "~/lib/auth";
+import {
+  DIRECTORY_STATUSES,
+  hideLaunch,
+  isAdmin,
+  markRefunded,
+  refundLaunch,
+  removeComment,
+  removeSampleProducts,
+  restoreLaunch,
+  retryEmail,
+  setDirectoryStatus,
+  type ActionResult,
+  type DirectoryStatus,
+} from "~/server/admin";
+import { deliverPendingEmails } from "~/server/email-notifications";
+
+const text = (form: FormData, key: string, max = 500) => {
+  const value = form.get(key);
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+};
+
+/** Every action checks the session itself; the page check isn't enough. */
+async function admin() {
+  const user = (await auth.api.getSession({ headers: await headers() }))?.user;
+  if (!isAdmin(user)) notFound();
+  return user!;
+}
+
+/** Goes back to the admin view the form was on, with the result shown. */
+function back(form: FormData, result: ActionResult): never {
+  const from = text(form, "back", 1000);
+  const url = new URL(
+    /^\/admin(?:\?|$)/.test(from) ? from : "/admin",
+    "http://admin.local",
+  );
+  url.searchParams.set("notice", result.message);
+  url.searchParams.set("ok", result.ok ? "1" : "0");
+  redirect(url.pathname + url.search);
+}
+
+export async function hideLaunchAction(form: FormData) {
+  const user = await admin();
+  back(form, await hideLaunch(user.id, text(form, "id"), text(form, "note")));
+}
+
+export async function restoreLaunchAction(form: FormData) {
+  const user = await admin();
+  back(form, await restoreLaunch(user.id, text(form, "id")));
+}
+
+export async function refundLaunchAction(form: FormData) {
+  const user = await admin();
+  back(form, await refundLaunch(user.id, text(form, "id"), text(form, "note")));
+}
+
+export async function markRefundedAction(form: FormData) {
+  const user = await admin();
+  back(form, await markRefunded(user.id, text(form, "id"), text(form, "note")));
+}
+
+export async function deleteCommentAction(form: FormData) {
+  const user = await admin();
+  back(form, await removeComment(user.id, text(form, "id")));
+}
+
+export async function directoryStatusAction(form: FormData) {
+  const user = await admin();
+  const status = text(form, "status");
+  if (!DIRECTORY_STATUSES.includes(status as DirectoryStatus))
+    back(form, { ok: false, message: "Unknown status." });
+  back(
+    form,
+    await setDirectoryStatus(
+      user.id,
+      text(form, "id"),
+      status as DirectoryStatus,
+      text(form, "note", 1000),
+    ),
+  );
+}
+
+export async function retryEmailAction(form: FormData) {
+  const user = await admin();
+  const result = await retryEmail(user.id, text(form, "id"));
+  if (result.ok) after(() => deliverPendingEmails());
+  back(form, result);
+}
+
+export async function removeSamplesAction(form: FormData) {
+  const user = await admin();
+  back(form, await removeSampleProducts(user.id));
+}

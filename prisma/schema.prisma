@@ -24,6 +24,7 @@ model User {
   notifications   Notification[]      @relation("NotificationRecipient")
   emails          EmailNotification[]
   emailPreference EmailPreference?
+  adminActions    AdminAction[]
   actions         Notification[]      @relation("NotificationActor")
 
   @@map("user")
@@ -99,15 +100,20 @@ model CatalogListing {
 }
 
 model DirectorySubmission {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   website       String
   productName   String
   email         String
-  directorySlug String   @default("")
+  directorySlug String    @default("")
   ipHash        String?
-  createdAt     DateTime @default(now())
+  /// "new" | "in_progress" | "done" | "rejected"
+  status        String    @default("new")
+  note          String?
+  handledAt     DateTime?
+  createdAt     DateTime  @default(now())
 
   @@unique([website, email, directorySlug])
+  @@index([status, createdAt])
   @@index([ipHash, createdAt])
   @@index([email, createdAt])
   @@map("lms_directory_submission")
@@ -129,6 +135,10 @@ model ProductLaunch {
   eventId    String?          @unique
   published  Boolean          @default(false)
   issue      String?
+  /// Dodo payment that paid for this launch, saved when the payment arrives.
+  paymentId  String?
+  /// Set once an admin refunded the payment.
+  refundId   String?
   createdAt  DateTime         @default(now())
   votes      ProductVote[]
   comments   ProductComment[]
@@ -253,4 +263,19 @@ model EmailPreference {
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("lms_email_preference")
+}
+
+/// Audit log of everything done from /admin.
+model AdminAction {
+  id        String   @id @default(cuid())
+  adminId   String?
+  /// e.g. "launch.hide", "launch.refund", "comment.delete"
+  action    String
+  targetId  String
+  note      String?
+  createdAt DateTime @default(now())
+  admin     User?    @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("lms_admin_action")
 }

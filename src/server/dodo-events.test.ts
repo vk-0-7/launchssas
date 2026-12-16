@@ -57,7 +57,7 @@ beforeEach(() => {
 });
 it("publishes a paid launch after retrieving a matching successful Dodo payment", async () => {
   await handleDodoEvent(event, "evt-1");
-  expect(mocks.publish).toHaveBeenCalledWith("launch", "evt-1");
+  expect(mocks.publish).toHaveBeenCalledWith("launch", "evt-1", "pay");
 });
 it("does not publish after a failed or mismatched payment", async () => {
   mocks.payment.mockResolvedValue({ ...payment, status: "failed" });
@@ -83,7 +83,7 @@ it("flags a paid launch for refund when its website was listed meanwhile", async
   await expect(handleDodoEvent(event, "evt-1")).resolves.toBeUndefined();
   expect(mocks.update).toHaveBeenCalledWith({
     where: { id: "launch" },
-    data: { issue: "duplicate_after_payment" },
+    data: { issue: "duplicate_after_payment", paymentId: "pay" },
   });
 });
 it("does not flag a launch that a concurrent delivery already published", async () => {
