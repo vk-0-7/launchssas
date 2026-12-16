@@ -338,4 +338,77 @@ describe.skipIf(!database)("notification emails", () => {
     expect(directory.text).toContain("Listed on 40 directories");
     await db.emailNotification.deleteMany({ where: { toEmail: requester } });
   });
+
+  it("queues last week's winners for everyone once, and sends them", async () => {
+    // A Monday far from real data, with two launches in the week before.
+    const now = Date.UTC(2031, 0, 6, 9);
+    const week = Date.UTC(2030, 11, 30);
+    const winners = [`digesta${run}`, `digestb${run}`];
+    for (const [index, id] of winners.entries()) {
+      await db.productLaunch.create({
+        data: {
+          id,
+          userId: maker,
+          website: `https://${id}.example`,
+          name: `Digest ${index} ${run}`,
+          tagline: "Winner",
+          details: {},
+          logo: "",
+          gallery: [],
+          plan: "Free",
+          total: 0,
+          published: true,
+        },
+      });
+      await db.catalogListing.create({
+        data: {
+          slug: id,
+          kind: "product",
+          name: id,
+          website: `https://${id}.example`,
+          description: "Winner",
+          category: "Other",
+          icon: "",
+          tone: "orange",
+          score: 10 - index,
+          launchedAt: new Date(week + 86400000),
+        },
+      });
+    }
+    products.push(...winners);
+    await notifications.setEmailPreferences(fans[0]!, { digest: false });
+
+    const first = await notifications.queueWeeklyDigest(now);
+    expect(first.queued).toBeGreaterThan(0);
+    expect((await notifications.queueWeeklyDigest(now)).queued).toBe(0);
+    expect(
+      await notifications.queueWeeklyDigest(now + 4 * 86400000),
+    ).toMatchObject({ queued: 0, reason: "late" });
+    const mine = await db.emailNotification.findUniqueOrThrow({
+      where: { dedupeKey: `digest:${week}:${maker}` },
+    });
+    expect(mine.payload).toEqual({ week, winners });
+    expect(
+      await db.emailNotification.count({
+        where: { dedupeKey: `digest:${week}:${fans[0]}` },
+      }),
+    ).toBe(0);
+
+    sendEmail.mockClear();
+    sendEmail.mockResolvedValue("message-id");
+    await notifications.setEmailPreferences(maker, { digest: true });
+    for (let i = 0; i < 40; i++)
+      if (!(await notifications.deliverPendingEmails(50)).length) break;
+    const digest = sent().find((email) => email.subject.includes("won"))!;
+    expect(digest.subject).toBe(`Digest 0 ${run} won Week 1 on ListMySaaS 🏆`);
+    expect(digest.html).toContain(`Digest 1 ${run}`);
+    expect(digest.html).toContain("?week=2030-12-30");
+    expect(
+      digest.headers.find((h) => h.Name === "List-Unsubscribe")!.Value,
+    ).toContain("s=digest");
+    await db.emailNotification.deleteMany({
+      where: { dedupeKey: { startsWith: `digest:${week}:` } },
+    });
+    await db.catalogListing.deleteMany({ where: { slug: { in: winners } } });
+  });
 });

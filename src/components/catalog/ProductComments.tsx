@@ -1,9 +1,15 @@
 "use client";
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { RiChat1Line, RiDeleteBinLine, RiReplyLine } from "react-icons/ri";
+import {
+  RiChat1Line,
+  RiDeleteBinLine,
+  RiFlagLine,
+  RiReplyLine,
+} from "react-icons/ri";
 import { authClient } from "~/lib/auth-client";
 import { displayName } from "~/lib/display-name";
+import { ReportDialog, type ReportTarget } from "./ReportDialog";
 import { signInHere } from "./UpvoteButton";
 
 export type PublicComment = {
@@ -117,6 +123,7 @@ export function ProductComments({
 }) {
   const { data: session, isPending } = authClient.useSession();
   const userId = session?.user?.id;
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const [comments, setComments] = useState(initial);
   const [replyTo, setReplyTo] = useState<PublicComment | null>(null);
   const [error, setError] = useState("");
@@ -214,6 +221,21 @@ export function ProductComments({
             >
               <RiReplyLine aria-hidden="true" />
               Reply
+            </button>
+          )}
+          {open && !isPending && userId !== comment.author.id && (
+            <button
+              type="button"
+              className="comment-reply comment-report"
+              aria-label={`Report comment by ${name}`}
+              onClick={() =>
+                userId
+                  ? setReporting({ type: "comment", id: comment.id })
+                  : window.location.assign(signInHere(`#comment-${comment.id}`))
+              }
+            >
+              <RiFlagLine aria-hidden="true" />
+              Report
             </button>
           )}
         </div>
@@ -321,6 +343,7 @@ export function ProductComments({
           })}
         </ol>
       )}
+      <ReportDialog target={reporting} onClose={() => setReporting(null)} />
     </section>
   );
 }

@@ -72,6 +72,18 @@ async function notifyMaker(
   });
 }
 
+/** Marks open reports about something the admins dealt with as resolved. */
+function closeReports(
+  tx: Tx | typeof db,
+  targetType: "launch" | "comment",
+  targetId: string,
+) {
+  return tx.productReport.updateMany({
+    where: { targetType, targetId, status: "open" },
+    data: { status: "resolved", resolvedAt: new Date() },
+  });
+}
+
 function log(
   tx: Tx | typeof db,
   adminId: string,
@@ -104,6 +116,7 @@ export async function hideLaunch(adminId: string, id: string, note: string) {
       data: { kind: "hidden-product" },
     });
     await log(tx, adminId, "launch.hide", id, note);
+    await closeReports(tx, "launch", id);
     await notifyMaker(tx, id, { event: "hidden", note });
     return ok("Launch hidden from the site. The maker was emailed.");
   });
@@ -214,7 +227,13 @@ export async function refundLaunch(adminId: string, id: string, note: string) {
 /** Records a refund made outside the app, e.g. in the Dodo dashboard. */
 export async function markRefunded(adminId: string, id: string, note: string) {
   const { count } = await db.productLaunch.updateMany({
-    where: { id, published: false, refundId: null, NOT: { issue: REFUNDING } },
+    where: {
+      id,
+      published: false,
+      refundId: null,
+      // A plain NOT would also skip launches whose issue is NULL.
+      OR: [{ issue: null }, { issue: { not: REFUNDING } }],
+    },
     data: { issue: REFUNDED, refundId: "manual" },
   });
   if (!count)
@@ -236,6 +255,7 @@ export async function removeComment(adminId: string, commentId: string) {
     asAdmin: true,
   });
   if (result !== "deleted") return fail("That comment was already deleted.");
+  await closeReports(db, "comment", commentId);
   await log(
     db,
     adminId,
@@ -336,6 +356,7 @@ export async function adminOverview() {
     users7d,
     failedEmails,
     samples,
+    openReports,
     actions,
   ] = await Promise.all([
     db.catalogListing.count({
@@ -360,6 +381,7 @@ export async function adminOverview() {
       where: { status: "failed", createdAt: { gte: new Date(now - 7 * DAY) } },
     }),
     db.catalogListing.count({ where: { kind: "product", sample: true } }),
+    db.productReport.count({ where: { status: "open" } }),
     db.adminAction.findMany({
       orderBy: { createdAt: "desc" },
       take: 15,
@@ -384,6 +406,7 @@ export async function adminOverview() {
     users7d,
     failedEmails,
     samples,
+    openReports,
     actions,
   };
 }
@@ -545,5 +568,69 @@ export async function listEmails(status: "failed" | "all", page: number) {
     counts: Object.fromEntries(
       counts.map((row) => [row.status, row._count._all]),
     ),
+  };
+}
+
+export const REPORT_STATUSES = ["open", "resolved", "dismissed"] as const;
+export type ReportStatus = (typeof REPORT_STATUSES)[number];
+
+/** Closes a report without any other change (resolved or dismissed). */
+export async function closeReport(
+  adminId: string,
+  id: string,
+  status: "resolved" | "dismissed",
+) {
+  const { count } = await db.productReport.updateMany({
+    where: { id, status: "open" },
+    data: { status, resolvedAt: new Date() },
+  });
+  if (!count) return fail("That report was already closed.");
+  await log(db, adminId, "report." + status, id);
+  return ok(status === "resolved" ? "Report resolved." : "Report dismissed.");
+}
+
+export async function listReports(status: ReportStatus | "all", page: number) {
+  const where: Prisma.ProductReportWhereInput =
+    status === "all" ? {} : { status };
+  const [rows, total] = await Promise.all([
+    db.productReport.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      select: {
+        id: true,
+        targetType: true,
+        targetId: true,
+        reason: true,
+        details: true,
+        status: true,
+        createdAt: true,
+        reporter: { select: { email: true } },
+        product: { select: { id: true, name: true, published: true } },
+      },
+    }),
+    db.productReport.count({ where }),
+  ]);
+  const commentIds = rows
+    .filter((row) => row.targetType === "comment")
+    .map((row) => row.targetId);
+  const comments = new Map(
+    (
+      await db.productComment.findMany({
+        where: { id: { in: commentIds } },
+        select: { id: true, body: true, user: { select: { email: true } } },
+      })
+    ).map((comment) => [comment.id, comment]),
+  );
+  return {
+    rows: rows.map((row) => ({
+      ...row,
+      comment:
+        row.targetType === "comment"
+          ? (comments.get(row.targetId) ?? null)
+          : null,
+    })),
+    total,
   };
 }

@@ -11,6 +11,7 @@ export const metadata: Metadata = {
 const LABELS = {
   comments: "emails about new comments on your launches",
   milestones: "emails about upvote milestones and weekly rankings",
+  digest: "the weekly winners email",
 };
 
 /**

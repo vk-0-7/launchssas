@@ -6,7 +6,11 @@ import {
 } from "~/server/email-notifications";
 
 const changes = z
-  .object({ comments: z.boolean(), milestones: z.boolean() })
+  .object({
+    comments: z.boolean(),
+    milestones: z.boolean(),
+    digest: z.boolean(),
+  })
   .partial()
   .strict();
 

@@ -10,7 +10,7 @@ import { GoogleSignInLink } from "./GoogleSignInLink";
 
 export function Nav({ compact = false, hideActions = false }: { compact?: boolean; hideActions?: boolean }) {
   const router = useRouter();
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   return (
     <nav className="lms-nav mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
       <Link href="/" className="flex items-center gap-2 font-bold tracking-[-.04em] text-[#25251f]">
@@ -26,6 +26,9 @@ export function Nav({ compact = false, hideActions = false }: { compact?: boolea
             <Link href="/dashboard" className="lms-nav-button">Dashboard</Link>
             <button type="button" aria-label="Sign out" className="text-black/45 hover:text-black" onClick={() => void authClient.signOut({ fetchOptions: { onSuccess: () => { router.push("/"); router.refresh(); } } })}><LogOut className="h-4 w-4" /></button>
           </>
+        ) : isPending ? (
+          // Hold the space so signed-in visitors don't see "Sign in" flash.
+          <span aria-hidden="true" className="lms-nav-button invisible">Dashboard</span>
         ) : <GoogleSignInLink className="lms-nav-button">Sign in</GoogleSignInLink>}
       </div>}
     </nav>

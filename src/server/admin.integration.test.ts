@@ -234,6 +234,15 @@ describe.skipIf(!database)("admin actions", () => {
     expect(await admin.markRefunded(adminId, live, "")).toMatchObject({
       ok: false,
     });
+    // A paid launch that never went live and has no issue recorded yet.
+    const quiet = legacy + "q";
+    await db.productLaunch.create({
+      data: { ...base(quiet), website: website + "quiet" },
+    });
+    expect(await admin.markRefunded(adminId, quiet, "")).toMatchObject({
+      ok: true,
+    });
+    await db.productLaunch.delete({ where: { id: quiet } });
   });
 
   it("deletes any comment with its replies and fixes the count", async () => {

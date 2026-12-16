@@ -386,3 +386,59 @@ export function directoryRequestEmail({
   const text = `${subject}\n\n${lines.join("\n\n")}${note ? `\n\nNote from the team: ${note}` : ""}\n\nBrowse directories: ${directoriesUrl}${textFooter(links)}`;
   return { subject, html, text };
 }
+
+const RANK_COLORS = ["#d99a00", "#8a94a6", "#b8703a"];
+
+/** Monday email: last week's top launches. */
+export function digestEmail({
+  links,
+  week,
+  winners,
+  weekUrl,
+  launchUrl,
+}: {
+  links: EmailLinks;
+  week: string;
+  winners: { rank: number; product: EmailProduct; score: number }[];
+  weekUrl: string;
+  launchUrl: string;
+}): RenderedEmail {
+  const first = winners[0]!.product.name;
+  const subject = oneLine(`${first} won ${week} on ListMySaaS 🏆`);
+  const rows = winners
+    .map(
+      ({ rank, product, score }) => `<tr><td style="padding:0 0 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid ${LINE};border-radius:14px;"><tr>
+  <td width="36" align="center" valign="middle" style="padding:14px 0 14px 12px;font-size:18px;font-weight:800;color:${RANK_COLORS[rank - 1] ?? BRAND};">#${rank}</td>
+  <td width="44" valign="middle" style="padding:14px 12px 14px 10px;"><a href="${escapeHtml(product.url)}"><img src="${escapeHtml(product.logoUrl)}" width="44" height="44" alt="" style="display:block;border-radius:11px;border:1px solid ${LINE};"></a></td>
+  <td valign="middle" style="padding:14px 14px 14px 0;">
+    <a href="${escapeHtml(product.url)}" style="font-size:16px;font-weight:700;color:${INK};text-decoration:none;">${escapeHtml(product.name)}</a>
+    <div style="font-size:13px;line-height:18px;color:${COPY};margin-top:2px;">${escapeHtml(product.tagline)}</div>
+    <div style="font-size:13px;font-weight:700;color:${INK};margin-top:4px;"><span style="color:${BRAND};">▲</span> ${score.toLocaleString("en-US")} upvotes</div>
+  </td>
+</tr></table>
+</td></tr>`,
+    )
+    .join("");
+  const intro = `Here are the most upvoted launches of ${week}. Congratulations to the makers!`;
+  const html = layout({
+    preheader: winners
+      .map(({ rank, product }) => `#${rank} ${product.name}`)
+      .join(" · "),
+    heading: `The winners of ${escapeHtml(week)}`,
+    links,
+    body:
+      paragraph(escapeHtml(intro)) +
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;">${rows}</table>` +
+      `<div style="margin:0 0 8px;">${button(weekUrl, `See all of ${week}`)}${button(launchUrl, "Launch your product", false)}</div>`,
+  });
+  const text = `The winners of ${week}\n\n${intro}\n\n${winners
+    .map(
+      ({ rank, product, score }) =>
+        `#${rank} ${product.name}: ${product.tagline} (${score} upvotes)\n${product.url}`,
+    )
+    .join(
+      "\n\n",
+    )}\n\nSee all of ${week}: ${weekUrl}\nLaunch your product: ${launchUrl}${textFooter(links)}`;
+  return { subject, html, text };
+}

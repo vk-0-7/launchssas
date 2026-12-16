@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-type Preferences = { comments: boolean; milestones: boolean };
+type Preferences = { comments: boolean; milestones: boolean; digest: boolean };
 
 const OPTIONS: { key: keyof Preferences; title: string; detail: string }[] = [
   {
@@ -15,6 +15,11 @@ const OPTIONS: { key: keyof Preferences; title: string; detail: string }[] = [
     title: "Upvote milestones and rankings",
     detail:
       "Your first upvote, 10, 50, 100, 500 and 1,000 upvotes, and reaching the top 3 or #1 of the week.",
+  },
+  {
+    key: "digest",
+    title: "Weekly winners",
+    detail: "Every Monday, last week’s top 3 launches.",
   },
 ];
 

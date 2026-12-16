@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
 import { auth } from "~/lib/auth";
 import {
+  closeReport,
   DIRECTORY_STATUSES,
   hideLaunch,
   isAdmin,
@@ -106,4 +107,11 @@ export async function retryEmailAction(form: FormData) {
 export async function removeSamplesAction(form: FormData) {
   const user = await admin();
   back(form, await removeSampleProducts(user.id));
+}
+
+export async function closeReportAction(form: FormData) {
+  const user = await admin();
+  const status =
+    text(form, "status") === "dismissed" ? "dismissed" : "resolved";
+  back(form, await closeReport(user.id, text(form, "id"), status));
 }

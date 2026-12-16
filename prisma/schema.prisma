@@ -25,6 +25,7 @@ model User {
   emails          EmailNotification[]
   emailPreference EmailPreference?
   adminActions    AdminAction[]
+  reports         ProductReport[]
   actions         Notification[]      @relation("NotificationActor")
 
   @@map("user")
@@ -139,13 +140,17 @@ model ProductLaunch {
   paymentId  String?
   /// Set once an admin refunded the payment.
   refundId   String?
+  /// Last time the maker edited the launch after it went live.
+  editedAt   DateTime?
   createdAt  DateTime         @default(now())
   votes      ProductVote[]
   comments   ProductComment[]
 
   notifications Notification[]
 
-  emails EmailNotification[]
+  emails  EmailNotification[]
+  reports ProductReport[]
+  stats   ProductStat[]
 
   @@index([userId, createdAt])
   @@index([website, createdAt])
@@ -263,6 +268,8 @@ model EmailPreference {
   userId     String   @id
   comments   Boolean  @default(true)
   milestones Boolean  @default(true)
+  /// The Monday email with last week's top launches.
+  digest     Boolean  @default(true)
   updatedAt  DateTime @updatedAt
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -282,4 +289,42 @@ model AdminAction {
 
   @@index([createdAt])
   @@map("lms_admin_action")
+}
+
+/// Someone flagging a launch or a comment for the admins.
+model ProductReport {
+  id         String        @id @default(cuid())
+  reporterId String
+  /// The launch the report is about, or the launch the comment is on.
+  productId  String
+  /// "launch" | "comment"
+  targetType String
+  /// The launch id or the comment id.
+  targetId   String
+  /// "spam" | "inappropriate" | "broken" | "other"
+  reason     String
+  details    String?
+  /// "open" | "resolved" | "dismissed"
+  status     String        @default("open")
+  createdAt  DateTime      @default(now())
+  resolvedAt DateTime?
+  reporter   User          @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  product    ProductLaunch @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([reporterId, targetType, targetId])
+  @@index([status, createdAt])
+  @@index([reporterId, createdAt])
+  @@map("lms_product_report")
+}
+
+/// Daily page views and website clicks for a launch.
+model ProductStat {
+  productId String
+  day       DateTime      @db.Date
+  views     Int           @default(0)
+  clicks    Int           @default(0)
+  product   ProductLaunch @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, day])
+  @@map("lms_product_stat")
 }

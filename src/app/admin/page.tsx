@@ -13,11 +13,14 @@ import {
   listDirectoryRequests,
   listEmails,
   listLaunches,
+  listReports,
   PAGE_SIZE,
+  REPORT_STATUSES,
   type DirectoryStatus,
   type LaunchFilter,
 } from "~/server/admin";
 import {
+  closeReportAction,
   deleteCommentAction,
   directoryStatusAction,
   hideLaunchAction,
@@ -38,6 +41,7 @@ export const metadata: Metadata = {
 const TABS = {
   overview: "Overview",
   launches: "Launches",
+  reports: "Reports",
   comments: "Comments",
   directories: "Directory requests",
   emails: "Emails",
@@ -150,6 +154,12 @@ async function Overview({ path }: { path: string }) {
   const data = await adminOverview();
   const stats: [label: string, value: number, link: string, alert?: boolean][] =
     [
+      [
+        "Open reports",
+        data.openReports,
+        href({ tab: "reports" }),
+        data.openReports > 0,
+      ],
       [
         "Need a refund",
         data.needsRefund,
@@ -432,6 +442,179 @@ async function Launches({
         total={total}
         page={page}
         params={{ ...params, tab: "launches", filter }}
+      />
+    </>
+  );
+}
+
+const REASON_LABELS: Record<string, string> = {
+  spam: "Spam",
+  inappropriate: "Inappropriate",
+  broken: "Broken or misleading",
+  other: "Other",
+};
+
+async function Reports({
+  params,
+  page,
+  path,
+}: {
+  params: Params;
+  page: number;
+  path: string;
+}) {
+  const filter = pick(
+    params.filter,
+    [...REPORT_STATUSES, "all"] as const,
+    "open",
+  );
+  const { rows, total } = await listReports(filter, page);
+  return (
+    <>
+      <div className="admin-toolbar">
+        <nav className="admin-chips">
+          {([...REPORT_STATUSES, "all"] as const).map((value) => (
+            <Link
+              key={value}
+              href={href({ tab: "reports", filter: value })}
+              aria-current={value === filter}
+            >
+              {value[0]!.toUpperCase() + value.slice(1)}
+            </Link>
+          ))}
+        </nav>
+      </div>
+      <div className="admin-table-wrap">
+        {rows.length ? (
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Reported</th>
+                <th>Reason</th>
+                <th>Reporter</th>
+                <th>When</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id}>
+                  <td className="admin-comment">
+                    {row.targetType === "launch" ? (
+                      <>
+                        <span className="admin-badge">Launch</span>{" "}
+                        <Link href={"/products/" + row.product.id}>
+                          {row.product.name}
+                        </Link>
+                        {!row.product.published && (
+                          <div className="admin-muted">Not live</div>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <span className="admin-badge">Comment</span>{" "}
+                        {row.comment ? (
+                          row.comment.body
+                        ) : (
+                          <span className="admin-muted">(deleted)</span>
+                        )}
+                        <div className="admin-muted">
+                          on{" "}
+                          <Link
+                            href={`/products/${row.product.id}#comment-${row.targetId}`}
+                          >
+                            {row.product.name}
+                          </Link>
+                          {row.comment && <> by {row.comment.user.email}</>}
+                        </div>
+                      </>
+                    )}
+                  </td>
+                  <td className="admin-comment">
+                    <span className="admin-badge orange">
+                      {REASON_LABELS[row.reason] ?? row.reason}
+                    </span>
+                    {row.details && <div>{row.details}</div>}
+                  </td>
+                  <td>{row.reporter.email}</td>
+                  <td className="admin-muted">
+                    {when(row.createdAt)}
+                    {row.status !== "open" && <div>{row.status}</div>}
+                  </td>
+                  <td>
+                    {row.status === "open" && (
+                      <div className="admin-actions">
+                        {row.targetType === "comment" && row.comment && (
+                          <form action={deleteCommentAction}>
+                            <Back path={path} />
+                            <input
+                              type="hidden"
+                              name="id"
+                              value={row.targetId}
+                            />
+                            <ConfirmSubmit
+                              tone="danger"
+                              confirm="Delete this comment and its replies? Its reports are resolved."
+                            >
+                              Delete comment
+                            </ConfirmSubmit>
+                          </form>
+                        )}
+                        {row.targetType === "launch" &&
+                          row.product.published && (
+                            <form action={hideLaunchAction}>
+                              <Back path={path} />
+                              <input
+                                type="hidden"
+                                name="id"
+                                value={row.targetId}
+                              />
+                              <input
+                                type="text"
+                                name="note"
+                                placeholder="Reason (emailed to the maker)"
+                              />
+                              <ConfirmSubmit
+                                tone="danger"
+                                confirm={`Hide ${row.product.name} from the site? Its reports are resolved.`}
+                              >
+                                Hide
+                              </ConfirmSubmit>
+                            </form>
+                          )}
+                        <form action={closeReportAction}>
+                          <Back path={path} />
+                          <input type="hidden" name="id" value={row.id} />
+                          <input type="hidden" name="status" value="resolved" />
+                          <ConfirmSubmit>Mark resolved</ConfirmSubmit>
+                        </form>
+                        <form action={closeReportAction}>
+                          <Back path={path} />
+                          <input type="hidden" name="id" value={row.id} />
+                          <input
+                            type="hidden"
+                            name="status"
+                            value="dismissed"
+                          />
+                          <ConfirmSubmit>Dismiss</ConfirmSubmit>
+                        </form>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="admin-empty">
+            {filter === "open" ? "No open reports." : "No reports."}
+          </p>
+        )}
+      </div>
+      <Pages
+        total={total}
+        page={page}
+        params={{ ...params, tab: "reports", filter }}
       />
     </>
   );
@@ -841,6 +1024,7 @@ export default async function AdminPage({
         {tab === "launches" && (
           <Launches params={view} page={page} path={path} />
         )}
+        {tab === "reports" && <Reports params={view} page={page} path={path} />}
         {tab === "comments" && (
           <Comments params={view} page={page} path={path} />
         )}

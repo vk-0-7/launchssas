@@ -8,6 +8,7 @@ import { EmailSettings } from "~/components/site/EmailSettings";
 import { auth } from "~/lib/auth";
 import { isAdmin } from "~/server/admin";
 import { getEmailPreferences } from "~/server/email-notifications";
+import { statTotals } from "~/server/stats";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -26,7 +27,12 @@ export default async function DashboardPage() {
     orderBy: { createdAt: "desc" },
     select: { id: true, name: true, plan: true, published: true, issue: true },
   });
-  const emailPreferences = await getEmailPreferences(session.user.id);
+  const [emailPreferences, totals] = await Promise.all([
+    getEmailPreferences(session.user.id),
+    statTotals(
+      launches.filter((item) => item.published).map((item) => item.id),
+    ),
+  ]);
   const firstName = session.user.name?.split(" ")[0];
 
   return (
@@ -58,9 +64,28 @@ export default async function DashboardPage() {
           >
             <div>
               {item.name} · {item.plan}
+              {item.issue !== "refunded" && (
+                <Link
+                  className="ml-3 text-sm text-orange-600"
+                  href={`/dashboard/product/${item.id}/edit`}
+                >
+                  Edit
+                </Link>
+              )}
             </div>
             {item.published ? (
-              <Link href={"/products/" + item.id}>View listing ↗</Link>
+              <span className="flex items-center gap-4">
+                <Link
+                  className="text-sm text-[#5b6272]"
+                  href={`/products/${item.id}#stats`}
+                >
+                  {(totals.get(item.id)?.views ?? 0).toLocaleString("en-US")}{" "}
+                  views ·{" "}
+                  {(totals.get(item.id)?.clicks ?? 0).toLocaleString("en-US")}{" "}
+                  clicks
+                </Link>
+                <Link href={"/products/" + item.id}>View listing ↗</Link>
+              </span>
             ) : item.issue === "refunded" ? (
               <span>Not listed · Payment refunded</span>
             ) : item.issue === "removed_by_admin" ? (

@@ -7,19 +7,26 @@ import { cache } from "react";
 import {
   RiArrowRightUpLine,
   RiCalendarLine,
+  RiEditLine,
   RiExternalLinkLine,
   RiPriceTag3Line,
   RiVerifiedBadgeFill,
 } from "react-icons/ri";
+import { BadgeEmbed } from "~/components/catalog/BadgeEmbed";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
+import { ViewTracker, VisitLink } from "~/components/catalog/LaunchTracking";
+import { MakerStats } from "~/components/catalog/MakerStats";
 import { ProductComments } from "~/components/catalog/ProductComments";
+import { ReportLaunchButton } from "~/components/catalog/ReportDialog";
 import { ShareButton } from "~/components/catalog/ShareButton";
 import { UpvoteButton } from "~/components/catalog/UpvoteButton";
+import { absoluteUrl } from "~/config/site";
 import { auth } from "~/lib/auth";
 import { displayName } from "~/lib/display-name";
 import { detailsSchema } from "~/lib/launch";
 import { launchWeek, weekLabel } from "~/lib/launch-week";
 import { db } from "~/server/db";
+import { launchStats } from "~/server/stats";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
 
@@ -100,6 +107,8 @@ export default async function ProductPage({
         })
       : null,
   ]);
+  const stats =
+    isMaker && product.published ? await launchStats(product.id) : null;
   const details = detailsSchema.parse(product.details);
   const launchedAt = listing?.launchedAt ?? null;
   const facts = [
@@ -111,6 +120,7 @@ export default async function ProductPage({
 
   return (
     <LaunchShell className="product-page">
+      {product.published && !isMaker && <ViewTracker productId={product.id} />}
       {!product.published && (
         <p className="product-pending" role="status">
           Only you can see this page.{" "}
@@ -170,14 +180,16 @@ export default async function ProductPage({
         </div>
 
         <div className="product-actions">
-          <a
+          <VisitLink
             className="product-visit"
+            productId={product.id}
+            count={product.published && !isMaker}
             href={product.website}
             rel={product.plan === "Free" ? "nofollow noopener" : "noopener"}
             target="_blank"
           >
             Visit website <RiArrowRightUpLine aria-hidden="true" />
-          </a>
+          </VisitLink>
           {product.published ? (
             <UpvoteButton
               className="upvote product-upvote"
@@ -189,6 +201,14 @@ export default async function ProductPage({
             />
           ) : null}
           <ShareButton title={product.name} text={product.tagline} />
+          {isMaker && product.issue !== "refunded" && (
+            <Link
+              className="product-edit"
+              href={`/dashboard/product/${product.id}/edit`}
+            >
+              <RiEditLine aria-hidden="true" /> Edit
+            </Link>
+          )}
         </div>
 
         {product.gallery.length > 0 && (
@@ -249,9 +269,28 @@ export default async function ProductPage({
             <span aria-hidden="true">
               {(maker?.name?.trim()[0] ?? "M").toUpperCase()}
             </span>
-            Launched by <strong>{displayName(maker?.name, "the maker")}</strong>
+            Launched by{" "}
+            {product.published ? (
+              <Link href={`/makers/${product.userId}`}>
+                {displayName(maker?.name, "the maker")}
+              </Link>
+            ) : (
+              <strong>{displayName(maker?.name, "the maker")}</strong>
+            )}
           </p>
+          {product.published && !isMaker && (
+            <ReportLaunchButton productId={product.id} signedIn={!!viewerId} />
+          )}
         </section>
+
+        {stats && <MakerStats stats={stats} upvotes={listing?.score ?? 0} />}
+        {isMaker && product.published && (
+          <BadgeEmbed
+            name={product.name}
+            productUrl={absoluteUrl("/products/" + product.id)}
+            badgeUrl={absoluteUrl(`/api/products/${product.id}/badge`)}
+          />
+        )}
 
         <ProductComments
           productId={product.id}

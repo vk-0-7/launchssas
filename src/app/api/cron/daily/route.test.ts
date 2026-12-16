@@ -1,0 +1,48 @@
+import { beforeEach, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  env: { CRON_SECRET: undefined as string | undefined },
+  queueWeeklyDigest: vi.fn(),
+  deliverPendingEmails: vi.fn(),
+}));
+vi.mock("~/env", () => ({ env: mocks.env }));
+vi.mock("~/server/email-notifications", () => ({
+  queueWeeklyDigest: mocks.queueWeeklyDigest,
+  deliverPendingEmails: mocks.deliverPendingEmails,
+}));
+import { GET } from "./route";
+
+const call = (authorization?: string) =>
+  GET(
+    new Request("http://localhost/api/cron/daily", {
+      headers: authorization ? { authorization } : {},
+    }),
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.env.CRON_SECRET = "cron-secret-0123456789";
+  mocks.queueWeeklyDigest.mockResolvedValue({ queued: 2, reason: null });
+});
+
+it("refuses to run without CRON_SECRET or the right bearer token", async () => {
+  mocks.env.CRON_SECRET = undefined;
+  expect((await call("Bearer anything")).status).toBe(503);
+  mocks.env.CRON_SECRET = "cron-secret-0123456789";
+  expect((await call()).status).toBe(401);
+  expect((await call("Bearer cron-secret-0123456788")).status).toBe(401);
+  expect(mocks.queueWeeklyDigest).not.toHaveBeenCalled();
+});
+
+it("queues the digest and sends batches until the outbox is empty", async () => {
+  mocks.deliverPendingEmails
+    .mockResolvedValueOnce(new Array(50).fill({ status: "sent" }))
+    .mockResolvedValueOnce([{ status: "sent" }])
+    .mockResolvedValueOnce([]);
+  const response = await call("Bearer cron-secret-0123456789");
+  expect(await response.json()).toEqual({
+    digest: { queued: 2, reason: null },
+    delivered: 51,
+  });
+  expect(mocks.deliverPendingEmails).toHaveBeenCalledTimes(3);
+});

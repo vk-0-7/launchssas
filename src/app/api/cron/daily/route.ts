@@ -1,0 +1,38 @@
+import { timingSafeEqual } from "node:crypto";
+import { env } from "~/env";
+import {
+  deliverPendingEmails,
+  queueWeeklyDigest,
+} from "~/server/email-notifications";
+
+export const maxDuration = 60;
+/** Stop starting new batches after this, so the function ends in time. */
+const BUDGET_MS = 45_000;
+
+function authorized(request: Request) {
+  if (!env.CRON_SECRET) return false;
+  const given = Buffer.from(request.headers.get("authorization") ?? "");
+  const expected = Buffer.from(`Bearer ${env.CRON_SECRET}`);
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+/**
+ * Daily job (see vercel.json). On Monday it queues the weekly winners email;
+ * every day it sends whatever is waiting in the email outbox. Any scheduler
+ * can call it with `Authorization: Bearer $CRON_SECRET`.
+ */
+export async function GET(request: Request) {
+  if (!env.CRON_SECRET)
+    return Response.json({ error: "Set CRON_SECRET first." }, { status: 503 });
+  if (!authorized(request))
+    return Response.json({ error: "Unauthorized." }, { status: 401 });
+  const started = Date.now();
+  const digest = await queueWeeklyDigest();
+  let delivered = 0;
+  while (Date.now() - started < BUDGET_MS) {
+    const results = await deliverPendingEmails(50);
+    delivered += results.length;
+    if (!results.length) break;
+  }
+  return Response.json({ digest, delivered });
+}

@@ -7,6 +7,7 @@ import { db } from "~/server/db";
 import { notificationSender, sendEmail } from "~/server/email";
 import {
   commentEmail,
+  digestEmail,
   directoryRequestEmail,
   launchStatusEmail,
   milestoneEmail,
@@ -26,16 +27,23 @@ export const COMMENT_EMAILS_PER_HOUR = 10;
 const MAX_ATTEMPTS = 3;
 const HOUR = 60 * 60 * 1000;
 
-export type EmailScope = "comments" | "milestones";
+export type EmailScope = "comments" | "milestones" | "digest";
+export const EMAIL_SCOPES: readonly EmailScope[] = [
+  "comments",
+  "milestones",
+  "digest",
+];
 const SCOPE_OF = {
   comment: "comments",
   milestone: "milestones",
   rank: "milestones",
+  digest: "digest",
 } as const;
 
 type CommentPayload = { commentId: string; reply: boolean };
 type MilestonePayload = { count: number };
 type RankPayload = { rank: 1 | 3; week: number };
+type DigestPayload = { week: number; winners: string[] };
 export type LaunchStatusPayload = {
   event: "hidden" | "restored" | "refunded";
   note?: string;
@@ -167,8 +175,8 @@ export function verifyUnsubscribeToken(
   scope: string,
   token: string,
 ): scope is EmailScope {
-  if (scope !== "comments" && scope !== "milestones") return false;
-  const expected = Buffer.from(unsubscribeToken(userId, scope));
+  if (!EMAIL_SCOPES.includes(scope as EmailScope)) return false;
+  const expected = Buffer.from(unsubscribeToken(userId, scope as EmailScope));
   const given = Buffer.from(token);
   return expected.length === given.length && timingSafeEqual(expected, given);
 }
@@ -186,6 +194,7 @@ export async function getEmailPreferences(userId: string) {
   return {
     comments: row?.comments ?? true,
     milestones: row?.milestones ?? true,
+    digest: row?.digest ?? true,
   };
 }
 
@@ -198,7 +207,11 @@ export async function setEmailPreferences(
     create: { userId, ...changes },
     update: changes,
   });
-  return { comments: row.comments, milestones: row.milestones };
+  return {
+    comments: row.comments,
+    milestones: row.milestones,
+    digest: row.digest,
+  };
 }
 
 type Outcome = { status: "sent" | "skipped" | "failed"; error?: string };
@@ -278,6 +291,43 @@ async function render(row: OutboxRow): Promise<RenderedEmail | string> {
   }
   const scope = SCOPE_OF[row.kind as keyof typeof SCOPE_OF];
   if (!scope || !row.userId) return "unknown_kind";
+  if (row.kind === "digest") {
+    const { week, winners } = row.payload as DigestPayload;
+    const products = await db.productLaunch.findMany({
+      where: { id: { in: winners }, published: true },
+      select: { id: true, name: true, tagline: true },
+    });
+    const scores = await db.catalogListing.findMany({
+      where: { slug: { in: winners } },
+      select: { slug: true, score: true },
+    });
+    const ranked = winners.flatMap((id, index) => {
+      const product = products.find((item) => item.id === id);
+      return product
+        ? [
+            {
+              rank: index + 1,
+              product: emailProduct(product),
+              score: scores.find((item) => item.slug === id)?.score ?? 0,
+            },
+          ]
+        : [];
+    });
+    if (!ranked.length) return "winners_unavailable";
+    const weekParam = new Date(week).toISOString().slice(0, 10);
+    return digestEmail({
+      links: optionalLinks(
+        row.userId,
+        scope,
+        "you have a ListMySaaS account",
+        "the weekly winners email",
+      ),
+      week: weekLabel(week),
+      winners: ranked,
+      weekUrl: absoluteUrl(`/?week=${weekParam}`),
+      launchUrl: absoluteUrl("/dashboard/product/new"),
+    });
+  }
   if (!row.product?.published) return "product_unpublished";
   const product = emailProduct(row.product);
   const launched = `you launched ${row.product.name} on ListMySaaS`;
@@ -459,4 +509,55 @@ export async function deliverPendingEmails(limit = 25) {
     }
   }
   return results;
+}
+
+/** Queued digests only go out in the first days of the new week. */
+const DIGEST_WINDOW_MS = 3 * 24 * HOUR;
+
+/**
+ * Queues the weekly winners email (last week's top 3) for everyone who hasn't
+ * turned it off. Safe to call any number of times: each person gets one per
+ * week. Returns how many emails were queued.
+ */
+export async function queueWeeklyDigest(now = Date.now()) {
+  const thisWeek = launchWeek(now);
+  if (now - thisWeek > DIGEST_WINDOW_MS) return { queued: 0, reason: "late" };
+  const week = thisWeek - WEEK_MS;
+  const top = await db.catalogListing.findMany({
+    where: {
+      kind: "product",
+      sample: false,
+      launchedAt: { gte: new Date(week), lt: new Date(thisWeek) },
+    },
+    orderBy: [{ featured: "desc" }, { score: "desc" }, { name: "asc" }],
+    take: 3,
+    select: { slug: true },
+  });
+  if (!top.length) return { queued: 0, reason: "no_launches" };
+  const winners = top.map((row) => row.slug);
+  let queued = 0;
+  let cursor: string | undefined;
+  for (;;) {
+    const users = await db.user.findMany({
+      where: { NOT: { emailPreference: { digest: false } } },
+      orderBy: { id: "asc" },
+      take: 500,
+      ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+      select: { id: true },
+    });
+    if (!users.length) break;
+    cursor = users.at(-1)!.id;
+    const { count } = await db.emailNotification.createMany({
+      data: users.map((user) => ({
+        userId: user.id,
+        productId: winners[0],
+        kind: "digest",
+        dedupeKey: `digest:${week}:${user.id}`,
+        payload: { week, winners } satisfies DigestPayload,
+      })),
+      skipDuplicates: true,
+    });
+    queued += count;
+  }
+  return { queued, reason: null };
 }

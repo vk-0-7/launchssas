@@ -16,16 +16,24 @@ async function productPages(origin: string): Promise<MetadataRoute.Sitemap> {
   try {
     const products = await db.productLaunch.findMany({
       where: { published: true },
-      select: { id: true, createdAt: true },
+      select: { id: true, userId: true, createdAt: true, editedAt: true },
       orderBy: { createdAt: "desc" },
       take: 45000,
     });
-    return products.map((product) => ({
-      url: `${origin}/products/${product.id}`,
-      lastModified: product.createdAt,
-      changeFrequency: "weekly" as const,
-      priority: 0.7,
-    }));
+    const makers = [...new Set(products.map((product) => product.userId))];
+    return [
+      ...products.map((product) => ({
+        url: `${origin}/products/${product.id}`,
+        lastModified: product.editedAt ?? product.createdAt,
+        changeFrequency: "weekly" as const,
+        priority: 0.7,
+      })),
+      ...makers.map((id) => ({
+        url: `${origin}/makers/${id}`,
+        changeFrequency: "weekly" as const,
+        priority: 0.4,
+      })),
+    ];
   } catch {
     // Keep the static pages if the database is unavailable.
     return [];

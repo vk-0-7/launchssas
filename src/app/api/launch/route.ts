@@ -1,4 +1,3 @@
-import sharp from "sharp";
 import { createDodoCheckout } from "~/server/dodo";
 import { env } from "~/env";
 import { auth } from "~/lib/auth";
@@ -10,24 +9,9 @@ import {
   publishWith,
 } from "~/server/publish";
 import { launchSchema, includesAd, totalFor } from "~/lib/launch";
+import { normalizeLaunchImage as normalize } from "~/server/launch-images";
 const fail = (error: string, status = 400) =>
   Response.json({ error }, { status });
-async function normalize(data: string, logo: boolean) {
-  const input = sharp(Buffer.from(data.split(",")[1]!, "base64"), {
-    limitInputPixels: 1600 * 1600,
-  });
-  const meta = await input.metadata();
-  if (meta.format !== "webp" || (logo && meta.width !== meta.height))
-    throw new Error();
-  const bytes = await input
-    .resize(logo ? 256 : 1400, logo ? 256 : 1000, {
-      fit: "inside",
-      withoutEnlargement: true,
-    })
-    .webp()
-    .toBuffer();
-  return "data:image/webp;base64," + bytes.toString("base64");
-}
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) return fail("Sign in to launch a product.", 401);
