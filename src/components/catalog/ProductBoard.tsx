@@ -4,7 +4,9 @@ import type { CatalogListing } from "@prisma/client";
 import Image from "next/image";
 import Link from "next/link";
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { authClient } from "~/lib/auth-client";
+import { UpvoteButton } from "./UpvoteButton";
 import { LaunchShell, logo, Rank } from "./LaunchShell";
 import {
   RiArrowLeftSLine,
@@ -60,7 +62,27 @@ export function ProductBoard({
   const demo = listings.some((item) => item.sample);
   const [week, setWeek] = useState(initial.week);
   const [query, setQuery] = useState(initial.query);
+  // Preview votes for sample rows only; real launches use saved upvotes.
   const [votes, setVotes] = useState<string[]>([]);
+  const { data: session } = authClient.useSession();
+  const userId = session?.user?.id;
+  const [votedIds, setVotedIds] = useState<string[]>([]);
+  const liveIds = listings
+    .filter((item) => !item.sample)
+    .map((item) => item.slug)
+    .join(",");
+  useEffect(() => {
+    setVotedIds([]);
+    if (!userId || !liveIds) return;
+    const controller = new AbortController();
+    void fetch("/api/products/votes?ids=" + liveIds, {
+      signal: controller.signal,
+    })
+      .then((r) => (r.ok ? r.json() : { voted: [] }))
+      .then((data: { voted: string[] }) => setVotedIds(data.voted))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [userId, liveIds]);
   const [catalog, setCatalog] = useState(initial.catalog);
   const [featured, setFeatured] = useState(false);
   const [sort, setSort] = useState("popular");
@@ -76,7 +98,6 @@ export function ProductBoard({
   const products = listings.map((item) => ({
     ...item,
     rating: 0,
-    comments: 0,
     art: false,
   }));
   const preview = launchPreview.map(
@@ -155,7 +176,9 @@ export function ProductBoard({
     )
     .map((item) => ({
       ...item,
-      score: item.score + Number(votes.includes(item.slug)),
+      score:
+        item.score +
+        Number((item.sample || item.art) && votes.includes(item.slug)),
     }))
     .sort((a, b) =>
       sort === "name" ? a.name.localeCompare(b.name) : byRank(a, b),
@@ -245,16 +268,33 @@ export function ProductBoard({
                 </h2>
                 <p>{item.description}</p>
                 <div>
-                  <RiStarFill className={item.rating ? "rated" : ""} />
-                  {item.rating ? (
+                  {(item.sample || item.art) && (
                     <>
-                      <strong>{item.rating.toFixed(1)}</strong> · 1
+                      <RiStarFill className={item.rating ? "rated" : ""} />
+                      {item.rating ? (
+                        <>
+                          <strong>{item.rating.toFixed(1)}</strong> · 1
+                        </>
+                      ) : (
+                        "Review"
+                      )}
+                    </>
+                  )}
+                  {item.sample || item.art ? (
+                    <>
+                      <RiChat1Line />
+                      {item.comments}
                     </>
                   ) : (
-                    "Review"
+                    <Link
+                      className="row-comments"
+                      href={"/products/" + item.slug + "#comments"}
+                      aria-label={`${item.comments} comments on ${item.name}`}
+                    >
+                      <RiChat1Line />
+                      {item.comments}
+                    </Link>
                   )}
-                  <RiChat1Line />
-                  {item.comments}
                   {item.category && (
                     <>
                       <RiPriceTag3Line />
@@ -263,21 +303,30 @@ export function ProductBoard({
                   )}
                 </div>
               </div>
-              <button
-                className="upvote"
-                aria-label={`Upvote ${item.name}`}
-                aria-pressed={votes.includes(item.slug)}
-                onClick={() =>
-                  setVotes((old) =>
-                    old.includes(item.slug)
-                      ? old.filter((v) => v !== item.slug)
-                      : [...old, item.slug],
-                  )
-                }
-              >
-                <RiArrowUpLine />
-                {item.score}
-              </button>
+              {item.sample || item.art ? (
+                <button
+                  className="upvote"
+                  aria-label={`Upvote ${item.name}`}
+                  aria-pressed={votes.includes(item.slug)}
+                  onClick={() =>
+                    setVotes((old) =>
+                      old.includes(item.slug)
+                        ? old.filter((v) => v !== item.slug)
+                        : [...old, item.slug],
+                    )
+                  }
+                >
+                  <RiArrowUpLine />
+                  {item.score}
+                </button>
+              ) : (
+                <UpvoteButton
+                  productId={item.slug}
+                  name={item.name}
+                  score={item.score}
+                  voted={votedIds.includes(item.slug)}
+                />
+              )}
             </li>
             {index === 2 &&
               !query &&

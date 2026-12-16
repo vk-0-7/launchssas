@@ -55,7 +55,9 @@ export default async function DashboardPage() {
                 refund you.
               </span>
             ) : (
-              <span>Awaiting payment confirmation</span>
+              <Link href={"/products/" + item.id}>
+                Awaiting payment confirmation · Preview
+              </Link>
             )}
           </div>
         ))}

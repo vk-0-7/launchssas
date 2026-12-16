@@ -10,15 +10,17 @@ datasource db {
 // Better Auth tables. Add ListMySaaS product models below.
 
 model User {
-  id            String    @id @default(cuid())
+  id            String           @id @default(cuid())
   name          String?
-  email         String    @unique
-  emailVerified Boolean   @default(false)
+  email         String           @unique
+  emailVerified Boolean          @default(false)
   image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
   accounts      Account[]
   sessions      Session[]
+  votes         ProductVote[]
+  comments      ProductComment[]
 
   @@map("user")
 }
@@ -72,7 +74,7 @@ model Verification {
 }
 
 model CatalogListing {
-  slug        String  @id
+  slug        String    @id
   kind        String
   name        String
   website     String
@@ -83,9 +85,10 @@ model CatalogListing {
   score       Int
   pricing     String?
   linkType    String?
-  featured    Boolean @default(false)
-  sample      Boolean @default(false)
+  featured    Boolean   @default(false)
+  sample      Boolean   @default(false)
   launchedAt  DateTime?
+  comments    Int       @default(0)
 
   @@index([kind, score])
   @@map("lms_catalog_listing")
@@ -107,7 +110,7 @@ model DirectorySubmission {
 }
 
 model ProductLaunch {
-  id         String   @id @default(cuid())
+  id         String           @id @default(cuid())
   userId     String
   website    String
   name       String
@@ -116,21 +119,49 @@ model ProductLaunch {
   logo       String
   gallery    String[]
   plan       String
-  homepageAd Boolean  @default(false)
+  homepageAd Boolean          @default(false)
   total      Int
-  checkoutId String?  @unique
-  eventId    String?  @unique
-  published  Boolean  @default(false)
+  checkoutId String?          @unique
+  eventId    String?          @unique
+  published  Boolean          @default(false)
   issue      String?
-  createdAt  DateTime @default(now())
+  createdAt  DateTime         @default(now())
+  votes      ProductVote[]
+  comments   ProductComment[]
 
   @@index([userId, createdAt])
   @@index([website, createdAt])
   @@map("lms_product_launch")
 }
 
+model ProductVote {
+  productId String
+  userId    String
+  createdAt DateTime      @default(now())
+  product   ProductLaunch @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([productId, userId])
+  @@index([userId, createdAt])
+  @@map("lms_product_vote")
+}
+
+model ProductComment {
+  id        String        @id @default(cuid())
+  productId String
+  userId    String
+  body      String
+  createdAt DateTime      @default(now())
+  product   ProductLaunch @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt])
+  @@index([userId, createdAt])
+  @@map("lms_product_comment")
+}
+
 model AdBooking {
-  id               String @id @default(cuid())
+  id               String    @id @default(cuid())
   userId           String
   website          String
   name             String
@@ -139,14 +170,15 @@ model AdBooking {
   logo             String?
   previewImage     String?
   slot             String
-  priceCents       Int @default(499)
+  priceCents       Int       @default(499)
   planIdentifier   String
   renewalConsentAt DateTime
-  status           String @default("pending")
-  checkoutId       String? @unique
-  subscriptionId   String? @unique
+  status           String    @default("pending")
+  checkoutId       String?   @unique
+  subscriptionId   String?   @unique
   paidUntil        DateTime?
-  createdAt        DateTime @default(now())
+  createdAt        DateTime  @default(now())
+
   @@index([userId, createdAt])
   @@index([status, paidUntil])
   @@map("lms_ad_booking")

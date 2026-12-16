@@ -99,6 +99,12 @@ Successful `payment.succeeded` events publish matching paid launches. The handle
 
 For the optional publication test set `LAUNCH_TEST_DATABASE` to a local test database on 127.0.0.1 with both tables installed, then run `pnpm check`. This test uses simulated authentication, inserts a temporary product and removes it afterward.
 
+### Product pages, upvotes and comments
+
+Every published launch has a public page at `/products/<id>` that anyone can open and share. It has its own title, description, share image (`/products/<id>/opengraph-image`) and sitemap entry. Signed-out visitors can read everything. Clicking **Upvote** or **Sign in to join the discussion** opens `/sign-in` with `returnTo` set to the product page (and `#comments`), so people come back to the same product after signing in. They then click upvote once more. The page doesn't vote automatically after sign-in, because a shared link could otherwise make visitors upvote without meaning to.
+
+Upvotes are stored one per person per product in `lms_product_vote`, and the catalog listing's `score` is the vote count that ranks the homepage. Repeated or simultaneous clicks count once. Comments are stored in `lms_product_comment` and limited to 1,000 characters, 5 per person per 10 minutes and 50 per day. The comment's author or the product's maker can delete it. Comment authors show by name only, never by email. Until a paid launch is confirmed, only its maker can open its page, which shows a "Only you can see this page" notice. Apply the migration with `pnpm db:setup`.
+
 ### Sidebar advertising
 
 Both ad slots are 220 × 200 CSS pixels and link to `/dashboard/ads/new?slot=left` or `slot=right`. The authenticated form reuses OpenAI extraction, accepts an optional logo, previews the ad and requires explicit consent to automatic weekly renewal. Placements rotate every 20 seconds when more than one paid ad uses a sidebar.

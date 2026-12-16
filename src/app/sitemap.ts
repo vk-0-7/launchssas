@@ -1,5 +1,8 @@
 import { type MetadataRoute } from "next";
 import { siteConfig } from "~/config/site";
+import { db } from "~/server/db";
+
+export const revalidate = 3600;
 
 const pages = [
   { path: "", priority: 1 },
@@ -9,7 +12,34 @@ const pages = [
   { path: "/terms-and-conditions", priority: 0.3 },
 ];
 
-export default function sitemap(): MetadataRoute.Sitemap {
+async function productPages(origin: string): Promise<MetadataRoute.Sitemap> {
+  try {
+    const products = await db.productLaunch.findMany({
+      where: { published: true },
+      select: { id: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 45000,
+    });
+    return products.map((product) => ({
+      url: `${origin}/products/${product.id}`,
+      lastModified: product.createdAt,
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    }));
+  } catch {
+    // Keep the static pages if the database is unavailable.
+    return [];
+  }
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const origin = siteConfig.url.replace(/\/$/, "");
-  return pages.map((page) => ({ url: `${origin}${page.path}`, changeFrequency: "monthly" as const, priority: page.priority }));
+  return [
+    ...pages.map((page) => ({
+      url: `${origin}${page.path}`,
+      changeFrequency: "monthly" as const,
+      priority: page.priority,
+    })),
+    ...(await productPages(origin)),
+  ];
 }

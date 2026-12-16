@@ -95,6 +95,7 @@ export const defaultCatalog: CatalogListing[] = [
       featured: index < 2,
       sample: true,
       launchedAt: null,
+      comments: 0,
     }),
   ),
   ...directoryCatalog,

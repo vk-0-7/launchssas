@@ -98,5 +98,6 @@ export const directoryCatalog: CatalogListing[] = directories.map(
     featured: false,
     sample: false,
     launchedAt: null,
+    comments: 0,
   }),
 );
