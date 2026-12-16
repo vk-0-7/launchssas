@@ -1,5 +1,7 @@
 import { auth } from "~/lib/auth";
+import { after } from "next/server";
 import { addComment, commentBody, commentId } from "~/server/engagement";
+import { deliverPendingEmails } from "~/server/email-notifications";
 
 export async function POST(
   request: Request,
@@ -49,6 +51,7 @@ export async function POST(
             },
             { status: 429 },
           );
+  after(() => deliverPendingEmails());
   return Response.json(
     {
       comment: {

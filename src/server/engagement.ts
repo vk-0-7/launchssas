@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { db } from "~/server/db";
+import {
+  queueCommentEmail,
+  queueVoteEmails,
+} from "~/server/email-notifications";
 
 export const COMMENT_MAX_LENGTH = 1000;
 export const commentBody = z.string().trim().min(1).max(COMMENT_MAX_LENGTH);
@@ -70,7 +74,15 @@ export async function setVote(
       where: { slug: productId },
       select: { score: true },
     });
-    return { voted, score: listing?.score ?? 0 };
+    const score = listing?.score ?? 0;
+    if (count && voted)
+      await queueVoteEmails(tx, {
+        productId,
+        makerId: product.userId,
+        voterId: userId,
+        score,
+      });
+    return { voted, score };
   });
 }
 
@@ -144,6 +156,13 @@ export async function addComment(
           type,
         })),
       });
+    await queueCommentEmail(tx, {
+      productId,
+      makerId: product.userId,
+      actorId: userId,
+      commentId: comment.id,
+      reply: target?.userId === product.userId,
+    });
     return { ok: true, comment };
   });
 }

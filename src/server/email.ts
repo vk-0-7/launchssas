@@ -4,14 +4,70 @@ import { env } from "~/env";
 
 let client: SESv2Client | undefined;
 
-export function isEmailSignInConfigured() {
-  const from = env.AUTH_EMAIL_FROM?.trim();
+function isUsableSender(value: string | undefined): value is string {
+  const from = value?.trim();
   if (!from || /[\r\n]/.test(from)) return false;
   const email = /^[^<>]*<([^<>]+)>$/.exec(from)?.[1]?.trim() ?? from;
   return (
     z.email().safeParse(email).success &&
     email.split("@")[1]?.toLowerCase() !== "your-verified-domain.com"
   );
+}
+
+export function isEmailSignInConfigured() {
+  return isUsableSender(env.AUTH_EMAIL_FROM);
+}
+
+/** Sender for notification emails: NOTIFY_EMAIL_FROM, else AUTH_EMAIL_FROM. */
+export function notificationSender() {
+  if (isUsableSender(env.NOTIFY_EMAIL_FROM)) return env.NOTIFY_EMAIL_FROM;
+  if (isUsableSender(env.AUTH_EMAIL_FROM)) return env.AUTH_EMAIL_FROM;
+  return null;
+}
+
+function ses() {
+  return (client ??= new SESv2Client({
+    region: env.SES_OUTBOUND_REGION ?? env.AWS_REGION ?? "ap-south-1",
+  }));
+}
+
+/** Sends one HTML + text email through Amazon SES. Returns the message id. */
+export async function sendEmail({
+  from,
+  to,
+  subject,
+  html,
+  text,
+  headers = [],
+}: {
+  from: string;
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  headers?: { Name: string; Value: string }[];
+}) {
+  const response = await ses().send(
+    new SendEmailCommand({
+      ConfigurationSetName: env.SES_CONFIGURATION_SET,
+      FromEmailAddress: from,
+      Destination: { ToAddresses: [to] },
+      Content: {
+        Simple: {
+          Subject: { Charset: "UTF-8", Data: subject },
+          Body: {
+            Html: { Charset: "UTF-8", Data: html },
+            Text: { Charset: "UTF-8", Data: text },
+          },
+          ...(headers.length ? { Headers: headers } : {}),
+        },
+      },
+    }),
+    { abortSignal: AbortSignal.timeout(10_000) },
+  );
+  if (!response.MessageId)
+    throw new Error("Amazon SES did not accept the email.");
+  return response.MessageId;
 }
 
 /** Uses the same SES region and credential chain as email-workspace. */
@@ -26,11 +82,7 @@ export async function sendSignInEmail({
     throw new Error("Email sign-in is unavailable.");
   }
 
-  client ??= new SESv2Client({
-    region: env.SES_OUTBOUND_REGION ?? env.AWS_REGION ?? "ap-south-1",
-  });
-
-  const response = await client.send(
+  const response = await ses().send(
     new SendEmailCommand({
       ConfigurationSetName: env.SES_CONFIGURATION_SET,
       FromEmailAddress: env.AUTH_EMAIL_FROM,

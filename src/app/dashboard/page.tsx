@@ -4,7 +4,9 @@ import { type Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Nav } from "~/components/site/Nav";
+import { EmailSettings } from "~/components/site/EmailSettings";
 import { auth } from "~/lib/auth";
+import { getEmailPreferences } from "~/server/email-notifications";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -23,6 +25,7 @@ export default async function DashboardPage() {
     orderBy: { createdAt: "desc" },
     select: { id: true, name: true, plan: true, published: true, issue: true },
   });
+  const emailPreferences = await getEmailPreferences(session.user.id);
   const firstName = session.user.name?.split(" ")[0];
 
   return (
@@ -61,6 +64,7 @@ export default async function DashboardPage() {
             )}
           </div>
         ))}
+        <EmailSettings initial={emailPreferences} />
       </section>
     </main>
   );

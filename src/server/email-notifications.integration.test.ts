@@ -1,0 +1,251 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { randomUUID } from "node:crypto";
+import type { db as Db } from "~/server/db";
+import type * as Engagement from "~/server/engagement";
+import type * as Notifications from "~/server/email-notifications";
+
+const database = process.env.LAUNCH_TEST_DATABASE;
+const sendEmail = vi.fn();
+vi.mock("~/server/email", () => ({
+  notificationSender: () => "ListMySaaS <hello@listmysaas.com>",
+  sendEmail,
+}));
+
+describe.skipIf(!database)("notification emails", () => {
+  let db: typeof Db;
+  let engagement: typeof Engagement;
+  let notifications: typeof Notifications;
+  const run = randomUUID().slice(0, 8);
+  const maker = "mail-maker-" + run;
+  const fans = Array.from({ length: 12 }, (_, i) => `mail-fan${i}-${run}`);
+  const users = [maker, ...fans];
+  const products: string[] = [];
+  let productId = "";
+
+  /** Emails sent to this test's maker (other test files share the outbox). */
+  function sent() {
+    return sendEmail.mock.calls
+      .map(
+        ([email]) =>
+          email as {
+            subject: string;
+            html: string;
+            to: string;
+            headers: { Name: string; Value: string }[];
+          },
+      )
+      .filter((email) => email.to === maker + "@example.com");
+  }
+
+  async function emails() {
+    return db.emailNotification.findMany({
+      where: { productId },
+      orderBy: { createdAt: "asc" },
+      select: { kind: true, dedupeKey: true, status: true, error: true },
+    });
+  }
+
+  beforeAll(async () => {
+    expect(new URL(database!).hostname).toBe("127.0.0.1");
+    vi.stubEnv("DATABASE_URL", database);
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://listmysaas.test");
+    ({ db } = await import("~/server/db"));
+    engagement = await import("~/server/engagement");
+    notifications = await import("~/server/email-notifications");
+    // Other tests share this database; start from an empty outbox.
+    await db.emailNotification.deleteMany({ where: { status: "pending" } });
+    await db.user.createMany({
+      data: users.map((id) => ({ id, email: id + "@example.com", name: id })),
+    });
+    for (const [index, name] of [
+      "Alpha",
+      "Bravo",
+      "Charlie",
+      "Delta",
+      "Echo",
+    ].entries()) {
+      const id = `mailprod${index}${run}`;
+      products.push(id);
+      await db.productLaunch.create({
+        data: {
+          id,
+          userId: maker,
+          website: `https://${id}.example`,
+          name: name + run,
+          tagline: "Testing",
+          details: {},
+          logo: "data:image/webp;base64,AAAA",
+          gallery: [],
+          plan: "Free",
+          total: 0,
+          published: true,
+        },
+      });
+      await db.catalogListing.create({
+        data: {
+          slug: id,
+          kind: "product",
+          name: name + run,
+          website: `https://${id}.example`,
+          description: "Testing",
+          category: "Other",
+          icon: "",
+          tone: "orange",
+          // Echo starts with 3 votes so it leads; the others have 1 each.
+          score: index === 4 ? 3 : 1,
+          launchedAt: new Date(),
+        },
+      });
+    }
+    productId = products[3]!;
+  });
+
+  afterAll(async () => {
+    await db.productLaunch.deleteMany({ where: { id: { in: products } } });
+    await db.catalogListing.deleteMany({ where: { slug: { in: products } } });
+    await db.user.deleteMany({ where: { id: { in: users } } });
+    await db.$disconnect();
+  });
+
+  it("counts milestones only when a vote lands on (or just past) one", () => {
+    const { reachedMilestone } = notifications;
+    expect(reachedMilestone(0)).toBeNull();
+    expect(reachedMilestone(1)).toBe(1);
+    expect(reachedMilestone(2)).toBeNull();
+    expect(reachedMilestone(10)).toBe(10);
+    expect(reachedMilestone(54)).toBe(50);
+    expect(reachedMilestone(55)).toBeNull();
+    expect(reachedMilestone(109)).toBe(100);
+    expect(reachedMilestone(1000)).toBe(1000);
+  });
+
+  it("queues rank emails as a product climbs, never twice", async () => {
+    // Delta: 1 → 2 votes puts it 2nd of 5 this week (top 3).
+    await engagement.setVote(productId, fans[0]!, true);
+    expect(await emails()).toEqual([
+      expect.objectContaining({
+        kind: "rank",
+        dedupeKey: `rank:${productId}:top3`,
+        status: "pending",
+      }),
+    ]);
+    // 4 votes takes it past Echo (3) to #1; top 3 isn't sent again.
+    await engagement.setVote(productId, fans[1]!, true);
+    await engagement.setVote(productId, fans[2]!, true);
+    const keys = (await emails()).map((row) => row.dedupeKey);
+    expect(keys).toEqual([`rank:${productId}:top3`, `rank:${productId}:1`]);
+    // Unvote and vote again: still one #1 email.
+    await engagement.setVote(productId, fans[2]!, false);
+    await engagement.setVote(productId, fans[2]!, true);
+    expect(await emails()).toHaveLength(2);
+  });
+
+  it("emails the maker at milestones but not for their own vote", async () => {
+    await db.catalogListing.update({
+      where: { slug: productId },
+      data: { score: 8 },
+    });
+    await engagement.setVote(productId, maker, true); // 9, the maker's own
+    await engagement.setVote(productId, fans[3]!, true); // 10
+    await engagement.setVote(productId, fans[4]!, true); // 11
+    const milestones = (await emails()).filter(
+      (row) => row.kind === "milestone",
+    );
+    expect(milestones.map((row) => row.dedupeKey)).toEqual([
+      `milestone:${productId}:10`,
+    ]);
+  });
+
+  it("emails the maker about other people's comments only", async () => {
+    await engagement.addComment(productId, maker, "Thanks for the support!");
+    const result = await engagement.addComment(
+      productId,
+      fans[5]!,
+      "Love <b>this</b>",
+    );
+    expect(result.ok).toBe(true);
+    const comments = (await emails()).filter((row) => row.kind === "comment");
+    expect(comments).toHaveLength(1);
+  });
+
+  it("sends everything queued with the right headers, once", async () => {
+    sendEmail.mockResolvedValue("message-id");
+    await notifications.deliverPendingEmails();
+    const rows = await emails();
+    expect(rows.filter((row) => row.status === "sent")).toHaveLength(4);
+    expect(sent()).toHaveLength(4);
+    const comment = sent().find((email) =>
+      email.subject.includes("commented on"),
+    )!;
+    expect(comment.to).toBe(maker + "@example.com");
+    expect(comment.html).toContain("Love &lt;b&gt;this&lt;/b&gt;");
+    expect(comment.html).toContain(
+      "https://listmysaas.test/api/products/" + productId + "/logo",
+    );
+    const unsubscribe = comment.headers.find(
+      (h) => h.Name === "List-Unsubscribe",
+    )!.Value;
+    expect(unsubscribe).toMatch(
+      /^<https:\/\/listmysaas\.test\/api\/email\/unsubscribe\?u=.+&s=comments&t=.+>$/,
+    );
+    expect(comment.headers).toContainEqual({
+      Name: "List-Unsubscribe-Post",
+      Value: "List-Unsubscribe=One-Click",
+    });
+    // Nothing is sent twice.
+    sendEmail.mockClear();
+    await notifications.deliverPendingEmails();
+    expect(sent()).toHaveLength(0);
+  });
+
+  it("respects unsubscribes and retries failed sends", async () => {
+    const query = new URLSearchParams(
+      notifications.unsubscribeQuery(maker, "comments"),
+    );
+    expect(
+      notifications.verifyUnsubscribeToken(maker, "comments", query.get("t")!),
+    ).toBe(true);
+    expect(
+      notifications.verifyUnsubscribeToken(
+        maker,
+        "milestones",
+        query.get("t")!,
+      ),
+    ).toBe(false);
+    expect(
+      notifications.verifyUnsubscribeToken(
+        fans[0]!,
+        "comments",
+        query.get("t")!,
+      ),
+    ).toBe(false);
+    await notifications.setEmailPreferences(maker, { comments: false });
+    await engagement.addComment(productId, fans[6]!, "Muted");
+    sendEmail.mockClear();
+    await notifications.deliverPendingEmails();
+    expect(sent()).toHaveLength(0);
+    expect((await emails()).at(-1)).toMatchObject({
+      status: "skipped",
+      error: "opted_out",
+    });
+
+    await notifications.setEmailPreferences(maker, { comments: true });
+    await engagement.addComment(productId, fans[7]!, "Flaky");
+    sendEmail.mockImplementation((email: { to: string }) =>
+      email.to === maker + "@example.com"
+        ? Promise.reject(new Error("Throttling"))
+        : Promise.resolve("message-id"),
+    );
+    await notifications.deliverPendingEmails();
+    expect((await emails()).at(-1)).toMatchObject({
+      status: "failed",
+      error: "Throttling",
+    });
+    sendEmail.mockResolvedValue("message-id");
+    await notifications.deliverPendingEmails();
+    expect((await emails()).at(-1)).toMatchObject({
+      status: "sent",
+      error: null,
+    });
+  });
+});

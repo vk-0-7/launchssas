@@ -1,5 +1,7 @@
 import { auth } from "~/lib/auth";
+import { after } from "next/server";
 import { setVote } from "~/server/engagement";
+import { deliverPendingEmails } from "~/server/email-notifications";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -10,6 +12,7 @@ async function change(request: Request, { params }: Context, voted: boolean) {
   const result = await setVote((await params).id, user.id, voted);
   if (!result)
     return Response.json({ error: "Product not found." }, { status: 404 });
+  if (voted) after(() => deliverPendingEmails());
   return Response.json(result);
 }
 

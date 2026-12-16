@@ -8,6 +8,12 @@ const mocks = vi.hoisted(() => ({
   votedProductIds: vi.fn(),
   listNotifications: vi.fn(),
   markNotificationsRead: vi.fn(),
+  after: vi.fn(),
+  deliverPendingEmails: vi.fn(),
+}));
+vi.mock("next/server", () => ({ after: mocks.after }));
+vi.mock("~/server/email-notifications", () => ({
+  deliverPendingEmails: mocks.deliverPendingEmails,
 }));
 vi.mock("~/lib/auth", () => ({ auth: { api: { getSession: mocks.session } } }));
 vi.mock("~/server/engagement", async () => {
@@ -66,8 +72,12 @@ it("upvotes with PUT and removes the upvote with DELETE", async () => {
   const response = await vote.PUT(plain, params);
   expect(await response.json()).toEqual({ voted: true, score: 3 });
   expect(mocks.setVote).toHaveBeenCalledWith("prod1", "u1", true);
+  expect(mocks.after).toHaveBeenCalledTimes(1);
+  await (mocks.after.mock.calls[0]![0] as () => Promise<void>)();
+  expect(mocks.deliverPendingEmails).toHaveBeenCalled();
   await vote.DELETE(plain, params);
   expect(mocks.setVote).toHaveBeenLastCalledWith("prod1", "u1", false);
+  expect(mocks.after).toHaveBeenCalledTimes(1);
   mocks.setVote.mockResolvedValue(null);
   expect((await vote.PUT(plain, params)).status).toBe(404);
 });
@@ -96,6 +106,7 @@ it("posts a comment without exposing the author's email", async () => {
   const text = await response.text();
   expect(text).toContain('"name":"Ada"');
   expect(text).not.toContain("ada@example.com");
+  expect(mocks.after).toHaveBeenCalledTimes(1);
 });
 
 it("returns 429 when someone comments too fast", async () => {

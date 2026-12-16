@@ -109,7 +109,19 @@ Upvotes are stored one per person per product in `lms_product_vote`, and the cat
 
 Comments can be replied to, one level deep. A reply to a reply joins the same thread, and the person replied to is the one notified. Deleting a comment deletes its replies. The **Discussion** count includes replies.
 
-The header bell shows notifications stored in `lms_notification`. The maker is notified about upvotes, comments and replies on their launch. A comment's author is notified about replies to it. Nobody is notified about their own actions, and nobody gets two notifications for the same event. Each person's upvote notifies the maker once. Removing the upvote withdraws an unread notification, and upvoting again doesn't add another. The bell polls every 60 seconds while the tab is visible. Opening it marks everything read, and each item links to the product or the exact comment (`#comment-<id>`). Notifications are in-app only; no email is sent. Apply the migration with `pnpm db:setup`.
+The header bell shows notifications stored in `lms_notification`. The maker is notified about upvotes, comments and replies on their launch. A comment's author is notified about replies to it. Nobody is notified about their own actions, and nobody gets two notifications for the same event. Each person's upvote notifies the maker once. Removing the upvote withdraws an unread notification, and upvoting again doesn't add another. The bell polls every 60 seconds while the tab is visible. Opening it marks everything read, and each item links to the product or the exact comment (`#comment-<id>`). Apply the migration with `pnpm db:setup`.
+
+#### Notification emails
+
+Makers also get emails through Amazon SES (same region and credentials as sign-in):
+
+- **New comments:** someone else comments on their launch or replies to their comment there. At most 10 comment emails per maker per hour; the rest are skipped and still show in the bell.
+- **Upvote milestones:** the 1st, 10th, 50th, 100th, 500th and 1,000th upvote. The maker's own upvote never triggers one. A vote that lands a few past a milestone (within 10%) still counts, so concurrent votes can't skip it.
+- **Weekly ranking:** reaching the top 3, and reaching #1, among this week's launches, ranked the way the homepage ranks them (paid first, then upvotes). Only counts once the week has at least 5 launches, and is sent while that week is still running.
+
+Every email goes out at most once (`dedupeKey`). Removing and re-adding an upvote doesn't resend a milestone. Emails are written to the `lms_email_notification` outbox inside the vote or comment transaction and sent right after the response (Next.js `after()`). Each row ends as `sent`, `skipped` (with the reason in `error`, e.g. `opted_out` or `sender_not_configured`) or `failed`. Failed sends are retried, up to 3 attempts within a day, the next time an email is delivered.
+
+The sender is `NOTIFY_EMAIL_FROM`, falling back to `AUTH_EMAIL_FROM`. Without a usable sender, rows are marked `skipped`. Emails are HTML with a plain-text version, and link logos through `/api/products/<id>/logo` (a PNG, because email clients don't show the stored WebP) and `/email/logo.png`, so `NEXT_PUBLIC_APP_URL` must be the public URL. Makers can turn off comment emails and milestone/ranking emails separately from **Email notifications** on `/dashboard`. Each email has an unsubscribe link (`/unsubscribe`, which asks before unsubscribing so link scanners can't) and `List-Unsubscribe` one-click headers (`POST /api/email/unsubscribe`), signed with `AUTH_SECRET`.
 
 ### Sidebar advertising
 
