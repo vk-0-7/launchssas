@@ -10,3 +10,5 @@ CREATE TABLE IF NOT EXISTS "lms_product_launch" (
 );
 CREATE INDEX IF NOT EXISTS "lms_product_launch_userId_createdAt_idx" ON "lms_product_launch" ("userId","createdAt");
 CREATE UNIQUE INDEX IF NOT EXISTS "lms_product_launch_live_site" ON "lms_product_launch" ("website") WHERE "published";
+ALTER TABLE "lms_product_launch" ADD COLUMN IF NOT EXISTS "issue" TEXT;
+CREATE INDEX IF NOT EXISTS "lms_product_launch_website_createdAt_idx" ON "lms_product_launch" ("website","createdAt");

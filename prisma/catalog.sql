@@ -32,3 +32,7 @@ CREATE TABLE IF NOT EXISTS "lms_directory_submission" (
 );
 
 COMMIT;
+
+ALTER TABLE "lms_directory_submission" ADD COLUMN IF NOT EXISTS "ipHash" TEXT;
+CREATE INDEX IF NOT EXISTS "lms_directory_submission_ipHash_createdAt_idx" ON "lms_directory_submission" ("ipHash","createdAt");
+CREATE INDEX IF NOT EXISTS "lms_directory_submission_email_createdAt_idx" ON "lms_directory_submission" ("email","createdAt");

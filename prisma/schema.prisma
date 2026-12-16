@@ -97,9 +97,12 @@ model DirectorySubmission {
   productName   String
   email         String
   directorySlug String   @default("")
+  ipHash        String?
   createdAt     DateTime @default(now())
 
   @@unique([website, email, directorySlug])
+  @@index([ipHash, createdAt])
+  @@index([email, createdAt])
   @@map("lms_directory_submission")
 }
 
@@ -118,9 +121,11 @@ model ProductLaunch {
   checkoutId String?  @unique
   eventId    String?  @unique
   published  Boolean  @default(false)
+  issue      String?
   createdAt  DateTime @default(now())
 
   @@index([userId, createdAt])
+  @@index([website, createdAt])
   @@map("lms_product_launch")
 }
 

@@ -73,6 +73,10 @@ New Launch opens `/dashboard/product/new` after sign-in. Use `/dashboard/product
 
 Apply `prisma/launch.sql` after `prisma/catalog.sql` on an existing PostgreSQL installation and run `pnpm exec prisma generate`. The launch script adds a unique index on published website URLs. Images are compressed to WebP and saved in PostgreSQL. The application publishes free launches immediately. Paid launches remain pending until a matching verified Dodo payment arrives.
 
+A website can be listed only once. Submissions take a per-website database lock, so two people submitting the same URL at the same moment can't both get through. While someone's paid checkout is open (up to one hour), nobody else can submit that URL. The same person can retry. If a checkout fails to start, the row is marked `issue = 'checkout_failed'` and the URL is released. If a paid launch's payment arrives after someone else has listed the same URL, the webhook marks it `issue = 'duplicate_after_payment'`, logs `Refund needed` with the payment ID, and shows a refund notice on the owner's dashboard. Refund these from the Dodo dashboard. To find them, run `SELECT id, website, "checkoutId" FROM lms_product_launch WHERE issue IS NOT NULL;`.
+
+Directory submission requests are limited to 5 per IP address per hour and 10 per email address per day. The IP comes from `x-forwarded-for` (set by Vercel) and is stored only as a hash salted with `AUTH_SECRET`.
+
 Set `OPENAI_API_KEY` to enable optional URL extraction and description rewrites. The server retrieves the public HTML page, extracts readable content, and sends a limited text excerpt to OpenAI.
 
 `OPENAI_EXTRACTION_MODEL` defaults to `gpt-6-luna`, using the Responses API with strict JSON output, reasoning disabled, a 1,200 output token limit and response storage disabled. Website content is capped at 16,000 characters. Website retrieval checks public IP addresses and pins DNS results on each redirect. Live extraction requires a valid key and quota. Automated AI tests mock the provider response.

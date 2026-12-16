@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { dodo } from "./dodo";
 import { db } from "./db";
-import { publish } from "./publish";
+import { isUniqueViolation, publish } from "./publish";
 import { handleAdEvent } from "./ad-events";
 
 export async function handleDodoEvent(event: unknown, eventId: string) {
@@ -32,14 +32,53 @@ export async function handleDodoEvent(event: unknown, eventId: string) {
     if (typeof payment.metadata.launch_id !== "string") return;
     const launch = await db.productLaunch.findUnique({
       where: { id: payment.metadata.launch_id },
-      select: { id: true, userId: true, checkoutId: true, published: true },
+      select: {
+        id: true,
+        userId: true,
+        website: true,
+        checkoutId: true,
+        published: true,
+        issue: true,
+      },
     });
     if (!launch || payment.metadata.user_id !== launch.userId) return;
     if (!launch.checkoutId)
       throw new Error("Launch checkout is not saved yet.");
     if (launch.checkoutId !== payment.checkout_session_id) return;
-    if (!launch.published) await publish(launch.id, eventId);
+    if (launch.published || launch.issue === "duplicate_after_payment") return;
+    try {
+      await publish(launch.id, eventId);
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      await flagDuplicate(launch.id, launch.website, payment.payment_id);
+    }
     return;
   }
   await handleAdEvent(event);
+}
+
+/**
+ * The website was published by another launch while this one was being paid
+ * for. Retrying can never succeed, so record the problem for a manual refund
+ * and acknowledge the webhook instead of failing it forever.
+ */
+async function flagDuplicate(id: string, website: string, paymentId: string) {
+  const current = await db.productLaunch.findUnique({
+    where: { id },
+    select: { published: true },
+  });
+  // A concurrent delivery of the same event already published it.
+  if (current?.published) return;
+  const live = await db.productLaunch.findFirst({
+    where: { website, published: true, id: { not: id } },
+    select: { id: true },
+  });
+  if (!live) throw new Error("Launch publication failed.");
+  await db.productLaunch.update({
+    where: { id },
+    data: { issue: "duplicate_after_payment" },
+  });
+  console.error(
+    `Paid launch ${id} (payment ${paymentId}) can't publish: ${website} is already listed by launch ${live.id}. Refund needed.`,
+  );
 }

@@ -3,7 +3,12 @@ import { createDodoCheckout } from "~/server/dodo";
 import { env } from "~/env";
 import { auth } from "~/lib/auth";
 import { db } from "~/server/db";
-import { publish } from "~/server/publish";
+import {
+  findBlockingLaunch,
+  isUniqueViolation,
+  lockWebsite,
+  publishWith,
+} from "~/server/publish";
 import { launchSchema, includesAd, totalFor } from "~/lib/launch";
 const fail = (error: string, status = 400) =>
   Response.json({ error }, { status });
@@ -51,13 +56,6 @@ export async function POST(request: Request) {
       "This checkout isn’t configured yet. You can still launch free.",
       503,
     );
-  if (
-    await db.productLaunch.findFirst({
-      where: { website, published: true },
-      select: { id: true },
-    })
-  )
-    return fail("This website is already listed.", 409);
   try {
     data.logo = await normalize(data.logo, true);
     for (const [index, image] of data.gallery.entries())
@@ -65,19 +63,33 @@ export async function POST(request: Request) {
   } catch {
     return fail("Upload a square logo and valid images.");
   }
-  const product = await db.productLaunch.create({
-    data: {
-      ...data,
-      homepageAd: ad || includesAd(plan),
-      userId: session.user.id,
-      total,
-    },
-    select: { id: true },
-  });
-  if (!total) {
-    await publish(product.id);
-    return Response.json({ url: "/products/" + product.id });
+  const userId = session.user.id;
+  let product: { id: string } | "listed" | "reserved";
+  try {
+    // Check and insert under a per-website lock so two people can't claim the
+    // same website at once. Free launches publish inside the same transaction.
+    product = await db.$transaction(async (tx) => {
+      await lockWebsite(tx, website);
+      const blocking = await findBlockingLaunch(tx, website, userId);
+      if (blocking) return blocking.published ? "listed" : "reserved";
+      const created = await tx.productLaunch.create({
+        data: { ...data, homepageAd: ad || includesAd(plan), userId, total },
+        select: { id: true },
+      });
+      if (!total) await publishWith(tx, created.id);
+      return created;
+    });
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    product = "listed";
   }
+  if (product === "listed") return fail("This website is already listed.", 409);
+  if (product === "reserved")
+    return fail(
+      "Someone else is already launching this website. Contact us if it’s yours.",
+      409,
+    );
+  if (!total) return Response.json({ url: "/products/" + product.id });
   try {
     const checkout = await createDodoCheckout({
       productId: planIdentifier!,
@@ -94,7 +106,11 @@ export async function POST(request: Request) {
     });
     return Response.json({ url: checkout.checkout_url });
   } catch {
-    /* Preserve the listing for checkout support. */
+    // Keep the row for support, but release the website reservation.
+    await db.productLaunch.update({
+      where: { id: product.id },
+      data: { issue: "checkout_failed" },
+    });
   }
   return fail("Checkout couldn’t start. Please try again.", 502);
 }

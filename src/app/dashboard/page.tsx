@@ -21,7 +21,7 @@ export default async function DashboardPage() {
       OR: [{ published: true }, { checkoutId: { not: null } }],
     },
     orderBy: { createdAt: "desc" },
-    select: { id: true, name: true, plan: true, published: true },
+    select: { id: true, name: true, plan: true, published: true, issue: true },
   });
   const firstName = session.user.name?.split(" ")[0];
 
@@ -49,6 +49,11 @@ export default async function DashboardPage() {
             </div>
             {item.published ? (
               <Link href={"/products/" + item.id}>View listing ↗</Link>
+            ) : item.issue === "duplicate_after_payment" ? (
+              <span>
+                This website was listed before your payment cleared. We’ll
+                refund you.
+              </span>
             ) : (
               <span>Awaiting payment confirmation</span>
             )}
