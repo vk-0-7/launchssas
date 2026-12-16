@@ -1,0 +1,229 @@
+/* Homepage layout below the desktop breakpoint: ads, directory CTA and last
+   week's winners follow the feed instead of stacking below the footer. */
+.home-mobile {
+  display: none;
+}
+@media (max-width: 1179px) {
+  .home-page .left-rail,
+  .home-page .right-rail {
+    display: none;
+  }
+  .home-mobile {
+    display: grid;
+    gap: 12px;
+    padding: 8px 8px 4px;
+  }
+  .launch-page .home-mobile-week {
+    justify-self: start;
+    margin: 6px 0 10px;
+    padding: 2px 0;
+    font-size: 13px;
+    font-weight: 550;
+    color: #323b4e;
+    text-decoration: underline;
+    text-decoration-color: #c4cad6;
+    text-underline-offset: 5px;
+  }
+  .home-mobile-spots {
+    display: grid;
+    gap: 10px;
+  }
+  .spot-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 58px;
+    padding: 10px 14px;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px #1319270a;
+  }
+  .spot-row strong {
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .spot-row small,
+  .sticky-ad small {
+    margin-left: auto;
+    font-size: 11.5px;
+    font-weight: 450;
+    color: var(--muted);
+  }
+  .spot-row .ad-artwork-logo,
+  .sticky-ad .ad-artwork-logo {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    font-size: 16px;
+  }
+  .spot-open {
+    justify-content: space-between;
+    background: #fdf6ee;
+    border-color: #f2d6bb;
+  }
+  .launch-page .spot-open:hover {
+    background: #fcefe2;
+    color: inherit;
+  }
+  .spot-open span {
+    flex: none;
+    font-size: 11.5px;
+    color: var(--copy);
+  }
+  .spot-open b {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--orange);
+  }
+  .home-mobile .directory-launch-cta {
+    min-height: 44px;
+    font-size: 12.5px;
+    border-radius: 14px;
+  }
+
+  .home-mobile-winners {
+    margin-top: 6px;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 1px 2px #1319270a;
+    overflow: hidden;
+  }
+  .home-mobile-winners .winners-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .home-mobile-winners h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+  .home-mobile-winners h2 svg {
+    color: #ff8b00;
+    font-size: 18px;
+  }
+  .home-mobile-winners .winners-head button {
+    font-size: 12px;
+    color: var(--copy);
+  }
+  .home-mobile-winners ol {
+    padding: 6px 0;
+  }
+  .home-mobile-winners .winner {
+    display: grid;
+    grid-template-columns: 26px 40px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+  }
+  .home-mobile-winners .medal svg {
+    font-size: 22px;
+  }
+  .home-mobile-winners li img,
+  .home-mobile-winners .catalog-listing-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    box-shadow:
+      0 0 0 1px #0000000d,
+      0 2px 4px #0001;
+  }
+  .home-mobile-winners h3 {
+    font-size: 14px;
+  }
+  .home-mobile-winners p {
+    margin-top: 2px;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--copy);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Keep the end of the page clear of the pinned ad. */
+  .launch-page:has(.sticky-ad) {
+    padding-bottom: 104px;
+  }
+  .sticky-ad {
+    position: fixed;
+    z-index: 30;
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 12px 10px 12px 14px;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 8px 28px #1319272b;
+  }
+  .sticky-ad > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .sticky-ad p {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--copy);
+    line-height: 1.35;
+  }
+  .sticky-ad p + p {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-top: 2px;
+  }
+  .sticky-ad strong {
+    font-size: 14px;
+    font-weight: 650;
+    color: #141927;
+    letter-spacing: -0.02em;
+  }
+  .sticky-ad small {
+    margin-left: 0;
+  }
+  .sticky-ad-visit {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 7px 11px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .sticky-ad-close {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    color: var(--muted);
+  }
+  .sticky-ad-close svg {
+    font-size: 20px;
+  }
+}

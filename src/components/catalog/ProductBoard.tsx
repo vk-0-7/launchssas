@@ -18,6 +18,31 @@ import {
 import { launchPreview, previousLaunches } from "~/config/launch-preview";
 import { LaunchFooter } from "./LaunchFooter";
 import { ListingIcon } from "./CatalogFrame";
+import { HomeMobileExtras, type Winner } from "./HomeMobileExtras";
+
+type Row = {
+  slug: string;
+  name: string;
+  description: string;
+  website: string;
+  icon: string;
+  tone: string;
+  art: boolean;
+  sample: boolean;
+  featured: boolean;
+  score: number;
+};
+const byRank = (a: Row, b: Row) =>
+  Number(b.featured && !b.art) - Number(a.featured && !a.art) ||
+  b.score - a.score;
+function productIcon(item: Row, size: number) {
+  if (item.art) return logo(item.name, size);
+  if (item.icon.startsWith("data:image/webp;"))
+    return (
+      <Image src={item.icon} unoptimized alt="" width={size} height={size} />
+    );
+  return <ListingIcon listing={item} />;
+}
 
 export function ProductBoard({
   listings,
@@ -94,11 +119,30 @@ export function ProductBoard({
   const samples = products.filter((item) => item.sample);
   const live = products.filter((item) => !item.sample);
   const archives = [samples.slice(4), samples.slice(0, 4), lastWeek, preview];
-  const current = live.filter((item) => isInLaunchWeek(item.launchedAt, week));
-  const sampleRows = demo
-    ? (archives[3 + Math.round((week - latestWeek) / WEEK_MS)] ?? [])
-    : [];
-  const rows = catalog ? products : [...current, ...sampleRows];
+  const weekRows = (value: number) => [
+    ...live.filter((item) => isInLaunchWeek(item.launchedAt, value)),
+    ...(demo
+      ? (archives[3 + Math.round((value - latestWeek) / WEEK_MS)] ?? [])
+      : []),
+  ];
+  const rows = catalog ? products : weekRows(week);
+  const winners: Winner[] = weekRows(latestWeek - WEEK_MS)
+    .sort(byRank)
+    .slice(0, 3)
+    .map((item) => ({
+      key: item.slug,
+      name: item.name,
+      description: item.description,
+      href:
+        !item.art && item.icon.startsWith("data:image/webp;")
+          ? "/products/" + item.slug
+          : null,
+      icon: productIcon(item, 40),
+    }));
+  function showWeek(value: number) {
+    changeWeek(value);
+    window.scrollTo(0, 0);
+  }
   const visible = rows
     .filter(
       (item) =>
@@ -114,10 +158,7 @@ export function ProductBoard({
       score: item.score + Number(votes.includes(item.slug)),
     }))
     .sort((a, b) =>
-      sort === "name"
-        ? a.name.localeCompare(b.name)
-        : Number(b.featured && !b.art) - Number(a.featured && !a.art) ||
-          b.score - a.score,
+      sort === "name" ? a.name.localeCompare(b.name) : byRank(a, b),
     );
   return (
     <LaunchShell
@@ -186,19 +227,7 @@ export function ProductBoard({
           <Fragment key={item.slug}>
             <li className="launch-row" data-rank={index + 1}>
               <Rank rank={index + 1} />
-              {item.art ? (
-                logo(item.name, 48)
-              ) : item.icon.startsWith("data:image/webp;") ? (
-                <Image
-                  src={item.icon}
-                  unoptimized
-                  alt=""
-                  width={48}
-                  height={48}
-                />
-              ) : (
-                <ListingIcon listing={item} />
-              )}
+              {productIcon(item, 48)}
               <div className="row-copy">
                 <h2>
                   {item.sample ? (
@@ -273,6 +302,21 @@ export function ProductBoard({
       {demo && (
         <p className="demo-note">Sample rankings · Votes are previews</p>
       )}
+      <HomeMobileExtras
+        winners={winners}
+        onFullBoard={() => showWeek(latestWeek - WEEK_MS)}
+        weekLink={
+          !catalog && week === latestWeek
+            ? {
+                label: "See last week’s launches",
+                onClick: () => showWeek(latestWeek - WEEK_MS),
+              }
+            : {
+                label: "Back to this week’s launches",
+                onClick: () => showWeek(latestWeek),
+              }
+        }
+      />
       <LaunchFooter />
     </LaunchShell>
   );
