@@ -7,6 +7,8 @@ import { db } from "~/server/db";
 import { notificationSender, sendEmail } from "~/server/email";
 import {
   commentEmail,
+  directoryRequestEmail,
+  launchStatusEmail,
   milestoneEmail,
   rankEmail,
   type EmailLinks,
@@ -34,6 +36,18 @@ const SCOPE_OF = {
 type CommentPayload = { commentId: string; reply: boolean };
 type MilestonePayload = { count: number };
 type RankPayload = { rank: 1 | 3; week: number };
+export type LaunchStatusPayload = {
+  event: "hidden" | "restored" | "refunded";
+  note?: string;
+};
+export type DirectoryRequestPayload = {
+  status: "done" | "rejected";
+  productName: string;
+  website: string;
+  note?: string;
+};
+/** Service emails about someone's own launch or request: no opt-out. */
+const SERVICE_KINDS = new Set(["launch_status", "directory_request"]);
 
 /**
  * The milestone a new vote count has just reached, if any. A milestone also
@@ -189,31 +203,83 @@ export async function setEmailPreferences(
 
 type Outcome = { status: "sent" | "skipped" | "failed"; error?: string };
 
-async function render(row: {
-  userId: string;
+type OutboxRow = {
+  userId: string | null;
   kind: string;
   payload: Prisma.JsonValue;
-  product: { id: string; name: string; tagline: string; published: boolean };
-}): Promise<RenderedEmail | string> {
-  if (!row.product.published) return "product_unpublished";
-  const product: EmailProduct = {
-    id: row.product.id,
-    name: row.product.name,
-    tagline: row.product.tagline,
-    url: absoluteUrl(`/products/${row.product.id}`),
-    logoUrl: absoluteUrl(`/api/products/${row.product.id}/logo`),
-  };
-  const scope = SCOPE_OF[row.kind as keyof typeof SCOPE_OF];
-  const links = (reason: string, unsubscribeLabel: string): EmailLinks => ({
+  product: {
+    id: string;
+    name: string;
+    tagline: string;
+    published: boolean;
+  } | null;
+};
+
+function emailProduct(product: { id: string; name: string; tagline: string }) {
+  return {
+    id: product.id,
+    name: product.name,
+    tagline: product.tagline,
+    url: absoluteUrl(`/products/${product.id}`),
+    logoUrl: absoluteUrl(`/api/products/${product.id}/logo`),
+  } satisfies EmailProduct;
+}
+
+/** Footer links for emails people can turn off. */
+function optionalLinks(
+  userId: string,
+  scope: EmailScope,
+  reason: string,
+  unsubscribeLabel: string,
+): EmailLinks {
+  return {
     siteUrl: absoluteUrl("/"),
     logoUrl: absoluteUrl("/email/logo.png"),
     settingsUrl: absoluteUrl("/dashboard#email-settings"),
     unsubscribeUrl: absoluteUrl(
-      `/unsubscribe?${unsubscribeQuery(row.userId, scope)}`,
+      `/unsubscribe?${unsubscribeQuery(userId, scope)}`,
     ),
     reason,
     unsubscribeLabel,
-  });
+  };
+}
+
+/** Footer for service emails about someone's own launch or request. */
+function serviceLinks(reason: string): EmailLinks {
+  return {
+    siteUrl: absoluteUrl("/"),
+    logoUrl: absoluteUrl("/email/logo.png"),
+    reason,
+  };
+}
+
+async function render(row: OutboxRow): Promise<RenderedEmail | string> {
+  if (row.kind === "launch_status") {
+    if (!row.product) return "product_deleted";
+    const { event, note } = row.payload as LaunchStatusPayload;
+    return launchStatusEmail({
+      product: emailProduct(row.product),
+      links: serviceLinks(`you launched ${row.product.name} on ListMySaaS`),
+      event,
+      note: note ?? "",
+      dashboardUrl: absoluteUrl("/dashboard"),
+    });
+  }
+  if (row.kind === "directory_request") {
+    const payload = row.payload as DirectoryRequestPayload;
+    return directoryRequestEmail({
+      links: serviceLinks(
+        `you asked ListMySaaS to list ${payload.productName} on directories`,
+      ),
+      ...payload,
+      note: payload.note ?? "",
+      directoriesUrl: absoluteUrl("/directories"),
+    });
+  }
+  const scope = SCOPE_OF[row.kind as keyof typeof SCOPE_OF];
+  if (!scope || !row.userId) return "unknown_kind";
+  if (!row.product?.published) return "product_unpublished";
+  const product = emailProduct(row.product);
   const launched = `you launched ${row.product.name} on ListMySaaS`;
   if (row.kind === "comment") {
     const { commentId, reply } = row.payload as CommentPayload;
@@ -224,14 +290,19 @@ async function render(row: {
     if (!comment) return "comment_deleted";
     return commentEmail({
       product,
-      links: links(launched, "comment emails"),
+      links: optionalLinks(row.userId, scope, launched, "comment emails"),
       actor: comment.user.name?.trim() ?? "Someone",
       body: comment.body,
       commentUrl: `${product.url}#comment-${commentId}`,
       reply,
     });
   }
-  const milestoneLinks = links(launched, "upvote and ranking emails");
+  const milestoneLinks = optionalLinks(
+    row.userId,
+    scope,
+    launched,
+    "upvote and ranking emails",
+  );
   if (row.kind === "milestone")
     return milestoneEmail({
       product,
@@ -251,11 +322,25 @@ async function render(row: {
   return "unknown_kind";
 }
 
+/** A send that hasn't finished after this long is assumed to have crashed. */
+const STALE_CLAIM_MS = 10 * 60 * 1000;
+
 async function deliver(id: string): Promise<Outcome | null> {
-  // Claim the row so two workers never send the same email.
+  // Claim the row so two workers never send the same email. A claim that
+  // never finished (the server stopped mid-send) can be taken over.
+  const now = new Date();
   const { count } = await db.emailNotification.updateMany({
-    where: { id, status: { in: ["pending", "failed"] } },
-    data: { status: "sending", attempts: { increment: 1 } },
+    where: {
+      id,
+      OR: [
+        { status: { in: ["pending", "failed"] } },
+        {
+          status: "sending",
+          claimedAt: { lt: new Date(now.getTime() - STALE_CLAIM_MS) },
+        },
+      ],
+    },
+    data: { status: "sending", claimedAt: now, attempts: { increment: 1 } },
   });
   if (!count) return null;
   const row = await db.emailNotification.findUniqueOrThrow({
@@ -263,6 +348,7 @@ async function deliver(id: string): Promise<Outcome | null> {
     select: {
       id: true,
       userId: true,
+      toEmail: true,
       kind: true,
       payload: true,
       user: { select: { email: true } },
@@ -272,13 +358,21 @@ async function deliver(id: string): Promise<Outcome | null> {
     },
   });
   const outcome = await (async (): Promise<Outcome> => {
-    const scope = SCOPE_OF[row.kind as keyof typeof SCOPE_OF];
-    if (!scope) return { status: "skipped", error: "unknown_kind" };
-    const preferences = await getEmailPreferences(row.userId);
-    if (!preferences[scope]) return { status: "skipped", error: "opted_out" };
+    const to = row.user?.email ?? row.toEmail;
+    if (!to) return { status: "skipped", error: "no_recipient" };
+    const scope = SCOPE_OF[row.kind as keyof typeof SCOPE_OF] as
+      | EmailScope
+      | undefined;
+    if (!scope && !SERVICE_KINDS.has(row.kind))
+      return { status: "skipped", error: "unknown_kind" };
+    if (scope) {
+      if (!row.userId) return { status: "skipped", error: "no_recipient" };
+      const preferences = await getEmailPreferences(row.userId);
+      if (!preferences[scope]) return { status: "skipped", error: "opted_out" };
+    }
     const from = notificationSender();
     if (!from) return { status: "skipped", error: "sender_not_configured" };
-    if (row.kind === "comment") {
+    if (row.kind === "comment" && row.userId) {
       const recent = await db.emailNotification.count({
         where: {
           userId: row.userId,
@@ -292,22 +386,21 @@ async function deliver(id: string): Promise<Outcome | null> {
     }
     const email = await render(row);
     if (typeof email === "string") return { status: "skipped", error: email };
-    const unsubscribe = absoluteUrl(
-      `/api/email/unsubscribe?${unsubscribeQuery(row.userId, scope)}`,
-    );
+    const headers =
+      scope && row.userId
+        ? [
+            {
+              Name: "List-Unsubscribe",
+              Value: `<${absoluteUrl(`/api/email/unsubscribe?${unsubscribeQuery(row.userId, scope)}`)}>`,
+            },
+            {
+              Name: "List-Unsubscribe-Post",
+              Value: "List-Unsubscribe=One-Click",
+            },
+          ]
+        : [];
     try {
-      await sendEmail({
-        from,
-        to: row.user.email,
-        ...email,
-        headers: [
-          { Name: "List-Unsubscribe", Value: `<${unsubscribe}>` },
-          {
-            Name: "List-Unsubscribe-Post",
-            Value: "List-Unsubscribe=One-Click",
-          },
-        ],
-      });
+      await sendEmail({ from, to, ...email, headers });
       return { status: "sent" };
     } catch (error) {
       return {
@@ -344,6 +437,11 @@ export async function deliverPendingEmails(limit = 25) {
           status: "failed",
           attempts: { lt: MAX_ATTEMPTS },
           createdAt: { gte: new Date(Date.now() - 24 * HOUR) },
+        },
+        {
+          status: "sending",
+          attempts: { lt: MAX_ATTEMPTS },
+          claimedAt: { lt: new Date(Date.now() - STALE_CLAIM_MS) },
         },
       ],
     },

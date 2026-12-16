@@ -233,22 +233,26 @@ model Notification {
 /// Outbox of notification emails. Rows are created inside the transaction
 /// that caused them and sent right after the response.
 model EmailNotification {
-  id        String        @id @default(cuid())
-  userId    String
-  productId String
-  /// "comment" | "milestone" | "rank"
+  id        String         @id @default(cuid())
+  /// Recipient account. Emails to people without one use toEmail.
+  userId    String?
+  toEmail   String?
+  productId String?
+  /// "comment" | "milestone" | "rank" | "digest" | "launch_status" | "directory_request"
   kind      String
   /// Stops repeats, e.g. "milestone:<product>:100" or "rank:<product>:1".
-  dedupeKey String?       @unique
+  dedupeKey String?        @unique
   payload   Json
   /// "pending" | "sending" | "sent" | "failed" | "skipped"
-  status    String        @default("pending")
+  status    String         @default("pending")
   error     String?
-  attempts  Int           @default(0)
-  createdAt DateTime      @default(now())
+  attempts  Int            @default(0)
+  /// When a worker started sending it; a stale claim is picked up again.
+  claimedAt DateTime?
+  createdAt DateTime       @default(now())
   sentAt    DateTime?
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  product   ProductLaunch @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user      User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   ProductLaunch? @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([status, createdAt])
   @@index([userId, kind, createdAt])

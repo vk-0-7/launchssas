@@ -157,6 +157,25 @@ describe.skipIf(!database)("admin actions", () => {
     await db.productLaunch.delete({ where: { id: copy } });
   });
 
+  it("emails the maker when their launch is hidden, restored or refunded", async () => {
+    const kinds = await db.emailNotification.findMany({
+      where: { productId: { in: [live, paid, legacy] }, kind: "launch_status" },
+      orderBy: { createdAt: "asc" },
+      select: { productId: true, payload: true, dedupeKey: true },
+    });
+    expect(
+      kinds.map((row) => [
+        row.productId,
+        (row.payload as { event: string }).event,
+      ]),
+    ).toEqual([
+      [live, "hidden"],
+      [live, "restored"],
+      [live, "hidden"],
+    ]);
+    expect(kinds[0]!.payload).toMatchObject({ note: "spam" });
+  });
+
   it("refunds through Dodo once, and only launches that aren't live", async () => {
     await admin.restoreLaunch(adminId, live);
     expect(await admin.refundLaunch(adminId, live, "")).toMatchObject({
@@ -191,6 +210,11 @@ describe.skipIf(!database)("admin actions", () => {
       ok: false,
     });
     expect(refunds.create).toHaveBeenCalledTimes(2);
+    expect(
+      await db.emailNotification.count({
+        where: { dedupeKey: `refund:${paid}` },
+      }),
+    ).toBe(1);
   });
 
   it("records refunds made in the Dodo dashboard for launches without a payment id", async () => {
@@ -243,6 +267,32 @@ describe.skipIf(!database)("admin actions", () => {
       data: { productName: "X", website, email: "req-" + run + "@example.com" },
     });
     expect(request.status).toBe("new");
+    await admin.setDirectoryStatus(
+      adminId,
+      request.id,
+      "done",
+      "listed: https://dir.example/x",
+      true,
+    );
+    // Saving again doesn't email twice; "in progress" never emails.
+    await admin.setDirectoryStatus(adminId, request.id, "done", "again", true);
+    await admin.setDirectoryStatus(
+      adminId,
+      request.id,
+      "in_progress",
+      "",
+      true,
+    );
+    const mails = await db.emailNotification.findMany({
+      where: { toEmail: "req-" + run + "@example.com" },
+    });
+    expect(mails.map((mail) => mail.dedupeKey)).toEqual([
+      `directory:${request.id}:done`,
+    ]);
+    expect(mails[0]!.payload).toMatchObject({
+      note: "listed: https://dir.example/x",
+    });
+    await db.emailNotification.deleteMany({ where: { id: mails[0]!.id } });
     await admin.setDirectoryStatus(
       adminId,
       request.id,

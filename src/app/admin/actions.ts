@@ -25,6 +25,11 @@ const text = (form: FormData, key: string, max = 500) => {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 };
 
+/** Sends any emails the action queued, after the response. */
+function sendQueued() {
+  after(() => deliverPendingEmails());
+}
+
 /** Every action checks the session itself; the page check isn't enough. */
 async function admin() {
   const user = (await auth.api.getSession({ headers: await headers() }))?.user;
@@ -46,21 +51,25 @@ function back(form: FormData, result: ActionResult): never {
 
 export async function hideLaunchAction(form: FormData) {
   const user = await admin();
+  sendQueued();
   back(form, await hideLaunch(user.id, text(form, "id"), text(form, "note")));
 }
 
 export async function restoreLaunchAction(form: FormData) {
   const user = await admin();
+  sendQueued();
   back(form, await restoreLaunch(user.id, text(form, "id")));
 }
 
 export async function refundLaunchAction(form: FormData) {
   const user = await admin();
+  sendQueued();
   back(form, await refundLaunch(user.id, text(form, "id"), text(form, "note")));
 }
 
 export async function markRefundedAction(form: FormData) {
   const user = await admin();
+  sendQueued();
   back(form, await markRefunded(user.id, text(form, "id"), text(form, "note")));
 }
 
@@ -71,6 +80,7 @@ export async function deleteCommentAction(form: FormData) {
 
 export async function directoryStatusAction(form: FormData) {
   const user = await admin();
+  sendQueued();
   const status = text(form, "status");
   if (!DIRECTORY_STATUSES.includes(status as DirectoryStatus))
     back(form, { ok: false, message: "Unknown status." });
@@ -81,6 +91,7 @@ export async function directoryStatusAction(form: FormData) {
       text(form, "id"),
       status as DirectoryStatus,
       text(form, "note", 1000),
+      form.get("notify") === "on",
     ),
   );
 }

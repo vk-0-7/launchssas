@@ -3,6 +3,10 @@ import { env } from "~/env";
 import { launchWeek, WEEK_MS } from "~/lib/launch-week";
 import { db } from "~/server/db";
 import { dodo } from "~/server/dodo";
+import type {
+  DirectoryRequestPayload,
+  LaunchStatusPayload,
+} from "~/server/email-notifications";
 import { deleteComment } from "~/server/engagement";
 import { isUniqueViolation, lockWebsite } from "~/server/publish";
 
@@ -42,6 +46,32 @@ export function isAdmin(
   );
 }
 
+/** Queues a service email to the maker about their launch. */
+async function notifyMaker(
+  tx: Tx | typeof db,
+  launchId: string,
+  payload: LaunchStatusPayload,
+  dedupeKey?: string,
+) {
+  const launch = await tx.productLaunch.findUnique({
+    where: { id: launchId },
+    select: { userId: true },
+  });
+  if (!launch) return;
+  await tx.emailNotification.createMany({
+    data: [
+      {
+        userId: launch.userId,
+        productId: launchId,
+        kind: "launch_status",
+        dedupeKey,
+        payload: { ...payload, note: payload.note ?? "" },
+      },
+    ],
+    skipDuplicates: true,
+  });
+}
+
 function log(
   tx: Tx | typeof db,
   adminId: string,
@@ -74,7 +104,8 @@ export async function hideLaunch(adminId: string, id: string, note: string) {
       data: { kind: "hidden-product" },
     });
     await log(tx, adminId, "launch.hide", id, note);
-    return ok("Launch hidden from the site.");
+    await notifyMaker(tx, id, { event: "hidden", note });
+    return ok("Launch hidden from the site. The maker was emailed.");
   });
 }
 
@@ -106,7 +137,8 @@ export async function restoreLaunch(adminId: string, id: string) {
         data: { kind: "product" },
       });
       await log(tx, adminId, "launch.restore", id);
-      return ok("Launch restored.");
+      await notifyMaker(tx, id, { event: "restored" });
+      return ok("Launch restored. The maker was emailed.");
     });
   } catch (error) {
     if (isUniqueViolation(error))
@@ -164,7 +196,10 @@ export async function refundLaunch(adminId: string, id: string, note: string) {
       id,
       `${refund.refund_id} (${refund.status}) ${note}`.trim(),
     );
-    return ok(`Refund ${refund.refund_id} created (${refund.status}).`);
+    await notifyMaker(db, id, { event: "refunded", note }, `refund:${id}`);
+    return ok(
+      `Refund ${refund.refund_id} created (${refund.status}). The maker was emailed.`,
+    );
   } catch (error) {
     await db.productLaunch.update({
       where: { id },
@@ -187,7 +222,8 @@ export async function markRefunded(adminId: string, id: string, note: string) {
       "Only launches that aren’t live and aren’t refunded can be marked refunded.",
     );
   await log(db, adminId, "launch.mark_refunded", id, note);
-  return ok("Marked as refunded.");
+  await notifyMaker(db, id, { event: "refunded", note }, `refund:${id}`);
+  return ok("Marked as refunded. The maker was emailed.");
 }
 
 export async function removeComment(adminId: string, commentId: string) {
@@ -215,18 +251,49 @@ export async function setDirectoryStatus(
   id: string,
   status: DirectoryStatus,
   note: string,
+  notify = false,
 ) {
-  const { count } = await db.directorySubmission.updateMany({
-    where: { id },
-    data: {
-      status,
-      note: note || null,
-      handledAt: status === "new" ? null : new Date(),
-    },
+  return db.$transaction(async (tx) => {
+    const request = await tx.directorySubmission.findUnique({
+      where: { id },
+      select: { status: true, email: true, productName: true, website: true },
+    });
+    if (!request) return fail("Request not found.");
+    await tx.directorySubmission.update({
+      where: { id },
+      data: {
+        status,
+        note: note || null,
+        handledAt: status === "new" ? null : new Date(),
+      },
+    });
+    await log(tx, adminId, "directory." + status, id, note);
+    // Each outcome is emailed at most once, however often the row is saved.
+    if (notify && (status === "done" || status === "rejected")) {
+      const { count } = await tx.emailNotification.createMany({
+        data: [
+          {
+            toEmail: request.email,
+            kind: "directory_request",
+            dedupeKey: `directory:${id}:${status}`,
+            payload: {
+              status,
+              productName: request.productName,
+              website: request.website,
+              note,
+            } satisfies DirectoryRequestPayload,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      return ok(
+        count
+          ? `Request updated. ${request.email} was emailed.`
+          : `Request updated. ${request.email} was already emailed about this.`,
+      );
+    }
+    return ok("Request updated.");
   });
-  if (!count) return fail("Request not found.");
-  await log(db, adminId, "directory." + status, id, note);
-  return ok("Request updated.");
 }
 
 /** Puts a failed notification email back in the queue. */
@@ -460,6 +527,7 @@ export async function listEmails(status: "failed" | "all", page: number) {
         attempts: true,
         createdAt: true,
         sentAt: true,
+        toEmail: true,
         user: { select: { email: true } },
         product: { select: { id: true, name: true } },
       },

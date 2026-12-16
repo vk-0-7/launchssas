@@ -357,7 +357,7 @@ async function Launches({
                           <input
                             type="text"
                             name="note"
-                            placeholder="Reason (spam, broken site…)"
+                            placeholder="Reason (emailed to the maker)"
                           />
                           <ConfirmSubmit
                             tone="danger"
@@ -389,7 +389,7 @@ async function Launches({
                             <input
                               type="text"
                               name="note"
-                              placeholder="Reason for the refund"
+                              placeholder="Reason (emailed to the maker)"
                             />
                             <ConfirmSubmit
                               tone="primary"
@@ -411,7 +411,7 @@ async function Launches({
                             <input
                               type="text"
                               name="note"
-                              placeholder="Refunded in Dodo, ref…"
+                              placeholder="Note (emailed to the maker)"
                             />
                             <ConfirmSubmit confirm="Only do this after refunding the payment in the Dodo dashboard. Mark it refunded?">
                               Mark refunded
@@ -647,8 +647,12 @@ async function Directories({
                           type="text"
                           name="note"
                           defaultValue={row.note ?? ""}
-                          placeholder="Note (listing URL, reason…)"
+                          placeholder="Note for the requester (listing URLs, reason…)"
                         />
+                        <label className="admin-muted">
+                          <input type="checkbox" name="notify" defaultChecked />{" "}
+                          Email the requester when marked Done or Rejected
+                        </label>
                       </form>
                     </td>
                   </tr>
@@ -720,11 +724,15 @@ async function Emails({
               {rows.map((row) => (
                 <tr key={row.id}>
                   <td>{row.kind}</td>
-                  <td>{row.user.email}</td>
+                  <td>{row.user?.email ?? row.toEmail}</td>
                   <td>
-                    <Link href={"/products/" + row.product.id}>
-                      {row.product.name}
-                    </Link>
+                    {row.product ? (
+                      <Link href={"/products/" + row.product.id}>
+                        {row.product.name}
+                      </Link>
+                    ) : (
+                      <span className="admin-muted">—</span>
+                    )}
                   </td>
                   <td>
                     <span

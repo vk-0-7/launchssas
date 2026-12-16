@@ -36,12 +36,13 @@ export type EmailProduct = {
 export type EmailLinks = {
   siteUrl: string;
   logoUrl: string;
-  settingsUrl: string;
-  unsubscribeUrl: string;
   /** Why this person got the email, e.g. "you launched TaskPilot". */
   reason: string;
+  /** Left out of service emails, which can't be turned off. */
+  settingsUrl?: string;
+  unsubscribeUrl?: string;
   /** What the unsubscribe link turns off, e.g. "comment emails". */
-  unsubscribeLabel: string;
+  unsubscribeLabel?: string;
 };
 
 export type RenderedEmail = { subject: string; html: string; text: string };
@@ -64,6 +65,16 @@ function productCard(product: EmailProduct) {
     </td>
   </tr></table>
 </td></tr></table>`;
+}
+
+function footerLinks(links: EmailLinks) {
+  const parts = [
+    links.settingsUrl &&
+      `<a href="${escapeHtml(links.settingsUrl)}" style="color:${MUTED};text-decoration:underline;">Email settings</a>`,
+    links.unsubscribeUrl &&
+      `<a href="${escapeHtml(links.unsubscribeUrl)}" style="color:${MUTED};text-decoration:underline;">Unsubscribe from ${escapeHtml(links.unsubscribeLabel ?? "these emails")}</a>`,
+  ].filter(Boolean);
+  return parts.length ? "<br>" + parts.join(" · ") : "";
 }
 
 function layout({
@@ -92,8 +103,7 @@ function layout({
       ${body}
     </td></tr>
     <tr><td style="padding:18px 8px 0;font-family:${FONT};font-size:12px;line-height:18px;color:${MUTED};text-align:center;">
-      You’re getting this because ${escapeHtml(links.reason)}.<br>
-      <a href="${escapeHtml(links.settingsUrl)}" style="color:${MUTED};text-decoration:underline;">Email settings</a> · <a href="${escapeHtml(links.unsubscribeUrl)}" style="color:${MUTED};text-decoration:underline;">Unsubscribe from ${escapeHtml(links.unsubscribeLabel)}</a>
+      You’re getting this because ${escapeHtml(links.reason)}.${footerLinks(links)}
     </td></tr>
   </table>
 </td></tr></table>
@@ -105,7 +115,11 @@ function paragraph(html: string) {
 }
 
 function textFooter(links: EmailLinks) {
-  return `\n\n—\nYou're getting this because ${links.reason}.\nEmail settings: ${links.settingsUrl}\nUnsubscribe from ${links.unsubscribeLabel}: ${links.unsubscribeUrl}`;
+  let footer = `\n\n—\nYou're getting this because ${links.reason}.`;
+  if (links.settingsUrl) footer += `\nEmail settings: ${links.settingsUrl}`;
+  if (links.unsubscribeUrl)
+    footer += `\nUnsubscribe from ${links.unsubscribeLabel ?? "these emails"}: ${links.unsubscribeUrl}`;
+  return footer;
 }
 
 export function commentEmail({
@@ -262,5 +276,113 @@ export function rankEmail({
       productCard(product),
   });
   const text = `${product.name} ${headline}\n\n${line}\n\nShare on X: ${share.x}\nShare on LinkedIn: ${share.linkedin}\nView your launch: ${product.url}${textFooter(links)}`;
+  return { subject, html, text };
+}
+
+function noteBlock(note: string) {
+  return note
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px;"><tr><td style="border-left:3px solid ${LINE};background:#f7f8fa;border-radius:0 12px 12px 0;padding:12px 16px;font-size:14px;line-height:21px;color:${INK};">${escapeHtml(note).replace(/\n/g, "<br>")}</td></tr></table>`
+    : "";
+}
+
+const LAUNCH_STATUS_COPY = {
+  hidden: {
+    subject: (name: string) => `${name} was taken down from ListMySaaS`,
+    lines: [
+      "We’ve taken your launch off ListMySaaS, so its page and homepage listing aren’t visible right now. Your upvotes and comments are kept.",
+      "If you think this is a mistake, reply to this email and tell us what changed.",
+    ],
+    note: "Reason",
+    cta: "Open your dashboard",
+  },
+  restored: {
+    subject: (name: string) => `${name} is back on ListMySaaS`,
+    lines: ["Your launch is live again, with all of its upvotes and comments."],
+    note: "Note from the team",
+    cta: "View your launch",
+  },
+  refunded: {
+    subject: (name: string) => `We refunded your payment for ${name}`,
+    lines: [
+      "We’ve refunded your launch payment in full. It goes back to the card or account you paid with and usually shows up within 5–10 business days, depending on your bank.",
+      "Sorry it didn’t work out this time. You’re welcome to launch again whenever you’re ready.",
+    ],
+    note: "Note from the team",
+    cta: "Open your dashboard",
+  },
+} as const;
+
+/** Service email about the maker's own launch: taken down, restored, refunded. */
+export function launchStatusEmail({
+  product,
+  links,
+  event,
+  note,
+  dashboardUrl,
+}: {
+  product: EmailProduct;
+  links: EmailLinks;
+  event: keyof typeof LAUNCH_STATUS_COPY;
+  note: string;
+  dashboardUrl: string;
+}): RenderedEmail {
+  const copy = LAUNCH_STATUS_COPY[event];
+  const subject = oneLine(copy.subject(product.name));
+  const target = event === "restored" ? product.url : dashboardUrl;
+  const html = layout({
+    preheader: copy.lines[0],
+    heading: escapeHtml(subject),
+    links,
+    body:
+      copy.lines.map((line) => paragraph(escapeHtml(line))).join("") +
+      noteBlock(note) +
+      `<div style="margin:0 0 24px;">${button(target, copy.cta)}</div>` +
+      productCard(product),
+  });
+  const text = `${subject}\n\n${copy.lines.join("\n\n")}${note ? `\n\n${copy.note}: ${note}` : ""}\n\n${copy.cta}: ${target}${textFooter(links)}`;
+  return { subject, html, text };
+}
+
+/** Service email to someone who asked to be listed on directories. */
+export function directoryRequestEmail({
+  links,
+  status,
+  productName,
+  website,
+  note,
+  directoriesUrl,
+}: {
+  links: EmailLinks;
+  status: "done" | "rejected";
+  productName: string;
+  website: string;
+  note: string;
+  directoriesUrl: string;
+}): RenderedEmail {
+  const done = status === "done";
+  const subject = oneLine(
+    done
+      ? `${productName} has been submitted to directories`
+      : `We couldn’t list ${productName}`,
+  );
+  const lines = done
+    ? [
+        `Good news: we’ve submitted ${productName} (${website}) to the directories you asked for.`,
+        "Some directories review listings by hand, so it can take a few days for every listing to appear.",
+      ]
+    : [
+        `We looked at ${productName} (${website}), but we couldn’t submit it to directories this time.`,
+        "Reply to this email if you have questions or want us to take another look.",
+      ];
+  const html = layout({
+    preheader: lines[0]!,
+    heading: escapeHtml(subject),
+    links,
+    body:
+      lines.map((line) => paragraph(escapeHtml(line))).join("") +
+      noteBlock(note) +
+      `<div style="margin:0 0 4px;">${button(directoriesUrl, "Browse directories", done)}</div>`,
+  });
+  const text = `${subject}\n\n${lines.join("\n\n")}${note ? `\n\nNote from the team: ${note}` : ""}\n\nBrowse directories: ${directoriesUrl}${textFooter(links)}`;
   return { subject, html, text };
 }

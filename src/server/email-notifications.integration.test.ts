@@ -248,4 +248,94 @@ describe.skipIf(!database)("notification emails", () => {
       error: null,
     });
   });
+
+  it("picks up a send that crashed half way, but not one still running", async () => {
+    sendEmail.mockClear();
+    sendEmail.mockResolvedValue("message-id");
+    const stuck = await db.emailNotification.create({
+      data: {
+        userId: maker,
+        productId,
+        kind: "milestone",
+        payload: { count: 500 },
+        status: "sending",
+        attempts: 1,
+        claimedAt: new Date(Date.now() - 11 * 60 * 1000),
+      },
+    });
+    const running = await db.emailNotification.create({
+      data: {
+        userId: maker,
+        productId,
+        kind: "milestone",
+        payload: { count: 1000 },
+        status: "sending",
+        attempts: 1,
+        claimedAt: new Date(),
+      },
+    });
+    await notifications.deliverPendingEmails();
+    expect(
+      await db.emailNotification.findUniqueOrThrow({ where: { id: stuck.id } }),
+    ).toMatchObject({ status: "sent", attempts: 2 });
+    expect(
+      await db.emailNotification.findUniqueOrThrow({
+        where: { id: running.id },
+      }),
+    ).toMatchObject({ status: "sending", attempts: 1 });
+    expect(sent().map((email) => email.subject)).toEqual([
+      expect.stringContaining("500 upvotes"),
+    ]);
+  });
+
+  it("sends service emails without an opt-out, even to people without an account", async () => {
+    await notifications.setEmailPreferences(maker, {
+      comments: false,
+      milestones: false,
+    });
+    sendEmail.mockClear();
+    await db.emailNotification.create({
+      data: {
+        userId: maker,
+        productId,
+        kind: "launch_status",
+        payload: { event: "hidden", note: "Broken <site>" },
+      },
+    });
+    const requester = `req-${run}@example.com`;
+    await db.emailNotification.create({
+      data: {
+        toEmail: requester,
+        kind: "directory_request",
+        payload: {
+          status: "done",
+          productName: "NoteFlow",
+          website: "https://noteflow.example/",
+          note: "Listed on 40 directories",
+        },
+      },
+    });
+    await notifications.deliverPendingEmails();
+    const calls = sendEmail.mock.calls.map(
+      ([email]) =>
+        email as {
+          to: string;
+          subject: string;
+          html: string;
+          text: string;
+          headers: unknown[];
+        },
+    );
+    const hidden = calls.find((email) => email.to === maker + "@example.com")!;
+    expect(hidden.subject).toContain("was taken down");
+    expect(hidden.html).toContain("Broken &lt;site&gt;");
+    expect(hidden.html).not.toContain("Unsubscribe");
+    expect(hidden.headers).toEqual([]);
+    const directory = calls.find((email) => email.to === requester)!;
+    expect(directory.subject).toBe(
+      "NoteFlow has been submitted to directories",
+    );
+    expect(directory.text).toContain("Listed on 40 directories");
+    await db.emailNotification.deleteMany({ where: { toEmail: requester } });
+  });
 });

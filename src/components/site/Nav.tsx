@@ -17,9 +17,10 @@ export function Nav({ compact = false, hideActions = false }: { compact?: boolea
         <Image src={logo} alt="" className="lms-logo-image lms-nav-logo rounded-[9px]" priority />
         <span className="text-lg">ListMySaaS</span>
       </Link>
-      {!hideActions && <div className="flex items-center gap-4 text-sm font-medium">
+      {!hideActions && <div className="flex shrink-0 items-center gap-3 whitespace-nowrap text-sm font-medium sm:gap-4">
         {!compact && <Link href="/directories" className="text-black/55 hover:text-black">Directories</Link>}
-        {!compact && <Link href="/pricing" className="text-black/55 hover:text-black">Pricing</Link>}
+        {/* Signed-in phones need the room for Dashboard and sign out. */}
+        {!compact && <Link href="/pricing" className={"text-black/55 hover:text-black" + (session?.user ? " max-sm:hidden" : "")}>Pricing</Link>}
         {session?.user ? (
           <>
             <Link href="/dashboard" className="lms-nav-button">Dashboard</Link>
