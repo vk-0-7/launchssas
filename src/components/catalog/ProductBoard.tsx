@@ -108,7 +108,7 @@ export function ProductBoard({
       category: "",
       rating: 0,
       comments: 0,
-      website: "https://www.scrolllaunch.com/products/" + name.toLowerCase(),
+      website: "",
       art: true,
       featured: index < 2,
       sample: false,
@@ -230,7 +230,7 @@ export function ProductBoard({
               {productIcon(item, 48)}
               <div className="row-copy">
                 <h2>
-                  {item.sample ? (
+                  {item.sample || !item.website ? (
                     item.name
                   ) : item.icon.startsWith("data:image/webp;") ? (
                     <Link href={"/products/" + item.slug}>{item.name}</Link>

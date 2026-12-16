@@ -84,6 +84,14 @@ export function LaunchShell({
     };
   }, []);
 
+  const lastWeekHref =
+    "/?week=" + new Date(launchWeek() - WEEK_MS).toISOString().slice(0, 10);
+  function showLastWeek() {
+    if (!feed) return router.push(lastWeekHref);
+    feed.changeWeek(feed.latestWeek - WEEK_MS);
+    window.scrollTo(0, 0);
+  }
+
   return (
     <AdsContext.Provider value={ads}>
       <main className={`launch-page with-rails ${className}`}>
@@ -104,28 +112,18 @@ export function LaunchShell({
           </div>
           <AdSpace slot="right" ads={ads.filter((ad) => ad.slot === "right")} />
           <section className="previous">
-            <button
-              onClick={() => {
-                if (!feed)
-                  return router.push(
-                    "/?week=" +
-                      new Date(launchWeek() - WEEK_MS)
-                        .toISOString()
-                        .slice(0, 10),
-                  );
-                feed.changeWeek(feed.latestWeek - WEEK_MS);
-                window.scrollTo(0, 0);
-              }}
-            >
+            <button onClick={showLastWeek}>
               <RiTrophyLine />
               Last week’s best <RiArrowRightLine />
             </button>
             {previousLaunches.map(([name, description, score], i) => (
               <a
                 key={name}
-                href={
-                  "https://www.scrolllaunch.com/products/" + name.toLowerCase()
-                }
+                href={lastWeekHref}
+                onClick={(event) => {
+                  event.preventDefault();
+                  showLastWeek();
+                }}
               >
                 {logo(name, 37)}
                 <div>
