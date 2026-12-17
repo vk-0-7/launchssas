@@ -400,7 +400,7 @@ describe.skipIf(!database)("notification emails", () => {
     for (let i = 0; i < 40; i++)
       if (!(await notifications.deliverPendingEmails(50)).length) break;
     const digest = sent().find((email) => email.subject.includes("won"))!;
-    expect(digest.subject).toBe(`Digest 0 ${run} won Week 1 on GetLaunched 🏆`);
+    expect(digest.subject).toBe(`Digest 0 ${run} won Week 212 on GetLaunched 🏆`);
     expect(digest.html).toContain(`Digest 1 ${run}`);
     expect(digest.html).toContain("?week=2030-12-30");
     expect(

@@ -29,7 +29,7 @@ const day = new Intl.DateTimeFormat("en", {
 });
 
 function Avatar({ author }: { author: PublicComment["author"] }) {
-  if (author.image?.startsWith("https://"))
+  if (author.image && /^(https:\/\/|\/api\/makers\/)/.test(author.image))
     return (
       <Image
         className="comment-avatar"

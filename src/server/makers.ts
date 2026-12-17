@@ -9,7 +9,21 @@ export const loadMaker = cache(async (id: string) => {
   if (!/^[a-z0-9_-]{1,64}$/i.test(id)) return null;
   const user = await db.user.findUnique({
     where: { id },
-    select: { id: true, name: true, image: true, createdAt: true },
+    select: {
+      id: true,
+      name: true,
+      image: true,
+      createdAt: true,
+      makerProfile: {
+        select: {
+          bio: true,
+          website: true,
+          x: true,
+          github: true,
+          linkedin: true,
+        },
+      },
+    },
   });
   if (!user) return null;
   const launches = await db.productLaunch.findMany({

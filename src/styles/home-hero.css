@@ -1,0 +1,165 @@
+.launch-page.home-page {
+  grid-template-rows: auto auto 1fr;
+}
+/* The glow runs the full window width and up behind the header. */
+body:has(.home-hero) {
+  overflow-x: clip;
+}
+.home-page > .launch-header {
+  position: relative;
+  z-index: 2;
+  border-color: #e9580b1f;
+}
+/* Sits above the dashed side rails, so its background covers them. */
+.home-hero {
+  grid-column: 1 / -1;
+  position: relative;
+  z-index: 1;
+  padding: 72px 16px 68px;
+  text-align: center;
+}
+.home-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -80px calc(50% - 50vw) 0;
+  border-bottom: 1px solid var(--line);
+  background:
+    radial-gradient(ellipse 38% 62% at 50% 0, #ffd9b8, transparent),
+    radial-gradient(ellipse 70% 100% at 50% 0, #fff0e2, transparent), #f8f9fb;
+}
+.home-hero h1 {
+  max-width: 22ch;
+  margin: 0 auto;
+  font-size: clamp(34px, 4.8vw, 64px);
+  font-weight: 700;
+  letter-spacing: -0.048em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.home-hero-term {
+  white-space: nowrap;
+}
+/* Centred on the capitals. The baseline is the icon's bottom edge, not the tile's. */
+.home-hero-chip {
+  display: inline-grid;
+  place-items: center;
+  width: 0.88em;
+  height: 0.88em;
+  border-radius: 0.22em;
+  vertical-align: 0.08em;
+}
+.home-hero-chip.is-google {
+  background: white;
+  box-shadow:
+    0 0 0 1px #1419270f,
+    0 8px 18px -8px #14192740;
+  transform: rotate(5deg);
+}
+.home-hero-chip.is-ai {
+  background: linear-gradient(160deg, #ff8427, #dc4000);
+  box-shadow: 0 8px 18px -8px #b3480fb3;
+  color: white;
+  transform: rotate(-5deg);
+}
+.launch-page .home-hero-chip.is-google svg {
+  width: 0.56em;
+  height: 0.56em;
+  font-size: inherit;
+}
+.launch-page .home-hero-chip.is-ai svg {
+  grid-area: 1 / 1;
+  width: 0.56em;
+  height: 0.56em;
+  font-size: inherit;
+  opacity: 0;
+  animation: home-hero-swap 8s infinite;
+}
+/* Four icons, two seconds each. */
+@keyframes home-hero-swap {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  3%,
+  25% {
+    opacity: 1;
+    transform: none;
+  }
+  28%,
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.home-hero p {
+  max-width: 56ch;
+  margin: 20px auto 0;
+  color: var(--copy);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+.home-hero strong {
+  color: #141927;
+  font-weight: 620;
+}
+.home-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 30px;
+}
+.home-hero-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.home-hero-actions a:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
+}
+.home-hero-actions .home-hero-launch {
+  background: #141927;
+  box-shadow: 0 8px 18px -10px #141927;
+  color: white;
+}
+.launch-page .home-hero-actions .home-hero-launch:hover {
+  background: #2a3145;
+  color: white;
+}
+.home-hero-actions .home-hero-browse {
+  background: white;
+  box-shadow: 0 0 0 1px #1419271a;
+}
+@media (max-width: 590px) {
+  .home-hero {
+    padding: 44px 4px 40px;
+  }
+  .home-hero p {
+    margin-top: 14px;
+    font-size: 15px;
+  }
+  .home-hero-actions {
+    margin-top: 24px;
+  }
+  .home-hero-actions a {
+    flex: 1 1 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .launch-page .home-hero-chip.is-ai svg {
+    animation: none;
+  }
+  .home-hero-chip.is-ai svg:first-child {
+    opacity: 1 !important;
+  }
+}

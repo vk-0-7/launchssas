@@ -12,7 +12,8 @@ import {
 } from "react";
 import { AdSpace } from "./AdSpace";
 import type { PublicAd } from "~/lib/ads";
-import { previousLaunches } from "~/config/launch-preview";
+import { DirectoryCard } from "./DirectoryCard";
+import { HomeHero } from "./HomeHero";
 import { LaunchHeader } from "./LaunchHeader";
 import "~/styles/launches.css";
 import {
@@ -20,19 +21,14 @@ import {
   RiFireLine,
   RiMedalFill,
   RiTrophyLine,
-  RiSendPlaneLine,
 } from "react-icons/ri";
-export function logo(name: string, size: number) {
-  return (
-    <Image
-      unoptimized
-      src={`/launches/${name.toLowerCase().replaceAll(" ", "-")}.png`}
-      alt=""
-      width={size}
-      height={size}
-    />
-  );
-}
+type LastWinner = {
+  id: string;
+  name: string;
+  tagline: string;
+  logo: string;
+  score: number;
+};
 export function Rank({ rank }: { rank: number }) {
   return rank <= 3 ? (
     <span className="medal" data-rank={rank}>
@@ -55,6 +51,11 @@ type FeedActions = {
   changeWeek: (week: number) => void;
   setCatalog: (open: boolean) => void;
 };
+/** Jumps to the launches, below the homepage headline. */
+export function scrollToFeed() {
+  document.querySelector(".weekly-feed")?.scrollIntoView();
+}
+
 export function LaunchShell({
   children,
   className = "",
@@ -66,6 +67,7 @@ export function LaunchShell({
 }) {
   const router = useRouter();
   const [ads, setAds] = useState<PublicAd[]>([]);
+  const [winners, setWinners] = useState<LastWinner[]>([]);
   useEffect(() => {
     const controller = new AbortController();
     const refresh = () =>
@@ -77,6 +79,10 @@ export function LaunchShell({
         });
     refresh();
     const timer = setInterval(refresh, 60_000);
+    void fetch("/api/launch/last-week", { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((items: LastWinner[]) => setWinners(items))
+      .catch(() => undefined);
     return () => {
       controller.abort();
       clearInterval(timer);
@@ -88,52 +94,49 @@ export function LaunchShell({
   function showLastWeek() {
     if (!feed) return router.push(lastWeekHref);
     feed.changeWeek(feed.latestWeek - WEEK_MS);
-    window.scrollTo(0, 0);
+    scrollToFeed();
   }
 
   return (
     <AdsContext.Provider value={ads}>
       <main className={`launch-page with-rails ${className}`}>
-        <LaunchHeader home={!!feed} />
-        <aside className="left-rail" aria-label="Advertising">
+        <LaunchHeader />
+        {feed && <HomeHero />}
+        <aside className="left-rail" aria-label="Ads and directories">
           <AdSpace slot="left" ads={ads.filter((ad) => ad.slot === "left")} />
+          <DirectoryCard />
         </aside>
         <section className="weekly-feed">{children}</section>
         <aside className="right-rail">
-          <div className="rail-tools">
-            <Link className="directory-launch-cta" href="/directories">
-              <RiSendPlaneLine aria-hidden="true" />
-              <span>Submit to 100 directories</span>
-            </Link>
-          </div>
           <AdSpace slot="right" ads={ads.filter((ad) => ad.slot === "right")} />
-          <section className="previous">
-            <button onClick={showLastWeek}>
-              <RiTrophyLine />
-              Last week’s best <RiArrowRightLine />
-            </button>
-            {previousLaunches.map(([name, description, score], i) => (
-              <a
-                key={name}
-                href={lastWeekHref}
-                onClick={(event) => {
-                  event.preventDefault();
-                  showLastWeek();
-                }}
-              >
-                {logo(name, 37)}
-                <div>
-                  <h3>
-                    {name}
-                    <Rank rank={i + 1} />
-                  </h3>
-                  <p>{description}</p>
-                </div>
-                <RiFireLine />
-                {score}
-              </a>
-            ))}
-          </section>
+          {winners.length > 0 && (
+            <section className="previous">
+              <button onClick={showLastWeek}>
+                <RiTrophyLine />
+                Last week’s best <RiArrowRightLine />
+              </button>
+              {winners.map((item, i) => (
+                <Link key={item.id} href={"/products/" + item.id}>
+                  <Image
+                    unoptimized
+                    src={item.logo}
+                    alt=""
+                    width={37}
+                    height={37}
+                  />
+                  <div>
+                    <h3>
+                      {item.name}
+                      <Rank rank={i + 1} />
+                    </h3>
+                    <p>{item.tagline}</p>
+                  </div>
+                  <RiFireLine />
+                  {item.score}
+                </Link>
+              ))}
+            </section>
+          )}
         </aside>
       </main>
     </AdsContext.Provider>

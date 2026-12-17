@@ -278,7 +278,7 @@ function optionalLinks(
   return {
     siteUrl: absoluteUrl("/"),
     logoUrl: absoluteUrl("/email/logo.png"),
-    settingsUrl: absoluteUrl("/dashboard#email-settings"),
+    settingsUrl: absoluteUrl("/dashboard/settings#email-settings"),
     unsubscribeUrl: absoluteUrl(
       `/unsubscribe?${unsubscribeQuery(userId, scope)}`,
     ),

@@ -1,10 +1,6 @@
 import type { LaunchStats } from "~/server/stats";
+import { StatChart } from "./StatChart";
 
-const short = new Intl.DateTimeFormat("en", {
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
 const number = (value: number) => value.toLocaleString("en-US");
 
 /** The maker's private view and click numbers for their launch. */
@@ -15,7 +11,6 @@ export function MakerStats({
   stats: LaunchStats;
   upvotes: number;
 }) {
-  const peak = Math.max(1, ...stats.days.map((day) => day.views));
   const rate = stats.views ? (stats.clicks / stats.views) * 100 : 0;
   const tiles = [
     [
@@ -51,47 +46,7 @@ export function MakerStats({
           </div>
         ))}
       </dl>
-      <figure className="stat-chart">
-        <figcaption>Views and clicks, last 14 days</figcaption>
-        <div
-          role="img"
-          aria-label={stats.days
-            .map(
-              (day) =>
-                `${short.format(new Date(day.day))}: ${day.views} views, ${day.clicks} clicks`,
-            )
-            .join("; ")}
-        >
-          {stats.days.map((day) => (
-            <span
-              key={day.day}
-              title={`${short.format(new Date(day.day))}: ${day.views} views, ${day.clicks} clicks`}
-            >
-              <i style={{ height: `${(day.views / peak) * 100}%` }}>
-                <b
-                  style={{
-                    height: day.views
-                      ? `${(Math.min(day.clicks, day.views) / day.views) * 100}%`
-                      : 0,
-                  }}
-                />
-              </i>
-            </span>
-          ))}
-        </div>
-        <p className="stat-axis">
-          <span>{short.format(new Date(stats.days[0]!.day))}</span>
-          <span className="stat-legend">
-            <span>
-              <i /> Views
-            </span>
-            <span>
-              <b /> Clicks
-            </span>
-          </span>
-          <span>Today</span>
-        </p>
-      </figure>
+      <StatChart days={stats.days} />
     </section>
   );
 }

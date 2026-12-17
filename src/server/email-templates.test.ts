@@ -19,7 +19,7 @@ const product = {
 const links = {
   siteUrl: "https://getlaunched.online/",
   logoUrl: "https://getlaunched.online/email/logo.png",
-  settingsUrl: "https://getlaunched.online/dashboard#email-settings",
+  settingsUrl: "https://getlaunched.online/dashboard/settings#email-settings",
   unsubscribeUrl: "https://getlaunched.online/unsubscribe?u=1&s=comments&t=x",
   reason: "you launched it",
   unsubscribeLabel: "comment emails",

@@ -8,7 +8,7 @@ import {
   RiTwitterXLine,
 } from "react-icons/ri";
 import { siteConfig } from "~/config/site";
-import { launchWeek, WEEK_MS, weekLabel } from "~/lib/launch-week";
+import { FIRST_WEEK, launchWeek, WEEK_MS, weekLabel } from "~/lib/launch-week";
 
 type FooterLink = readonly [label: string, href: string];
 
@@ -25,12 +25,14 @@ const askAI: FooterLink[] = [
   ["Grok", "https://grok.com/?q="],
 ].map(([label, base]) => [label!, base + encodeURIComponent(AI_QUESTION)]);
 
-function sections(lastWeek: string): Record<string, FooterLink[]> {
+function sections(lastWeek: string | null): Record<string, FooterLink[]> {
   // Only pages that exist in this app.
   return {
     Launch: [
       ["This week’s launches", "/"],
-      ["Last week’s winners", "/?week=" + lastWeek],
+      ...(lastWeek
+        ? ([["Last week’s winners", "/?week=" + lastWeek]] as FooterLink[])
+        : []),
       ["Upcoming", "/upcoming"],
       ["Hall of Fame", "/winners"],
       ["Top 100", "/top"],
@@ -83,7 +85,10 @@ export function LaunchFooter() {
     1,
     Math.ceil((week + WEEK_MS - Date.now()) / 86_400_000),
   );
-  const lastWeek = new Date(week - WEEK_MS).toISOString().slice(0, 10);
+  const lastWeek =
+    week > FIRST_WEEK
+      ? new Date(week - WEEK_MS).toISOString().slice(0, 10)
+      : null;
   return (
     <>
       {/* TODO: Add the featured-on badge carousel when the badges are ready. */}

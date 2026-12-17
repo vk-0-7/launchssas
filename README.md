@@ -39,7 +39,7 @@ To check the database portion of sign-in, run `RUN_AUTH_DATABASE_TESTS=1 node --
 
 ## Product and directory catalog
 
-The launch board (`/`) and directory explorer (`/directories`) read the catalog in PostgreSQL. To add the catalog and submission request tables to an existing database and seed the sample products from `src/config/catalog.ts` and the real directories from `src/config/directories.ts`, run the following with your database settings in `.env.local`.
+The launch board (`/`) and directory explorer (`/directories`) read the catalog in PostgreSQL. To add the catalog and submission request tables to an existing database and seed the real directories from `src/config/directories.ts`, run the following with your database settings in `.env.local`.
 
 ```bash
 pnpm exec prisma generate
@@ -47,7 +47,7 @@ node --env-file=.env.local node_modules/prisma/build/index.js db execute --schem
 node --env-file=.env.local --import tsx scripts/seed-catalog.ts
 ```
 
-The seed command can be rerun. It skips existing products, removes sample directories, and overwrites each listed directory with the values in the config. The public pages show the same catalog if the database is empty or unavailable. Directory ratings are Ahrefs Domain Ratings checked on 16 December 2026, and logos are in `public/directory-logos`. Pricing, link types and ratings change, so recheck them periodically. Paid directory submissions are handled by the worker described in [Directory submissions](#directory-submissions).
+The seed command can be rerun. It never adds products, removes sample directories, and overwrites each listed directory with the values in the config. The directory page shows the same catalog if the database is empty or unavailable. Directory ratings are Ahrefs Domain Ratings checked on 16 December 2026, and logos are in `public/directory-logos`. Pricing, link types and ratings change, so recheck them periodically. Paid directory submissions are handled by the worker described in [Directory submissions](#directory-submissions).
 
 ## Dodo Payments checkout
 

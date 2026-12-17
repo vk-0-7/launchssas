@@ -73,6 +73,64 @@ export async function launchStats(productId: string): Promise<LaunchStats> {
   };
 }
 
+export const ANALYTICS_RANGES = [7, 30, 90] as const;
+
+/** Views, clicks and upvotes across all of a maker's live launches. */
+export async function makerAnalytics(userId: string, range: number) {
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const since = new Date(today.getTime() - (range - 1) * DAY);
+  const launches = await db.productLaunch.findMany({
+    where: { userId, published: true },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, name: true, logo: true },
+  });
+  const ids = launches.map((launch) => launch.id);
+  const [rows, votes] = await Promise.all([
+    db.productStat.findMany({
+      where: { productId: { in: ids }, day: { gte: since } },
+      select: { productId: true, day: true, views: true, clicks: true },
+    }),
+    db.productVote.groupBy({
+      by: ["productId"],
+      where: { productId: { in: ids }, createdAt: { gte: since } },
+      _count: { _all: true },
+    }),
+  ]);
+  const days = Array.from({ length: range }, (_, index) => ({
+    day: new Date(since.getTime() + index * DAY).toISOString().slice(0, 10),
+    views: 0,
+    clicks: 0,
+  }));
+  const byDay = new Map(days.map((day) => [day.day, day]));
+  const products = launches.map((launch) => ({
+    ...launch,
+    views: 0,
+    clicks: 0,
+    upvotes: votes.find((v) => v.productId === launch.id)?._count._all ?? 0,
+  }));
+  const byId = new Map(products.map((product) => [product.id, product]));
+  for (const row of rows)
+    for (const sum of [
+      byDay.get(row.day.toISOString().slice(0, 10)),
+      byId.get(row.productId),
+    ])
+      if (sum) {
+        sum.views += row.views;
+        sum.clicks += row.clicks;
+      }
+  products.sort((a, b) => b.views - a.views);
+  const total = (key: "views" | "clicks" | "upvotes") =>
+    products.reduce((sum, product) => sum + product[key], 0);
+  return {
+    days,
+    products,
+    views: total("views"),
+    clicks: total("clicks"),
+    upvotes: total("upvotes"),
+  };
+}
+
 /** All-time views and clicks for several launches (for the dashboard). */
 export async function statTotals(productIds: string[]) {
   if (!productIds.length)

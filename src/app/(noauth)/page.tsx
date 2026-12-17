@@ -1,4 +1,4 @@
-import { launchWeek, WEEK_MS } from "~/lib/launch-week";
+import { FIRST_WEEK, launchWeek } from "~/lib/launch-week";
 import type { Metadata } from "next";
 
 import { ProductBoard } from "~/components/catalog/ProductBoard";
@@ -21,14 +21,12 @@ export default async function HomePage({
   const requested =
     typeof week === "string" && /^\d{4}-\d{2}-\d{2}$/.test(week)
       ? launchWeek(week)
-      : week === "50"
-        ? latestWeek - WEEK_MS
-        : latestWeek;
+      : latestWeek;
   const initial = {
     latestWeek,
     catalog: view === "products",
     week:
-      Number.isFinite(requested) && requested <= latestWeek
+      requested >= FIRST_WEEK && requested <= latestWeek
         ? requested
         : latestWeek,
     query: typeof q === "string" ? q : "",

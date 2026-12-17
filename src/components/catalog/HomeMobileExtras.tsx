@@ -2,14 +2,10 @@
 import "~/styles/home-mobile.css";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import {
-  RiArrowRightUpLine,
-  RiCloseLine,
-  RiSendPlaneLine,
-  RiTrophyLine,
-} from "react-icons/ri";
+import { RiArrowRightUpLine, RiCloseLine, RiTrophyLine } from "react-icons/ri";
 import { AD_PRICE_CENTS, type AdSlot, type PublicAd } from "~/lib/ads";
 import { AdArtwork } from "./AdArtwork";
+import { DirectoryCard } from "./DirectoryCard";
 import { Rank, useActiveAds } from "./LaunchShell";
 
 export type Winner = {
@@ -26,7 +22,7 @@ const DISMISSED_KEY = "lms_sticky_ad_dismissed";
 
 /**
  * Below the desktop breakpoint, the side rails are hidden and their content
- * (ads, directory CTA, last week's winners) follows the feed instead.
+ * (ads, directory card, last week's winners) follows the feed instead.
  */
 export function HomeMobileExtras({
   winners,
@@ -35,7 +31,8 @@ export function HomeMobileExtras({
 }: {
   winners: Winner[];
   onFullBoard: () => void;
-  weekLink: { label: string; onClick: () => void };
+  /** False when there is no other week to go to. */
+  weekLink: { label: string; onClick: () => void } | false;
 }) {
   const ads = useActiveAds();
   const open = SLOTS.map((slot, index) => ({ slot, spot: index + 1 })).filter(
@@ -44,9 +41,11 @@ export function HomeMobileExtras({
 
   return (
     <div className="home-mobile">
-      <button className="home-mobile-week" onClick={weekLink.onClick}>
-        {weekLink.label}
-      </button>
+      {weekLink && (
+        <button className="home-mobile-week" onClick={weekLink.onClick}>
+          {weekLink.label}
+        </button>
+      )}
 
       <section className="home-mobile-spots" aria-label="Sponsored">
         {ads.map((ad) => (
@@ -77,10 +76,7 @@ export function HomeMobileExtras({
         ))}
       </section>
 
-      <Link className="directory-launch-cta" href="/directories">
-        <RiSendPlaneLine aria-hidden="true" />
-        <span>Submit to 100 directories</span>
-      </Link>
+      <DirectoryCard />
 
       {winners.length > 0 && (
         <section className="home-mobile-winners">

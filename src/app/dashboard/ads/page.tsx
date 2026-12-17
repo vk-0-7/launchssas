@@ -3,9 +3,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "~/lib/auth";
 import { db } from "~/server/db";
-import { LaunchShell } from "~/components/catalog/LaunchShell";
+import { AccountShell } from "~/components/catalog/AccountShell";
 import { AdBillingButton } from "~/components/catalog/AdBillingButton";
-import "~/styles/launch-form.css";
 import "~/styles/ads.css";
 export const metadata = {
   title: "Your ads",
@@ -28,40 +27,39 @@ export default async function Ads() {
     },
   });
   return (
-    <LaunchShell>
-      <div className="lf ad-form">
-        <div className="lf-title">
-          <h1>Your ads</h1>
-          <p>$4.99/week · Automatic weekly renewal</p>
-          <Link className="ad-manage" href="/dashboard/ads/new">
-            Create an ad
-          </Link>
-        </div>
-        {!ads.length && (
-          <section>
-            <p>You haven’t submitted an ad yet.</p>
-          </section>
-        )}
-        {ads.map((ad) => (
-          <section key={ad.id} className="ad-order">
-            <h2>{ad.name}</h2>
+    <AccountShell
+      title="Your ads"
+      intro="$4.99/week · Renews weekly until you cancel"
+      actions={
+        <Link className="acct-primary" href="/dashboard/ads/new">
+          Create an ad
+        </Link>
+      }
+    >
+      {!ads.length && (
+        <section className="acct-card">
+          <p>You haven’t submitted an ad yet.</p>
+        </section>
+      )}
+      {ads.map((ad) => (
+        <section key={ad.id} className="acct-card ad-order">
+          <h2>{ad.name}</h2>
+          <p>
+            {ad.slot === "left" ? "Left sidebar" : "Right sidebar"} ·{" "}
+            {ad.status === "pending"
+              ? "Awaiting payment confirmation"
+              : ad.status.replaceAll("_", " ")}
+          </p>
+          {ad.paidUntil && (
             <p>
-              {ad.slot === "left" ? "Left sidebar" : "Right sidebar"} ·{" "}
-              {ad.status === "pending"
-                ? "Awaiting payment confirmation"
-                : ad.status.replaceAll("_", " ")}
+              Paid through{" "}
+              {ad.paidUntil.toLocaleDateString("en-US", { timeZone: "UTC" })}{" "}
+              (UTC)
             </p>
-            {ad.paidUntil && (
-              <p>
-                Paid through{" "}
-                {ad.paidUntil.toLocaleDateString("en-US", { timeZone: "UTC" })}{" "}
-                (UTC)
-              </p>
-            )}
-            {ad.subscriptionId && <AdBillingButton id={ad.id} />}
-          </section>
-        ))}
-      </div>
-    </LaunchShell>
+          )}
+          {ad.subscriptionId && <AdBillingButton id={ad.id} />}
+        </section>
+      ))}
+    </AccountShell>
   );
 }
