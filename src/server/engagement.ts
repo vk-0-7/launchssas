@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { db } from "~/server/db";
+import { isUpcoming } from "~/server/schedule";
 import {
   queueCommentEmail,
   queueVoteEmails,
@@ -37,7 +38,8 @@ export async function setVote(
       where: { id: productId, published: true },
       select: { id: true, userId: true },
     });
-    if (!product) return null;
+    // Upvotes open when the launch's week starts.
+    if (!product || (await isUpcoming(productId, tx))) return null;
     const { count } = voted
       ? await tx.productVote.createMany({
           data: [{ productId, userId }],

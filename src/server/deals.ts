@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { websiteURL } from "~/lib/launch";
 import { db } from "~/server/db";
+import { promoteDueLaunches } from "~/server/schedule";
 
 const DAY_MS = 86_400_000;
 const hostOf = (url: string) =>
@@ -94,6 +95,7 @@ export function activeDeal(productId: string, now = Date.now()) {
 
 /** Every running deal on a live launch, newest first. */
 export async function activeDeals(now = Date.now(), take = 200) {
+  await promoteDueLaunches();
   const deals = await db.productDeal.findMany({
     where: {
       ...running(now),

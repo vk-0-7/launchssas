@@ -91,7 +91,7 @@ export default async function ProductPage({
     await Promise.all([
       db.catalogListing.findUnique({
         where: { slug: product.id },
-        select: { score: true, launchedAt: true },
+        select: { score: true, launchedAt: true, kind: true },
       }),
       db.user.findUnique({
         where: { id: product.userId },
@@ -134,6 +134,11 @@ export default async function ProductPage({
   const stats =
     isMaker && product.published ? await launchStats(product.id) : null;
   const launchedAt = listing?.launchedAt ?? null;
+  // Booked for a week that hasn't started: visible, but not on the board yet.
+  const upcoming =
+    !!launchedAt &&
+    launchedAt.getTime() > Date.now() &&
+    listing?.kind !== "hidden-product";
   const facts = [
     ["Pricing", [details.pricing, details.price].filter(Boolean).join(" · ")],
     ["Platforms", details.platforms.join(", ")],
@@ -190,6 +195,13 @@ export default async function ProductPage({
   return (
     <LaunchShell className="product-page">
       {product.published && !isMaker && <ViewTracker productId={product.id} />}
+      {product.published && upcoming && (
+        <p className="product-pending" role="status">
+          Coming soon: {product.name} goes live on the launch board on{" "}
+          {dateFormat.format(launchedAt)} ({weekLabel(launchWeek(launchedAt))}).
+          Upvotes open then. <Link href="/upcoming">See upcoming launches</Link>
+        </p>
+      )}
       {!product.published && (
         <p className="product-pending" role="status">
           Only you can see this page.{" "}
@@ -231,13 +243,16 @@ export default async function ProductPage({
               {launchedAt && (
                 <span>
                   <RiCalendarLine aria-hidden="true" />
-                  Launched {dateFormat.format(launchedAt)} ·{" "}
+                  {upcoming ? "Launches" : "Launched"}{" "}
+                  {dateFormat.format(launchedAt)} ·{" "}
                   <Link
                     href={
-                      "/?week=" +
-                      new Date(launchWeek(launchedAt))
-                        .toISOString()
-                        .slice(0, 10)
+                      upcoming
+                        ? "/upcoming"
+                        : "/?week=" +
+                          new Date(launchWeek(launchedAt))
+                            .toISOString()
+                            .slice(0, 10)
                     }
                   >
                     {weekLabel(launchWeek(launchedAt))}
@@ -259,7 +274,7 @@ export default async function ProductPage({
           >
             Visit website <RiArrowRightUpLine aria-hidden="true" />
           </VisitLink>
-          {product.published ? (
+          {product.published && !upcoming ? (
             <UpvoteButton
               className="upvote product-upvote"
               productId={product.id}

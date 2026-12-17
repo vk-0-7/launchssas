@@ -137,4 +137,7 @@ export const launchSchema = z.object({
   details: detailsSchema,
   plan: z.enum(["Free", ...paidPlans]),
   homepageAd: z.boolean(),
+  // The Monday (YYYY-MM-DD) of the week to launch in; "" for the first
+  // week available. Checked against the open weeks on the server.
+  week: z.string().max(10).default(""),
 });

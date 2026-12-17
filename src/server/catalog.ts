@@ -1,9 +1,11 @@
 import { categoryFor } from "~/config/categories";
 import { defaultCatalog } from "~/config/catalog";
 import { db } from "~/server/db";
+import { promoteDueLaunches } from "~/server/schedule";
 
 export async function loadCatalog(kind: "product" | "directory") {
   try {
+    if (kind === "product") await promoteDueLaunches();
     const listings = await db.catalogListing.findMany({
       where: { kind },
       orderBy: [{ score: "desc" }, { name: "asc" }],

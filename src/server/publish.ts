@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { readDetails } from "~/lib/launch";
 import { db } from "~/server/db";
+import { goLiveAt } from "~/server/schedule";
 
 type Tx = Prisma.TransactionClient;
 
@@ -59,14 +60,15 @@ export async function publishWith(
     where: { slug: id },
     select: { launchedAt: true },
   });
-  const launchedAt = existing?.launchedAt ?? new Date();
+  // A launch booked for a later week waits on the upcoming list until then.
+  const launchedAt = existing?.launchedAt ?? goLiveAt(product.scheduledWeek);
   await tx.catalogListing.upsert({
     where: { slug: id },
     update: { launchedAt },
     create: {
       slug: id,
       launchedAt,
-      kind: "product",
+      kind: launchedAt.getTime() > Date.now() ? "upcoming-product" : "product",
       name: product.name,
       website: product.website,
       description: product.tagline,

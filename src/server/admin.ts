@@ -112,7 +112,7 @@ export async function hideLaunch(adminId: string, id: string, note: string) {
     });
     if (!count) return fail("That launch isn’t live.");
     await tx.catalogListing.updateMany({
-      where: { slug: id, kind: "product" },
+      where: { slug: id, kind: { in: ["product", "upcoming-product"] } },
       data: { kind: "hidden-product" },
     });
     await log(tx, adminId, "launch.hide", id, note);
@@ -145,9 +145,19 @@ export async function restoreLaunch(adminId: string, id: string) {
         where: { id },
         data: { published: true, issue: null },
       });
+      const listing = await tx.catalogListing.findUnique({
+        where: { slug: id },
+        select: { launchedAt: true },
+      });
       await tx.catalogListing.updateMany({
         where: { slug: id, kind: "hidden-product" },
-        data: { kind: "product" },
+        data: {
+          // Back to the upcoming list if its week hasn't started yet.
+          kind:
+            listing?.launchedAt && listing.launchedAt.getTime() > Date.now()
+              ? "upcoming-product"
+              : "product",
+        },
       });
       await log(tx, adminId, "launch.restore", id);
       await notifyMaker(tx, id, { event: "restored" });

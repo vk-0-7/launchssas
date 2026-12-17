@@ -101,6 +101,7 @@ model CatalogListing {
   comments    Int       @default(0)
 
   @@index([kind, score])
+  @@index([kind, launchedAt])
   @@map("lms_catalog_listing")
 }
 
@@ -125,34 +126,37 @@ model DirectorySubmission {
 }
 
 model ProductLaunch {
-  id         String           @id @default(cuid())
-  userId     String
-  website    String
+  id            String           @id @default(cuid())
+  userId        String
+  website       String
   /// The site without scheme, www., query, fragment or trailing slash,
   /// lowercased. A database-generated column (see migration
   /// 20261219100000_site_key); never written by the app. One live launch per key.
-  siteKey    String           @default(dbgenerated())
-  name       String
-  tagline    String
-  details    Json
-  logo       String
-  gallery    String[]
-  plan       String
-  homepageAd Boolean          @default(false)
-  total      Int
-  checkoutId String?          @unique
-  eventId    String?          @unique
-  published  Boolean          @default(false)
-  issue      String?
+  siteKey       String           @default(dbgenerated())
+  name          String
+  tagline       String
+  details       Json
+  logo          String
+  gallery       String[]
+  plan          String
+  homepageAd    Boolean          @default(false)
+  /// The Monday (00:00 UTC) of the week the maker booked. Null for launches
+  /// made before weeks could be picked: they went live when published.
+  scheduledWeek DateTime?
+  total         Int
+  checkoutId    String?          @unique
+  eventId       String?          @unique
+  published     Boolean          @default(false)
+  issue         String?
   /// Dodo payment that paid for this launch, saved when the payment arrives.
-  paymentId  String?
+  paymentId     String?
   /// Set once an admin refunded the payment.
-  refundId   String?
+  refundId      String?
   /// Last time the maker edited the launch after it went live.
-  editedAt   DateTime?
-  createdAt  DateTime         @default(now())
-  votes      ProductVote[]
-  comments   ProductComment[]
+  editedAt      DateTime?
+  createdAt     DateTime         @default(now())
+  votes         ProductVote[]
+  comments      ProductComment[]
 
   notifications Notification[]
 

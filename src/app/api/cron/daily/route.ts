@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { env } from "~/env";
 import { deleteOldInboundEmail } from "~/server/directory/inbox";
 import { deleteOldRateLimits } from "~/server/rate-limit";
+import { promoteDueLaunches } from "~/server/schedule";
 import {
   deliverPendingEmails,
   queueMakerReports,
@@ -32,6 +33,7 @@ export async function GET(request: Request) {
   if (!authorized(request))
     return Response.json({ error: "Unauthorized." }, { status: 401 });
   const started = Date.now();
+  const promoted = await promoteDueLaunches({ force: true });
   const digest = await queueWeeklyDigest();
   const reports = await queueMakerReports();
   // Forwarded directory mail is kept for 14 days only.
@@ -43,5 +45,11 @@ export async function GET(request: Request) {
     delivered += results.length;
     if (!results.length) break;
   }
-  return Response.json({ digest, reports, delivered, inboundDeleted });
+  return Response.json({
+    promoted,
+    digest,
+    reports,
+    delivered,
+    inboundDeleted,
+  });
 }

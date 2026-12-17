@@ -11,6 +11,7 @@ const pages = [
   { path: "/categories", priority: 0.8 },
   { path: "/top", priority: 0.7 },
   { path: "/deals", priority: 0.6 },
+  { path: "/upcoming", priority: 0.6 },
   { path: "/winners", priority: 0.7 },
   ...CATEGORIES.map((category) => ({
     path: `/categories/${category.slug}`,

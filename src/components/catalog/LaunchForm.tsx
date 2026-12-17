@@ -19,6 +19,7 @@ import { categoryFor } from "~/config/categories";
 import { PLATFORMS, PRICING_MODELS } from "~/config/product-fields";
 import { LaunchDetailsFields } from "./LaunchDetailsFields";
 import { LaunchMedia } from "./LaunchMedia";
+import { LaunchWeekPicker } from "./LaunchWeekPicker";
 import {
   bundles,
   paidPlans,
@@ -68,6 +69,7 @@ export function LaunchForm({ preview }: { preview: boolean }) {
   const [logo, setLogo] = useState<string[]>([]);
   const [gallery, setGallery] = useState<string[]>([]);
   const [plan, setPlan] = useState<Plan>("Premium");
+  const [week, setWeek] = useState("");
   const [ad, setAd] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -194,6 +196,7 @@ export function LaunchForm({ preview }: { preview: boolean }) {
           details,
           plan,
           homepageAd: ad,
+          week,
           logo: logo[0],
           gallery,
         }),
@@ -499,6 +502,14 @@ export function LaunchForm({ preview }: { preview: boolean }) {
             Newsletter sponsorship · Takeover bundle ($335 total)
           </label>
         </details>
+        <div className="lf-heading gray">
+          <h2>When to launch</h2>
+        </div>
+        <LaunchWeekPicker
+          free={plan === "Free"}
+          value={week}
+          change={setWeek}
+        />
         <div className="lf-heading gray">
           <h2>Due today</h2>
         </div>

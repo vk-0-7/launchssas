@@ -3,6 +3,7 @@ import { cache } from "react";
 import { categoryFor } from "~/config/categories";
 import { launchWeek, WEEK_MS } from "~/lib/launch-week";
 import { db } from "~/server/db";
+import { promoteDueLaunches } from "~/server/schedule";
 
 /** A live launch as the public list pages show it. */
 export type LaunchRow = {
@@ -53,6 +54,7 @@ export async function launchRows(
     orderBy?: Prisma.CatalogListingOrderByWithRelationInput[];
   } = {},
 ) {
+  await promoteDueLaunches();
   const listings = await db.catalogListing.findMany({
     where: { ...LIVE, ...where },
     orderBy: options.orderBy ?? [{ score: "desc" }, { launchedAt: "desc" }],
@@ -64,6 +66,7 @@ export async function launchRows(
 
 /** Every live launch in a category, most upvoted first. */
 export const categoryRows = cache(async (slug: string) => {
+  await promoteDueLaunches();
   const listings = await db.catalogListing.findMany({
     where: LIVE,
     orderBy: [{ score: "desc" }, { launchedAt: "desc" }],
@@ -76,6 +79,7 @@ export const categoryRows = cache(async (slug: string) => {
 
 /** How many live launches each category has, by slug. */
 export const categoryCounts = cache(async () => {
+  await promoteDueLaunches();
   const groups = await db.catalogListing.groupBy({
     by: ["category"],
     where: LIVE,
@@ -95,6 +99,7 @@ export const categoryCounts = cache(async () => {
  */
 export async function weeklyWinners(weeks = 52, now = Date.now()) {
   const thisWeek = launchWeek(now);
+  await promoteDueLaunches();
   const listings = await db.catalogListing.findMany({
     where: {
       ...LIVE,

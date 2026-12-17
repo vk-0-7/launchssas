@@ -31,6 +31,7 @@ function sections(lastWeek: string): Record<string, FooterLink[]> {
     Launch: [
       ["This week’s launches", "/"],
       ["Last week’s winners", "/?week=" + lastWeek],
+      ["Upcoming", "/upcoming"],
       ["Hall of Fame", "/winners"],
       ["Top 100", "/top"],
       ["Deals", "/deals"],

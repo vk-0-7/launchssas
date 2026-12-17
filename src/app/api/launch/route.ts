@@ -11,6 +11,7 @@ import {
 import { launchSchema, includesAd, totalFor } from "~/lib/launch";
 import { normalizeLaunchImage as normalize } from "~/server/launch-images";
 import { siteKey } from "~/lib/site-key";
+import { bookWeek, parsePickedWeek, PICK_WEEKS } from "~/server/schedule";
 const fail = (error: string, status = 400) =>
   Response.json({ error }, { status });
 export async function POST(request: Request) {
@@ -23,8 +24,11 @@ export async function POST(request: Request) {
   const parsed = launchSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success)
     return fail("Check your product details, video link and images.");
-  const data = parsed.data;
+  const { week: weekInput, ...data } = parsed.data;
   const { plan, website } = data;
+  const picked = weekInput ? parsePickedWeek(weekInput) : null;
+  if (weekInput && picked === null)
+    return fail(`Pick this week or one of the next ${PICK_WEEKS} weeks.`);
   const ad = data.homepageAd && !includesAd(plan);
   const total = totalFor(plan, ad);
   const planIdentifier =
@@ -58,8 +62,15 @@ export async function POST(request: Request) {
       await lockWebsite(tx, key);
       const blocking = await findBlockingLaunch(tx, key, userId);
       if (blocking) return blocking.published ? "listed" : "reserved";
+      const week = await bookWeek(tx, { free: !total, picked });
       const created = await tx.productLaunch.create({
-        data: { ...data, homepageAd: ad || includesAd(plan), userId, total },
+        data: {
+          ...data,
+          homepageAd: ad || includesAd(plan),
+          userId,
+          total,
+          scheduledWeek: new Date(week),
+        },
         select: { id: true },
       });
       if (!total) await publishWith(tx, created.id);

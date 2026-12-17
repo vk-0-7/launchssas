@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { weekLabel } from "~/lib/launch-week";
 import { db } from "~/server/db";
 import { type Metadata } from "next";
 import { headers } from "next/headers";
@@ -16,6 +17,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+const upcomingDate = new Intl.DateTimeFormat("en", {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+
 export default async function DashboardPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) redirect("/sign-in?returnTo=%2Fdashboard");
@@ -26,7 +33,14 @@ export default async function DashboardPage() {
       OR: [{ published: true }, { checkoutId: { not: null } }],
     },
     orderBy: { createdAt: "desc" },
-    select: { id: true, name: true, plan: true, published: true, issue: true },
+    select: {
+      id: true,
+      name: true,
+      plan: true,
+      published: true,
+      issue: true,
+      scheduledWeek: true,
+    },
   });
   const [emailPreferences, totals, orders] = await Promise.all([
     getEmailPreferences(session.user.id),
@@ -66,6 +80,13 @@ export default async function DashboardPage() {
           >
             <div>
               {item.name} · {item.plan}
+              {item.scheduledWeek &&
+                item.scheduledWeek.getTime() > Date.now() && (
+                  <span className="ml-2 rounded-full bg-orange-50 px-2 py-0.5 text-xs text-orange-700">
+                    Launches {weekLabel(item.scheduledWeek.getTime())},{" "}
+                    {upcomingDate.format(item.scheduledWeek)}
+                  </span>
+                )}
               {item.issue !== "refunded" && (
                 <Link
                   className="ml-3 text-sm text-orange-600"
