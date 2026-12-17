@@ -1,0 +1,231 @@
+import type { Prisma } from "@prisma/client";
+import { z } from "zod";
+import { DIRECTORY_SERVICE_PRICE } from "~/config/directory-service";
+import { websiteURL } from "~/lib/launch";
+import { db } from "~/server/db";
+import { normalizeLaunchImage } from "~/server/launch-images";
+import { isUniqueViolation } from "~/server/publish";
+import { orderSites } from "./sites";
+
+const image = z
+  .string()
+  .max(650000)
+  .regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/);
+const optionalUrl = z.union([z.literal(""), websiteURL]).default("");
+
+export const orderInput = z.strictObject({
+  website: websiteURL,
+  name: z.string().trim().min(1).max(100),
+  tagline: z.string().trim().min(1).max(80),
+  description: z.string().trim().min(20).max(2000),
+  category: z.string().trim().min(1).max(60),
+  logo: image,
+  screenshot: z.union([z.literal(""), image]).default(""),
+  details: z
+    .strictObject({
+      pricing: z.string().trim().max(40).default(""),
+      tags: z.string().trim().max(160).default(""),
+      twitter: optionalUrl,
+      makerName: z.string().trim().max(80).default(""),
+    })
+    .default({ pricing: "", tags: "", twitter: "", makerName: "" }),
+});
+export type OrderInput = z.infer<typeof orderInput>;
+
+export type CreateOrderResult =
+  | { ok: true; id: string }
+  | { ok: false; reason: "bad_image" | "taken" | "yours"; orderId?: string };
+
+/**
+ * Saves an unpaid order. A website with a paid order can't be ordered again,
+ * by anyone, so two people never submit the same product.
+ */
+export async function createOrder(
+  userId: string,
+  input: OrderInput,
+): Promise<CreateOrderResult> {
+  const paid = await db.directoryOrder.findFirst({
+    where: { website: input.website, status: "paid" },
+    select: { id: true, userId: true },
+  });
+  if (paid)
+    return paid.userId === userId
+      ? { ok: false, reason: "yours", orderId: paid.id }
+      : { ok: false, reason: "taken" };
+  let logo: string;
+  let screenshot: string | null = null;
+  try {
+    logo = await normalizeLaunchImage(input.logo, true);
+    if (input.screenshot)
+      screenshot = await normalizeLaunchImage(input.screenshot, false);
+  } catch {
+    return { ok: false, reason: "bad_image" };
+  }
+  const order = await db.directoryOrder.create({
+    data: {
+      userId,
+      website: input.website,
+      name: input.name,
+      tagline: input.tagline,
+      description: input.description,
+      category: input.category,
+      logo,
+      screenshot,
+      details: input.details,
+      priceCents: DIRECTORY_SERVICE_PRICE * 100,
+    },
+    select: { id: true },
+  });
+  return { ok: true, id: order.id };
+}
+
+/**
+ * Marks an order paid and queues one task per directory. Idempotent: a
+ * repeated webhook does nothing. If someone else's order for the same
+ * website was paid first, the order is flagged for a refund instead.
+ */
+export async function markOrderPaid(
+  orderId: string,
+  paymentId: string,
+): Promise<"paid" | "already" | "duplicate"> {
+  const sites = await orderSites();
+  try {
+    return await db.$transaction(async (tx) => {
+      const order = await tx.directoryOrder.findUnique({
+        where: { id: orderId },
+        select: { status: true, issue: true },
+      });
+      if (!order) throw new Error("Directory order not found.");
+      if (order.status !== "pending_payment" || order.issue) return "already";
+      await tx.directoryOrder.update({
+        where: { id: orderId },
+        data: { status: "paid", paymentId, paidAt: new Date() },
+      });
+      await tx.directoryTask.createMany({
+        data: sites.map((site) => ({
+          orderId,
+          siteDomain: site.domain,
+          ...(site.mode === "manual"
+            ? { status: "needs_manual", reason: site.reason ?? "manual" }
+            : {}),
+        })),
+        skipDuplicates: true,
+      });
+      return "paid" as const;
+    });
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    await db.directoryOrder.updateMany({
+      where: { id: orderId, status: "pending_payment" },
+      data: { issue: "duplicate_after_payment", paymentId },
+    });
+    return "duplicate";
+  }
+}
+
+/** Customer-facing groups for task statuses. */
+export const TASK_GROUPS = {
+  queued: "progress",
+  running: "progress",
+  needs_manual: "progress",
+  submitted: "review",
+  live: "live",
+  failed: "failed",
+  skipped: "failed",
+} as const satisfies Record<string, "progress" | "review" | "live" | "failed">;
+
+export function taskGroup(status: string) {
+  return TASK_GROUPS[status as keyof typeof TASK_GROUPS] ?? "progress";
+}
+
+export async function listOrders(userId: string) {
+  const orders = await db.directoryOrder.findMany({
+    where: {
+      userId,
+      OR: [{ status: { not: "pending_payment" } }, { issue: { not: null } }],
+    },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      name: true,
+      website: true,
+      logo: true,
+      status: true,
+      issue: true,
+      paidAt: true,
+      completedAt: true,
+    },
+  });
+  const counts = await db.directoryTask.groupBy({
+    by: ["orderId", "status"],
+    where: { orderId: { in: orders.map((order) => order.id) } },
+    _count: { _all: true },
+  });
+  return orders.map((order) => {
+    const summary = { progress: 0, review: 0, live: 0, failed: 0, total: 0 };
+    for (const row of counts)
+      if (row.orderId === order.id) {
+        summary[taskGroup(row.status)] += row._count._all;
+        summary.total += row._count._all;
+      }
+    return { ...order, summary };
+  });
+}
+
+export async function loadOrder(id: string, userId: string) {
+  if (!/^[a-z0-9]{1,40}$/i.test(id)) return null;
+  const order = await db.directoryOrder.findFirst({
+    where: { id, userId },
+    include: {
+      tasks: {
+        select: {
+          id: true,
+          siteDomain: true,
+          status: true,
+          reason: true,
+          note: true,
+          listingUrl: true,
+          submittedAt: true,
+          liveAt: true,
+          updatedAt: true,
+        },
+        orderBy: [{ updatedAt: "desc" }],
+      },
+    },
+  });
+  if (!order) return null;
+  const names = new Map(
+    (
+      await db.submissionSite.findMany({
+        where: { domain: { in: order.tasks.map((task) => task.siteDomain) } },
+        select: { domain: true, name: true },
+      })
+    ).map((site) => [site.domain, site.name]),
+  );
+  return {
+    ...order,
+    tasks: order.tasks.map((task) => ({
+      ...task,
+      siteName: names.get(task.siteDomain) ?? task.siteDomain,
+    })),
+  };
+}
+
+/** When every task has ended, the order is complete. */
+export async function completeOrderIfDone(
+  tx: Prisma.TransactionClient | typeof db,
+  orderId: string,
+) {
+  const open = await tx.directoryTask.count({
+    where: {
+      orderId,
+      status: { in: ["queued", "running", "needs_manual"] },
+    },
+  });
+  if (open) return false;
+  const { count } = await tx.directoryOrder.updateMany({
+    where: { id: orderId, completedAt: null },
+    data: { completedAt: new Date() },
+  });
+  return count > 0;
+}

@@ -3,6 +3,7 @@ import { dodo } from "./dodo";
 import { db } from "./db";
 import { isUniqueViolation, publish } from "./publish";
 import { handleAdEvent } from "./ad-events";
+import { markOrderPaid } from "./directory/orders";
 
 export async function handleDodoEvent(event: unknown, eventId: string) {
   const parsed = z
@@ -52,6 +53,30 @@ export async function handleDodoEvent(event: unknown, eventId: string) {
       if (!isUniqueViolation(error)) throw error;
       await flagDuplicate(launch.id, launch.website, payment.payment_id);
     }
+    return;
+  }
+  if (
+    parsed.data.type === "payment.succeeded" &&
+    parsed.data.data.metadata?.directory_order_id &&
+    parsed.data.data.payment_id
+  ) {
+    const payment = await dodo().payments.retrieve(parsed.data.data.payment_id);
+    if (
+      payment.status !== "succeeded" ||
+      payment.subscription_id ||
+      !payment.checkout_session_id ||
+      typeof payment.metadata.directory_order_id !== "string"
+    )
+      return;
+    const order = await db.directoryOrder.findUnique({
+      where: { id: payment.metadata.directory_order_id },
+      select: { id: true, userId: true, checkoutId: true },
+    });
+    if (!order || payment.metadata.user_id !== order.userId) return;
+    if (!order.checkoutId)
+      throw new Error("Directory order checkout is not saved yet.");
+    if (order.checkoutId !== payment.checkout_session_id) return;
+    await markOrderPaid(order.id, payment.payment_id);
     return;
   }
   await handleAdEvent(event);

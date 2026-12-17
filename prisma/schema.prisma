@@ -27,6 +27,10 @@ model User {
   adminActions    AdminAction[]
   reports         ProductReport[]
   actions         Notification[]      @relation("NotificationActor")
+  directoryOrders DirectoryOrder[]
+  listingInbox    ListingInbox?
+  inboundEmails   InboundEmail[]
+  directoryLogins DirectoryAccount[]
 
   @@map("user")
 }
@@ -327,4 +331,146 @@ model ProductStat {
 
   @@id([productId, day])
   @@map("lms_product_stat")
+}
+
+/// A directory the submission agent can list products on. Synced from
+/// src/config/submission-sites.json; admins can switch a site's mode.
+model SubmissionSite {
+  domain       String   @id
+  name         String
+  /// "open": a public form. "account": needs signing up first.
+  access       String
+  /// "auto": the agent submits. "manual": a person does. "off": skipped.
+  mode         String
+  /// Why a site is manual or off, e.g. "paid_only", "human_check".
+  reason       String?
+  /// Set when an admin changed the mode, so syncing leaves it alone.
+  modeOverride Boolean  @default(false)
+  /// Hints for the agent, e.g. where the submit form is.
+  notes        String?
+  successes    Int      @default(0)
+  failures     Int      @default(0)
+  updatedAt    DateTime @updatedAt
+
+  @@map("lms_submission_site")
+}
+
+/// A paid "submit my product to directories" order.
+model DirectoryOrder {
+  id          String          @id @default(cuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  website     String
+  name        String
+  tagline     String
+  description String
+  category    String
+  /// WebP data URLs, as for launches.
+  logo        String
+  screenshot  String?
+  /// pricing, tags, twitter, makerName.
+  details     Json
+  /// "pending_payment" | "paid" | "refunded"
+  status      String          @default("pending_payment")
+  /// e.g. "duplicate_after_payment" when someone else's order won the URL.
+  issue       String?
+  priceCents  Int
+  checkoutId  String?         @unique
+  paymentId   String?
+  paidAt      DateTime?
+  completedAt DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  tasks       DirectoryTask[]
+
+  @@index([userId, createdAt])
+  @@index([website])
+  @@map("lms_directory_order")
+}
+
+/// One directory for one order.
+model DirectoryTask {
+  id          String         @id @default(cuid())
+  orderId     String
+  order       DirectoryOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  siteDomain  String
+  /// "queued" | "running" | "submitted" | "live" | "needs_manual" | "failed" | "skipped"
+  status      String         @default("queued")
+  /// Machine reason for manual/failed/skipped, e.g. "human_check".
+  reason      String?
+  /// Shown to the customer.
+  note        String?
+  listingUrl  String?
+  /// JPEG data URL of the page after submitting.
+  proof       String?
+  /// The agent's steps, for admins.
+  log         Json?
+  attempts    Int            @default(0)
+  runAfter    DateTime       @default(now())
+  claimedAt   DateTime?
+  submittedAt DateTime?
+  liveAt      DateTime?
+  checkedAt   DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([orderId, siteDomain])
+  @@index([status, runAfter])
+  @@index([siteDomain, status])
+  @@map("lms_directory_task")
+}
+
+/// Where a customer's directory mail arrives: their listing email forwards
+/// to <token>@INBOUND_EMAIL_DOMAIN.
+model ListingInbox {
+  userId       String    @id
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token        String    @unique
+  listingEmail String?
+  /// "none" | "pending" | "verified"
+  status       String    @default("none")
+  verifyCode   String?
+  verifySentAt DateTime?
+  verifiedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("lms_listing_inbox")
+}
+
+/// A forwarded email, kept for 14 days so the agent can read sign-in links
+/// and codes.
+model InboundEmail {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messageId   String
+  fromAddress String
+  fromDomain  String
+  subject     String
+  text        String
+  links       Json
+  codes       Json
+  /// SES saw passing SPF or DKIM.
+  authOk      Boolean   @default(false)
+  receivedAt  DateTime  @default(now())
+  usedAt      DateTime?
+
+  @@unique([userId, messageId])
+  @@index([userId, receivedAt])
+  @@map("lms_inbound_email")
+}
+
+/// The login the agent created on a directory, password encrypted.
+model DirectoryAccount {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  siteDomain String
+  email      String
+  secret     String
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, siteDomain, email])
+  @@map("lms_directory_account")
 }
