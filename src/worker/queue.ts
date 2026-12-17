@@ -142,11 +142,18 @@ export async function recordResult(
  * tasks follow changes to their site's mode.
  */
 export async function sweep(now = new Date()) {
-  const stale = await db.directoryTask.updateMany({
+  const staleBefore = new Date(now.getTime() - 20 * MINUTE);
+  // A task that keeps killing the worker goes to a person, not round again.
+  await db.directoryTask.updateMany({
     where: {
       status: "running",
-      claimedAt: { lt: new Date(now.getTime() - 20 * MINUTE) },
+      claimedAt: { lt: staleBefore },
+      attempts: { gte: MAX_ATTEMPTS },
     },
+    data: { status: "needs_manual", reason: "agent_failed", claimedAt: null },
+  });
+  const stale = await db.directoryTask.updateMany({
+    where: { status: "running", claimedAt: { lt: staleBefore } },
     data: { status: "queued", claimedAt: null },
   });
   const manual = await db.$executeRaw`

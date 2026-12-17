@@ -68,7 +68,9 @@ export function AuthForm({
         setError(
           result.error.status === 503
             ? "Email sign-in is temporarily unavailable."
-            : "We couldn’t send the link. Please try again in a minute.",
+            : result.error.status === 429
+              ? "We’ve sent several links to this address. Check your inbox, or try again in an hour."
+              : "We couldn’t send the link. Please try again in a minute.",
         );
         return;
       }

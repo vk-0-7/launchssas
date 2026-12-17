@@ -4,6 +4,7 @@ import type * as SesSdk from "@aws-sdk/client-sesv2";
 const mocks = vi.hoisted(() => ({
   send: vi.fn(),
   client: vi.fn(),
+  allow: vi.fn(() => Promise.resolve(true)),
   env: {
     AUTH_EMAIL_FROM: "ListMySaaS <login@example.com>" as string | undefined,
     AWS_REGION: undefined as string | undefined,
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("~/env", () => ({ env: mocks.env }));
+vi.mock("~/server/rate-limit", () => ({ allow: mocks.allow }));
 vi.mock("@aws-sdk/client-sesv2", async (original) => ({
   ...(await original<typeof SesSdk>()),
   SESv2Client: class {
@@ -31,6 +33,21 @@ beforeEach(() => {
   mocks.env.SES_OUTBOUND_REGION = undefined;
   mocks.env.SES_CONFIGURATION_SET = undefined;
   mocks.send.mockReset().mockResolvedValue({ MessageId: "ses-message-id" });
+  mocks.allow.mockResolvedValue(true);
+});
+
+it("refuses a sign-in link once the address hit its hourly limit", async () => {
+  mocks.allow.mockResolvedValueOnce(false);
+  const { sendSignInEmail } = await import("./email");
+  await expect(
+    sendSignInEmail({ email: "Member@Example.com", url: "https://x" }),
+  ).rejects.toMatchObject({ status: "TOO_MANY_REQUESTS" });
+  expect(mocks.allow).toHaveBeenCalledWith(
+    "magic-link:member@example.com",
+    5,
+    3_600_000,
+  );
+  expect(mocks.send).not.toHaveBeenCalled();
 });
 
 const message = {

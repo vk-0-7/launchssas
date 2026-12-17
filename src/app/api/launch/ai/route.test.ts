@@ -5,10 +5,12 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   read: vi.fn(),
   media: vi.fn(),
+  allow: vi.fn(),
 }));
 vi.mock("~/lib/auth", () => ({ auth: { api: { getSession: mocks.session } } }));
 vi.mock("~/server/product-website", () => ({ readProductWebsite: mocks.read }));
 vi.mock("~/server/product-media", () => ({ readWebsiteMedia: mocks.media }));
+vi.mock("~/server/rate-limit", () => ({ allow: mocks.allow }));
 import { POST } from "./route";
 beforeEach(() => {
   vi.stubEnv("OPENAI_API_KEY", "test-key");
@@ -22,6 +24,7 @@ beforeEach(() => {
       previews: [],
     });
   mocks.media.mockReset().mockResolvedValue({});
+  mocks.allow.mockReset().mockResolvedValue(true);
   mocks.session.mockResolvedValue({ user: { id: randomUUID() } });
 });
 afterEach(() => {
@@ -100,4 +103,12 @@ it("returns downloaded media alongside AI facts without asking the model for ima
   const res = await POST(request());
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual({ ...output, ...media });
+});
+
+it("stops before calling OpenAI once the user's limit is reached", async () => {
+  mocks.allow.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  const response = await POST(request());
+  expect(response.status).toBe(429);
+  expect(mocks.fetch).not.toHaveBeenCalled();
+  expect(mocks.read).not.toHaveBeenCalled();
 });

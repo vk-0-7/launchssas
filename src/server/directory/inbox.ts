@@ -3,6 +3,7 @@ import PostalMime from "postal-mime";
 import { z } from "zod";
 import { db } from "~/server/db";
 import { notificationSender, sendEmail } from "~/server/email";
+import { allow } from "~/server/rate-limit";
 import { AUTH_HOSTS, sameSite } from "./hosts";
 
 export { AUTH_HOSTS, sameSite };
@@ -42,7 +43,12 @@ export type InboxResult =
   | { ok: true; status: string }
   | {
       ok: false;
-      reason: "not_configured" | "invalid" | "too_soon" | "send_failed";
+      reason:
+        | "not_configured"
+        | "invalid"
+        | "too_soon"
+        | "daily_limit"
+        | "send_failed";
     };
 
 const emailSchema = z
@@ -83,6 +89,9 @@ export async function setListingEmail(
     return { ok: false, reason: "invalid" };
   if (inbox.verifySentAt && Date.now() - inbox.verifySentAt.getTime() < 60_000)
     return { ok: false, reason: "too_soon" };
+  // Test emails go to an address the customer typed: cap them per day.
+  if (!(await allow(`inbox-test:${userId}`, 5, DAY)))
+    return { ok: false, reason: "daily_limit" };
   const code = "LMS-" + randomInt(100000, 1000000);
   await db.listingInbox.update({
     where: { userId },

@@ -2,7 +2,9 @@ import { extractProduct, ProductAIError } from "~/server/product-ai";
 import { z } from "zod";
 import { auth } from "~/lib/auth";
 import { websiteURL } from "~/lib/launch";
-const lastRequest = new Map<string, number>();
+import { allow } from "~/server/rate-limit";
+
+const MINUTE = 60 * 1000;
 export async function POST(req: Request) {
   const user = (await auth.api.getSession({ headers: req.headers }))?.user;
   if (!user)
@@ -27,12 +29,20 @@ export async function POST(req: Request) {
       { error: "Enter a valid URL or description." },
       { status: 400 },
     );
-  if (Date.now() - (lastRequest.get(user.id) ?? 0) < 5000)
+  // Each request costs an OpenAI call: a short burst limit and a daily cap.
+  if (!(await allow(`ai-burst:${user.id}`, 6, MINUTE)))
     return Response.json(
-      { error: "Please wait a few seconds." },
+      { error: "Please wait a minute and try again." },
       { status: 429 },
     );
-  lastRequest.set(user.id, Date.now());
+  if (!(await allow(`ai-day:${user.id}`, 60, 24 * 60 * MINUTE)))
+    return Response.json(
+      {
+        error:
+          "You’ve used AI a lot today. Fill in the details yourself or try tomorrow.",
+      },
+      { status: 429 },
+    );
   const data = input.data;
   try {
     return Response.json(await extractProduct(data));

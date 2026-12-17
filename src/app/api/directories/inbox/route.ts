@@ -40,6 +40,10 @@ const MESSAGES = {
   not_configured: [503, "Listing inboxes aren’t set up yet. Please try later."],
   invalid: [400, "Enter a valid email address on your own domain."],
   too_soon: [429, "Wait a minute before sending another test email."],
+  daily_limit: [
+    429,
+    "You’ve sent 5 test emails today. Contact us if forwarding still isn’t working.",
+  ],
   send_failed: [502, "The test email couldn’t be sent. Try again shortly."],
 } as const;
 

@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("~/server/directory/inbox", () => ({
   deleteOldInboundEmail: mocks.deleteOldInboundEmail,
 }));
+vi.mock("~/server/rate-limit", () => ({
+  deleteOldRateLimits: () => Promise.resolve(0),
+}));
 vi.mock("~/env", () => ({ env: mocks.env }));
 vi.mock("~/server/email-notifications", () => ({
   queueWeeklyDigest: mocks.queueWeeklyDigest,

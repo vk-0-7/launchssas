@@ -120,7 +120,7 @@ export async function resolveTask(
   if (action === "live" && !url)
     return fail("Add the listing URL to mark it live.");
   const now = new Date();
-  const data: Prisma.DirectoryTaskUpdateInput =
+  const data: Prisma.DirectoryTaskUpdateManyMutationInput =
     action === "retry"
       ? { status: "queued", runAfter: now, attempts: 0, reason: null }
       : action === "skip"
@@ -134,10 +134,15 @@ export async function resolveTask(
               submittedAt: now,
               liveAt: action === "live" ? now : null,
             };
-  await db.directoryTask.update({
-    where: { id: taskId },
+  // Only if the agent hasn't picked it up since the check above.
+  const { count } = await db.directoryTask.updateMany({
+    where: { id: taskId, status: { not: "running" } },
     data: { ...data, ...(note ? { note: note.slice(0, 300) } : {}) },
   });
+  if (!count)
+    return fail(
+      "The agent is working on this one right now. Try again shortly.",
+    );
   await log(
     db,
     adminId,

@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { DIRECTORY_SERVICE_PRICE } from "~/config/directory-service";
 import { websiteURL } from "~/lib/launch";
+import { siteKey } from "~/lib/site-key";
 import { db } from "~/server/db";
 import { normalizeLaunchImage } from "~/server/launch-images";
 import { isUniqueViolation } from "~/server/publish";
@@ -45,7 +46,7 @@ export async function createOrder(
   input: OrderInput,
 ): Promise<CreateOrderResult> {
   const paid = await db.directoryOrder.findFirst({
-    where: { website: input.website, status: "paid" },
+    where: { siteKey: siteKey(input.website), status: "paid" },
     select: { id: true, userId: true },
   });
   if (paid)

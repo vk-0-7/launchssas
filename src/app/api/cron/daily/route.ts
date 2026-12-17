@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { env } from "~/env";
 import { deleteOldInboundEmail } from "~/server/directory/inbox";
+import { deleteOldRateLimits } from "~/server/rate-limit";
 import {
   deliverPendingEmails,
   queueWeeklyDigest,
@@ -32,6 +33,7 @@ export async function GET(request: Request) {
   const digest = await queueWeeklyDigest();
   // Forwarded directory mail is kept for 14 days only.
   const inboundDeleted = await deleteOldInboundEmail();
+  await deleteOldRateLimits();
   let delivered = 0;
   while (Date.now() - started < BUDGET_MS) {
     const results = await deliverPendingEmails(50);

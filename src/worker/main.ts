@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { chromium, type Browser } from "playwright-core";
 import sharp from "sharp";
 import { db } from "~/server/db";
+import { deliverPendingEmails } from "~/server/email-notifications";
 import { directoryMail } from "~/server/directory/inbox";
 import { newPassword, open, seal } from "~/server/directory/secret-box";
 import { syncSubmissionSites, trackedUrl } from "~/server/directory/sites";
@@ -63,7 +64,14 @@ export async function runTask(browser: Browser, taskId: string) {
     locale: "en-US",
   });
   context.setDefaultTimeout(15000);
-  const since = new Date(Date.now() - 2 * 60 * 1000);
+  // A retry also sees mail that arrived after the last attempt gave up
+  // (e.g. a slow verification email), but never mail from before the first.
+  const since = new Date(
+    Math.max(
+      task.createdAt.getTime(),
+      Date.now() - (task.attempts > 1 ? 24 * 60 : 2) * 60 * 1000,
+    ),
+  );
   try {
     const result = await runAgent(
       {
@@ -141,6 +149,11 @@ async function housekeeping() {
     );
     await checkLiveListings().catch((error: unknown) =>
       console.error("Live check failed:", error),
+    );
+    // Order emails (e.g. "submissions finished") go out now, not at the
+    // web app's daily cron.
+    await deliverPendingEmails().catch((error: unknown) =>
+      console.error("Email delivery failed:", error),
     );
     await new Promise((r) => setTimeout(r, 60000));
   }

@@ -128,6 +128,10 @@ model ProductLaunch {
   id         String           @id @default(cuid())
   userId     String
   website    String
+  /// The site without scheme, www., query, fragment or trailing slash,
+  /// lowercased. A database-generated column (see migration
+  /// 20261219100000_site_key); never written by the app. One live launch per key.
+  siteKey    String           @default(dbgenerated())
   name       String
   tagline    String
   details    Json
@@ -158,6 +162,7 @@ model ProductLaunch {
 
   @@index([userId, createdAt])
   @@index([website, createdAt])
+  @@index([siteKey, createdAt])
   @@map("lms_product_launch")
 }
 
@@ -361,6 +366,8 @@ model DirectoryOrder {
   userId      String
   user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   website     String
+  /// Generated from website like ProductLaunch.siteKey. One paid order per key.
+  siteKey     String          @default(dbgenerated())
   name        String
   tagline     String
   description String
@@ -384,7 +391,7 @@ model DirectoryOrder {
   tasks       DirectoryTask[]
 
   @@index([userId, createdAt])
-  @@index([website])
+  @@index([siteKey])
   @@map("lms_directory_order")
 }
 
@@ -473,4 +480,13 @@ model DirectoryAccount {
 
   @@unique([userId, siteDomain, email])
   @@map("lms_directory_account")
+}
+
+/// Fixed-window counters for abuse limits (sign-in emails, AI, test emails).
+model RateLimit {
+  key         String   @id
+  count       Int
+  windowStart DateTime
+
+  @@map("lms_rate_limit")
 }

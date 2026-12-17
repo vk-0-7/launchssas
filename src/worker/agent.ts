@@ -239,8 +239,16 @@ export async function runAgent(
     return describe(snap);
   };
 
+  /** Pages the agent may type into or click on: the directory's own. */
+  const onDirectory = () => allowedHost(page.url());
+  const INTERACTIVE = new Set(["click", "fill", "select", "upload", "press"]);
+
   async function act(call: ToolCall): Promise<string> {
     const a = call.args;
+    // A popup, redirect or form can land on another site. Never type the
+    // account email or password, upload files or click around there.
+    if (INTERACTIVE.has(call.name) && !onDirectory())
+      return `Refused: this page (${URL.canParse(page.url()) ? new URL(page.url()).hostname : "unknown"}) isn't on ${deps.site.domain}. Use goto to go back to the directory.`;
     switch (call.name) {
       case "goto": {
         const url = str(a.url);
@@ -395,7 +403,7 @@ export async function runAgent(
           output = `Error: ${error instanceof Error ? error.message.split("\n")[0] : "failed"}`;
         }
         log.push(
-          `${call.name} ${JSON.stringify(call.args).replace(deps.product.email, "{{email}}").slice(0, 160)} → ${output.split("\n")[0]!.slice(0, 120)}`,
+          `${call.name} ${JSON.stringify(call.args).replaceAll(deps.product.email, "{{email}}").slice(0, 160)} → ${output.split("\n")[0]!.slice(0, 120)}`,
         );
         // Older page descriptions are replaced to keep the prompt small.
         for (const item of input) {

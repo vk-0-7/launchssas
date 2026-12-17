@@ -15,6 +15,11 @@ describe("canonical redirects", () => {
     expect(response.headers.get("location")).toBe("https://www.listmysaas.com/pricing?plan=pro");
     expect(decodeURIComponent(response.cookies.get("lms_first_touch")?.value ?? "")).toContain('"source":"test"');
   });
+  it("keeps the case of maker profile IDs", () => {
+    const id = "MWOkonYberYnuumotw4t7NffSjCM7HxW";
+    expect(middleware(new NextRequest(`https://www.listmysaas.com/makers/${id}`)).headers.get("location")).toBeNull();
+    expect(middleware(new NextRequest(`https://www.listmysaas.com/Makers/${id}`)).headers.get("location")).toBe(`https://www.listmysaas.com/makers/${id}`);
+  });
   it("preserves attribution parameters on internal routes", () => {
     const response = middleware(new NextRequest("http://localhost:3000/sign-up?source=seo"));
     expect(response.headers.get("location")).toBeNull();

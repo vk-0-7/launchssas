@@ -36,7 +36,7 @@ export async function handleDodoEvent(event: unknown, eventId: string) {
       select: {
         id: true,
         userId: true,
-        website: true,
+        siteKey: true,
         checkoutId: true,
         published: true,
         issue: true,
@@ -51,7 +51,7 @@ export async function handleDodoEvent(event: unknown, eventId: string) {
       await publish(launch.id, eventId, payment.payment_id);
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
-      await flagDuplicate(launch.id, launch.website, payment.payment_id);
+      await flagDuplicate(launch.id, launch.siteKey, payment.payment_id);
     }
     return;
   }
@@ -87,7 +87,7 @@ export async function handleDodoEvent(event: unknown, eventId: string) {
  * for. Retrying can never succeed, so record the problem for a manual refund
  * and acknowledge the webhook instead of failing it forever.
  */
-async function flagDuplicate(id: string, website: string, paymentId: string) {
+async function flagDuplicate(id: string, key: string, paymentId: string) {
   const current = await db.productLaunch.findUnique({
     where: { id },
     select: { published: true },
@@ -95,7 +95,7 @@ async function flagDuplicate(id: string, website: string, paymentId: string) {
   // A concurrent delivery of the same event already published it.
   if (current?.published) return;
   const live = await db.productLaunch.findFirst({
-    where: { website, published: true, id: { not: id } },
+    where: { siteKey: key, published: true, id: { not: id } },
     select: { id: true },
   });
   if (!live) throw new Error("Launch publication failed.");
@@ -104,6 +104,6 @@ async function flagDuplicate(id: string, website: string, paymentId: string) {
     data: { issue: "duplicate_after_payment", paymentId },
   });
   console.error(
-    `Paid launch ${id} (payment ${paymentId}) can't publish: ${website} is already listed by launch ${live.id}. Refund needed.`,
+    `Paid launch ${id} (payment ${paymentId}) can't publish: ${key} is already listed by launch ${live.id}. Refund needed.`,
   );
 }

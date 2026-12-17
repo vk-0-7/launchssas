@@ -128,13 +128,13 @@ export async function restoreLaunch(adminId: string, id: string) {
     return await db.$transaction(async (tx) => {
       const launch = await tx.productLaunch.findFirst({
         where: { id, issue: REMOVED },
-        select: { website: true },
+        select: { siteKey: true },
       });
       if (!launch)
         return fail("Only launches hidden by an admin can be restored.");
-      await lockWebsite(tx, launch.website);
+      await lockWebsite(tx, launch.siteKey);
       const other = await tx.productLaunch.findFirst({
-        where: { website: launch.website, published: true },
+        where: { siteKey: launch.siteKey, published: true },
         select: { id: true },
       });
       if (other)

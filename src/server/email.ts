@@ -1,8 +1,10 @@
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
+import { APIError } from "better-auth/api";
 import { z } from "zod";
 import { env } from "~/env";
 
 let client: SESv2Client | undefined;
+const HOUR = 60 * 60 * 1000;
 
 function isUsableSender(value: string | undefined): value is string {
   const from = value?.trim();
@@ -81,6 +83,13 @@ export async function sendSignInEmail({
   if (!isEmailSignInConfigured()) {
     throw new Error("Email sign-in is unavailable.");
   }
+  // Anyone can ask for a link to any address: cap it per address so the
+  // form can't be used to flood someone's inbox.
+  const { allow } = await import("~/server/rate-limit");
+  if (!(await allow(`magic-link:${email.trim().toLowerCase()}`, 5, HOUR)))
+    throw new APIError("TOO_MANY_REQUESTS", {
+      message: "Too many sign-in links for this address.",
+    });
 
   const response = await ses().send(
     new SendEmailCommand({

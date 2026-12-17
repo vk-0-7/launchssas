@@ -4,6 +4,7 @@ import { classifyAcquisitionSource } from "~/lib/attribution";
 const TRACKING_PARAMS = new Set(["fbclid", "gclid", "msclkid", "ref", "source", "utm_campaign", "utm_content", "utm_medium", "utm_source", "utm_term"]);
 const INTERNAL_PREFIXES = ["/api", "/admin", "/dashboard", "/sign-in", "/sign-up"];
 const FIRST_TOUCH_COOKIE = "lms_first_touch";
+const CASE_SENSITIVE_IDS = new Set(["makers"]);
 
 /** Host from NEXT_PUBLIC_APP_URL (e.g. www.listmysaas.com); apex/www twins redirect to it. */
 function canonicalHostname() {
@@ -36,7 +37,10 @@ export function middleware(request: NextRequest) {
   let changed = false;
   if (productionHost && url.hostname !== canonicalHost) { url.hostname = canonicalHost!; changed = true; }
   if (productionHost && (url.protocol !== "https:" || forwardedProto === "http")) { url.protocol = "https:"; changed = true; }
-  const lowercase = url.pathname.toLowerCase();
+  // Lowercase paths for canonical URLs, except case-sensitive IDs (maker
+  // profiles use auth user IDs, which mix upper and lower case).
+  const [, first = "", ...rest] = url.pathname.split("/");
+  const lowercase = CASE_SENSITIVE_IDS.has(first.toLowerCase()) ? ["", first.toLowerCase(), ...rest].join("/") : url.pathname.toLowerCase();
   if (url.pathname !== lowercase) { url.pathname = lowercase; changed = true; }
   if (url.pathname.length > 1 && url.pathname.endsWith("/")) { url.pathname = url.pathname.replace(/\/+$/, ""); changed = true; }
   if (!INTERNAL_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) for (const key of [...url.searchParams.keys()]) if (TRACKING_PARAMS.has(key.toLowerCase())) { url.searchParams.delete(key); changed = true; }

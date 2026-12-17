@@ -130,6 +130,12 @@ describe.skipIf(!database)("directory submission service", () => {
       reason: "yours",
       orderId,
     });
+    // URL variants of the same site are the same product.
+    const variant = website.replace("https://", "http://www.") + "?ref=x";
+    expect(await createOrder(rival, { ...input(), website: variant })).toEqual({
+      ok: false,
+      reason: "taken",
+    });
     const [mine] = await listOrders(buyer);
     expect(mine!.summary).toEqual({
       progress: 3,
@@ -323,7 +329,12 @@ describe.skipIf(!database)("directory submission service", () => {
     const done = await db.emailNotification.findUniqueOrThrow({
       where: { dedupeKey: `directory-order:${orderId}:done` },
     });
-    expect(done.payload).toMatchObject({ event: "done", live: 1, review: 1, failed: 1 });
+    expect(done.payload).toMatchObject({
+      event: "done",
+      live: 1,
+      review: 1,
+      failed: 1,
+    });
   });
 
   it("encrypts directory passwords", async () => {

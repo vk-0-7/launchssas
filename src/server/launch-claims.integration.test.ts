@@ -88,6 +88,53 @@ describe.skipIf(!database)("launch website claims", () => {
     expect(await db.productLaunch.count({ where: { website } })).toBe(1);
   });
 
+  it("treats www, http, query, fragment and case variants as the same site", async () => {
+    const website = site();
+    expect((await launch(website, "claim-test-a")).status).toBe(200);
+    const host = new URL(website).hostname;
+    for (const variant of [
+      `http://www.${host.toUpperCase()}/?ref=producthunt#top`,
+      `https://www.${host}`,
+      `${host}//`,
+    ]) {
+      const response = await launch(variant, "claim-test-b");
+      expect(response.status, variant).toBe(409);
+    }
+    // A different page of the site is a different product.
+    const other = await launch(`https://${host}/tools`, "claim-test-b");
+    expect(other.status).toBe(200);
+    sites.push(`https://${host}/tools`);
+  });
+
+  it("computes the same site key in the database as in the app", async () => {
+    const { siteKey } = await import("~/lib/site-key");
+    const samples = [
+      "https://www.Example.COM/Path/?q=1#x",
+      "http://example.com/",
+      "https://sub.example.com:8080/a//",
+      "https://example.com/a?b#c/",
+    ];
+    const rows = await db.$queryRaw<{ key: string }[]>`
+      SELECT regexp_replace(lower(regexp_replace(regexp_replace(regexp_replace(w, '^https?://', '', 'i'), '[?#].*$', ''), '/+$', '')), '^www\.', '') AS key
+      FROM unnest(${samples}::text[]) WITH ORDINALITY AS t(w, n) ORDER BY n`;
+    expect(rows.map((row) => row.key)).toEqual(samples.map(siteKey));
+    const stored = await db.productLaunch.create({
+      data: {
+        website: samples[0]!,
+        userId: "claim-test-a",
+        name: "Key",
+        tagline: "Key",
+        details: {},
+        logo,
+        gallery: [],
+        plan: "Free",
+        total: 0,
+      },
+      select: { siteKey: true },
+    });
+    expect(stored.siteKey).toBe("example.com/path");
+  });
+
   it("lets only one of two simultaneous paid launches reserve a website", async () => {
     const website = site();
     mocks.checkout.mockImplementation(async () => ({

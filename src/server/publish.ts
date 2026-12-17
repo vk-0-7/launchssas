@@ -14,21 +14,22 @@ export function isUniqueViolation(error: unknown) {
 }
 
 /**
- * Serializes launch claims for one website until the transaction ends, so two
- * requests can't both pass the duplicate check and then both insert.
+ * Serializes launch claims for one site until the transaction ends, so two
+ * requests can't both pass the duplicate check and then both insert. Takes
+ * the site key (see ~/lib/site-key), so URL variants share one lock.
  */
-export async function lockWebsite(tx: Tx, website: string) {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${website}))`;
+export async function lockWebsite(tx: Tx, key: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"site:" + key}))`;
 }
 
 /**
- * Another launch that blocks this website: one that is published, or another
- * person's checkout started within the reservation window.
+ * Another launch that blocks this site (by site key): one that is published,
+ * or another person's checkout started within the reservation window.
  */
-export function findBlockingLaunch(tx: Tx, website: string, userId: string) {
+export function findBlockingLaunch(tx: Tx, key: string, userId: string) {
   return tx.productLaunch.findFirst({
     where: {
-      website,
+      siteKey: key,
       OR: [
         { published: true },
         {

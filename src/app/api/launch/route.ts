@@ -10,6 +10,7 @@ import {
 } from "~/server/publish";
 import { launchSchema, includesAd, totalFor } from "~/lib/launch";
 import { normalizeLaunchImage as normalize } from "~/server/launch-images";
+import { siteKey } from "~/lib/site-key";
 const fail = (error: string, status = 400) =>
   Response.json({ error }, { status });
 export async function POST(request: Request) {
@@ -53,8 +54,9 @@ export async function POST(request: Request) {
     // Check and insert under a per-website lock so two people can't claim the
     // same website at once. Free launches publish inside the same transaction.
     product = await db.$transaction(async (tx) => {
-      await lockWebsite(tx, website);
-      const blocking = await findBlockingLaunch(tx, website, userId);
+      const key = siteKey(website);
+      await lockWebsite(tx, key);
+      const blocking = await findBlockingLaunch(tx, key, userId);
       if (blocking) return blocking.published ? "listed" : "reserved";
       const created = await tx.productLaunch.create({
         data: { ...data, homepageAd: ad || includesAd(plan), userId, total },
