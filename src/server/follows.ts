@@ -1,3 +1,4 @@
+import { madeBy } from "~/server/co-makers";
 import { db } from "~/server/db";
 
 /**
@@ -15,7 +16,7 @@ export async function setFollow(
     return true;
   }
   const launch = await db.productLaunch.findFirst({
-    where: { userId: makerId, published: true },
+    where: { ...madeBy(makerId), published: true },
     select: { id: true },
   });
   if (!launch) return false;

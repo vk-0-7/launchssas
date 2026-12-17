@@ -11,6 +11,9 @@ import { isAdmin } from "~/server/admin";
 import { getEmailPreferences } from "~/server/email-notifications";
 import { statTotals } from "~/server/stats";
 import { listOrders } from "~/server/directory/orders";
+import { myInvites } from "~/server/co-makers";
+import { displayName } from "~/lib/display-name";
+import { CoMakerInvites } from "~/components/site/CoMakerInvites";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -42,12 +45,13 @@ export default async function DashboardPage() {
       scheduledWeek: true,
     },
   });
-  const [emailPreferences, totals, orders] = await Promise.all([
+  const [emailPreferences, totals, orders, invites] = await Promise.all([
     getEmailPreferences(session.user.id),
     statTotals(
       launches.filter((item) => item.published).map((item) => item.id),
     ),
     listOrders(session.user.id),
+    myInvites(session.user),
   ]);
   const firstName = session.user.name?.split(" ")[0];
 
@@ -126,6 +130,15 @@ export default async function DashboardPage() {
             )}
           </div>
         ))}
+        <CoMakerInvites
+          initial={invites.map((invite) => ({
+            id: invite.id,
+            accepted: !!invite.acceptedAt,
+            productId: invite.product.id,
+            productName: invite.product.name,
+            ownerName: displayName(invite.ownerName, "A maker"),
+          }))}
+        />
         <section className="mt-10" aria-labelledby="directory-orders">
           <div className="flex items-center justify-between">
             <h2

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isLaunchMaker, madeBy } from "~/server/co-makers";
 import { db } from "~/server/db";
 import { allow } from "~/server/rate-limit";
 import { isUpcoming } from "~/server/schedule";
@@ -35,7 +36,8 @@ export async function saveReview(
     select: { userId: true },
   });
   if (!product) return { ok: false, reason: "not_found" };
-  if (product.userId === userId) return { ok: false, reason: "own_launch" };
+  if (await isLaunchMaker(productId, userId))
+    return { ok: false, reason: "own_launch" };
   if (await isUpcoming(productId)) return { ok: false, reason: "not_open" };
   if (!(await allow(`review:${userId}`, REVIEWS_PER_DAY, DAY_MS)))
     return { ok: false, reason: "rate_limited" };
@@ -83,7 +85,7 @@ export async function replyToReview(
   reply: string,
 ) {
   const { count } = await db.productReview.updateMany({
-    where: { id: reviewId, productId, product: { userId: makerId } },
+    where: { id: reviewId, productId, product: madeBy(makerId) },
     data: reply
       ? { makerReply: reply, repliedAt: new Date() }
       : { makerReply: null, repliedAt: null },

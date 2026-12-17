@@ -26,10 +26,13 @@ function describe(item: PublicNotification) {
     return [who, "replied to you on", item.product.name];
   if (item.type === "review") return [who, "reviewed", item.product.name];
   if (item.type === "launch") return [who, "launched", item.product.name];
+  if (item.type === "invite")
+    return [who, "invited you as a co-maker of", item.product.name];
   return [who, "commented on", item.product.name];
 }
 
 function href(item: PublicNotification) {
+  if (item.type === "invite") return "/dashboard#invites";
   return (
     "/products/" +
     item.product.id +

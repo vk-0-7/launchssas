@@ -3,12 +3,14 @@ import type { Prisma } from "@prisma/client";
 import { absoluteUrl } from "~/config/site";
 import { env } from "~/env";
 import { launchWeek, WEEK_MS, weekLabel } from "~/lib/launch-week";
+import type { CoMakerPayload } from "~/server/co-makers";
 import { db } from "~/server/db";
 import { notificationSender, sendEmail } from "~/server/email";
 import {
   commentEmail,
   digestEmail,
   directoryOrderEmail,
+  coMakerInviteEmail,
   directoryRequestEmail,
   launchStatusEmail,
   makerReportEmail,
@@ -83,6 +85,7 @@ const SERVICE_KINDS = new Set([
   "launch_status",
   "directory_request",
   "directory_order",
+  "co_maker_invite",
 ]);
 
 /**
@@ -248,6 +251,7 @@ type Outcome = { status: "sent" | "skipped" | "failed"; error?: string };
 
 type OutboxRow = {
   userId: string | null;
+  toEmail?: string | null;
   kind: string;
   payload: Prisma.JsonValue;
   product: {
@@ -327,6 +331,25 @@ async function render(row: OutboxRow): Promise<RenderedEmail | string> {
       ),
       ...payload,
       orderUrl: absoluteUrl(`/dashboard/directories/${payload.orderId}`),
+    });
+  }
+  if (row.kind === "co_maker_invite") {
+    const pending = await db.productCoMaker.findFirst({
+      where: {
+        productId: row.product?.id ?? "",
+        email: row.toEmail ?? "",
+        acceptedAt: null,
+      },
+      select: { id: true },
+    });
+    if (!pending) return "invite_gone";
+    const payload = row.payload as CoMakerPayload;
+    return coMakerInviteEmail({
+      links: serviceLinks(
+        `${payload.inviterName} listed this address as a maker of ${payload.productName}`,
+      ),
+      ...payload,
+      answerUrl: absoluteUrl("/dashboard#invites"),
     });
   }
   const scope = SCOPE_OF[row.kind as keyof typeof SCOPE_OF];

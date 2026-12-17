@@ -112,11 +112,15 @@ function CommentForm({
 export function ProductComments({
   productId,
   makerId,
+  makerIds = [makerId],
   initial,
   open,
 }: {
   productId: string;
+  /** The owner, who can remove comments. */
   makerId: string;
+  /** Everyone shown with a Maker badge: the owner and co-makers. */
+  makerIds?: string[];
   initial: PublicComment[];
   /** False while the launch isn't public yet. */
   open: boolean;
@@ -204,7 +208,7 @@ export function ProductComments({
         <div>
           <p className="comment-meta">
             <strong>{name}</strong>
-            {comment.author.id === makerId && (
+            {makerIds.includes(comment.author.id) && (
               <span className="maker-badge">Maker</span>
             )}
             <time dateTime={comment.createdAt}>
@@ -274,7 +278,7 @@ export function ProductComments({
           id="comment-body"
           submitLabel="Comment"
           placeholder={
-            userId === makerId
+            makerIds.includes(userId)
               ? "Thank your supporters or share an update…"
               : "What do you think? Ask the maker a question…"
           }

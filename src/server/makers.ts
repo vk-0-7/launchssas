@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { madeBy } from "~/server/co-makers";
 import { db } from "~/server/db";
 
 /**
@@ -13,7 +14,7 @@ export const loadMaker = cache(async (id: string) => {
   });
   if (!user) return null;
   const launches = await db.productLaunch.findMany({
-    where: { userId: id, published: true },
+    where: { ...madeBy(id), published: true },
     orderBy: { createdAt: "desc" },
     take: 100,
     select: { id: true, name: true, tagline: true, logo: true, plan: true },

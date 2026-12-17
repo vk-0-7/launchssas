@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache } from "react";
+import { cache, Fragment } from "react";
 import {
   RiAppleFill,
   RiArrowRightUpLine,
@@ -22,6 +22,7 @@ import { LaunchList } from "~/components/catalog/LaunchList";
 import { DealEditor, DealOffer } from "~/components/catalog/ProductDeal";
 import { ProductReviews } from "~/components/catalog/ProductReviews";
 import { SaveButton } from "~/components/catalog/SaveButton";
+import { CoMakerEditor } from "~/components/catalog/CoMakerEditor";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { ViewTracker, VisitLink } from "~/components/catalog/LaunchTracking";
 import { MakerStats } from "~/components/catalog/MakerStats";
@@ -38,6 +39,7 @@ import { launchWeek, weekLabel } from "~/lib/launch-week";
 import { db } from "~/server/db";
 import { websiteRel } from "~/server/badge-check";
 import { isAdmin } from "~/server/admin";
+import { coMakerInvites, coMakers } from "~/server/co-makers";
 import { activeDeal } from "~/server/deals";
 import { productReviews } from "~/server/reviews";
 import { similarRows } from "~/server/listings";
@@ -103,6 +105,8 @@ export default async function ProductPage({
     ownDeal,
     reviews,
     saved,
+    team,
+    invites,
   ] = await Promise.all([
     db.catalogListing.findUnique({
       where: { slug: product.id },
@@ -153,7 +157,12 @@ export default async function ProductPage({
           select: { productId: true },
         })
       : null,
+    coMakers(product.id),
+    isMaker ? coMakerInvites(product.id) : [],
   ]);
+  // The owner and the co-makers who accepted.
+  const makerIds = [product.userId, ...team.map((person) => person.id)];
+  const onTeam = !!viewerId && makerIds.includes(viewerId);
   const asDeal = (d: typeof deal) =>
     d && { ...d, endsAt: d.endsAt?.toISOString() ?? null };
   const stats =
@@ -421,14 +430,28 @@ export default async function ProductPage({
             <span aria-hidden="true">
               {(maker?.name?.trim()[0] ?? "M").toUpperCase()}
             </span>
-            Launched by{" "}
-            {product.published ? (
-              <Link href={`/makers/${product.userId}`}>
-                {displayName(maker?.name, "the maker")}
-              </Link>
-            ) : (
-              <strong>{displayName(maker?.name, "the maker")}</strong>
-            )}
+            <span>
+              Launched by{" "}
+              {product.published ? (
+                <Link href={`/makers/${product.userId}`}>
+                  {displayName(maker?.name, "the maker")}
+                </Link>
+              ) : (
+                <strong>{displayName(maker?.name, "the maker")}</strong>
+              )}
+              {team.map((person, i) => (
+                <Fragment key={person.id}>
+                  {i === team.length - 1 ? " and " : ", "}
+                  {product.published ? (
+                    <Link href={`/makers/${person.id}`}>
+                      {displayName(person.name, "a co-maker")}
+                    </Link>
+                  ) : (
+                    <strong>{displayName(person.name, "a co-maker")}</strong>
+                  )}
+                </Fragment>
+              ))}
+            </span>
           </p>
           {product.published && !isMaker && (
             <ReportLaunchButton productId={product.id} signedIn={!!viewerId} />
@@ -462,6 +485,18 @@ export default async function ProductPage({
           />
         )}
 
+        {isMaker && !product.issue && (
+          <CoMakerEditor
+            productId={product.id}
+            initial={invites.map((invite) => ({
+              id: invite.id,
+              email: invite.email,
+              name: invite.user?.name ?? null,
+              accepted: !!invite.acceptedAt,
+            }))}
+          />
+        )}
+
         {reviews && (
           <ProductReviews
             productId={product.id}
@@ -471,7 +506,7 @@ export default async function ProductPage({
               session?.user
                 ? {
                     id: session.user.id,
-                    isMaker,
+                    isMaker: onTeam,
                     isAdmin: isAdmin(session.user),
                   }
                 : null
@@ -495,6 +530,7 @@ export default async function ProductPage({
         <ProductComments
           productId={product.id}
           makerId={product.userId}
+          makerIds={makerIds}
           open={product.published}
           initial={comments.map((comment) => ({
             id: comment.id,

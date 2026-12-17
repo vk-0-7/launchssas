@@ -35,6 +35,7 @@ model User {
   listingInbox    ListingInbox?
   inboundEmails   InboundEmail[]
   directoryLogins DirectoryAccount[]
+  productCoMakers ProductCoMaker[]
 
   @@map("user")
 }
@@ -175,6 +176,7 @@ model ProductLaunch {
   deal      ProductDeal?
   reviews   ProductReview[]
   collected CollectionItem[]
+  coMakers  ProductCoMaker[]
 
   @@index([userId, createdAt])
   @@index([website, createdAt])
@@ -245,6 +247,7 @@ model Notification {
   productId String
   commentId String?
   /// "upvote" | "comment" | "reply" | "review" | "launch" (a followed maker launched)
+  /// | "invite" (asked to join a launch as a co-maker)
   type      String
   /// Stops duplicates, e.g. "upvote:<product>:<actor>".
   dedupeKey String?         @unique
@@ -268,7 +271,7 @@ model EmailNotification {
   userId    String?
   toEmail   String?
   productId String?
-  /// "comment" | "milestone" | "rank" | "digest" | "report" | "launch_status" | "directory_request"
+  /// "comment" | "milestone" | "rank" | "digest" | "report" | "launch_status" | "directory_request" | "co_maker_invite"
   kind      String
   /// Stops repeats, e.g. "milestone:<product>:100" or "rank:<product>:1".
   dedupeKey String?        @unique
@@ -588,4 +591,24 @@ model MakerFollow {
   @@id([followerId, makerId])
   @@index([makerId])
   @@map("lms_maker_follow")
+}
+
+/// Someone the launch's owner added as a co-maker. The invite is matched by
+/// email (sign-in proves the address), and counts once it's accepted.
+model ProductCoMaker {
+  id         String        @id @default(cuid())
+  productId  String
+  /// Lowercased.
+  email      String
+  /// Set when the invite is accepted.
+  userId     String?
+  invitedAt  DateTime      @default(now())
+  acceptedAt DateTime?
+  product    ProductLaunch @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user       User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, email])
+  @@index([email])
+  @@index([userId])
+  @@map("lms_product_co_maker")
 }

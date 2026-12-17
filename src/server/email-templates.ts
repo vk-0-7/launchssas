@@ -581,3 +581,35 @@ export function makerReportEmail({
     )}\n\n${tip}\n\nOpen your dashboard: ${dashboardUrl}${textFooter(links)}`;
   return { subject, html, text };
 }
+
+/** Service email asking someone to join a launch as a co-maker. */
+export function coMakerInviteEmail({
+  links,
+  productName,
+  inviterName,
+  answerUrl,
+}: {
+  links: EmailLinks;
+  productName: string;
+  inviterName: string;
+  answerUrl: string;
+}): RenderedEmail {
+  const subject = oneLine(
+    `${inviterName} added you as a maker of ${productName}`,
+  );
+  const lines = [
+    `${inviterName} launched ${productName} on ListMySaaS and listed you as one of its makers.`,
+    "Accept the invite to show up as a maker on the launch page and on your maker profile. Sign in with this email address to answer.",
+    "If you don’t know this product, you can ignore this email or decline the invite.",
+  ];
+  const html = layout({
+    preheader: lines[0]!,
+    heading: escapeHtml(subject),
+    links,
+    body:
+      lines.map((line) => paragraph(escapeHtml(line))).join("") +
+      `<div style="margin:0 0 8px;">${button(answerUrl, "Answer the invite")}</div>`,
+  });
+  const text = `${subject}\n\n${lines.join("\n\n")}\n\nAnswer the invite: ${answerUrl}${textFooter(links)}`;
+  return { subject, html, text };
+}
