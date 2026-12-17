@@ -1,3 +1,4 @@
+import { categoryFor } from "~/config/categories";
 import { z } from "zod";
 export const bundles = {
   Free: 0,
@@ -33,7 +34,13 @@ const image = z
   .regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/);
 export const detailsSchema = z.object({
   description: z.string().trim().max(2000).default(""),
-  category: z.string().trim().max(60).default(""),
+  // One of the fixed categories; free text is mapped onto the closest one.
+  category: z
+    .string()
+    .trim()
+    .max(60)
+    .default("")
+    .transform((value) => (value ? categoryFor(value).name : "")),
   pricing: z.string().max(40).default(""),
   audience: z.string().trim().max(160).default(""),
   tech: z.string().trim().max(160).default(""),

@@ -15,6 +15,7 @@ import {
   Lock,
 } from "lucide-react";
 import { LaunchShell } from "./LaunchShell";
+import { CATEGORY_NAMES, categoryFor } from "~/config/categories";
 import { LaunchMedia } from "./LaunchMedia";
 import {
   bundles,
@@ -128,6 +129,8 @@ export function LaunchForm({ preview }: { preview: boolean }) {
         mediaNotice: notice,
         ...facts
       } = result;
+      if (typeof facts.category === "string")
+        facts.category = facts.category ? categoryFor(facts.category).name : "";
       setValues((previous) => ({ ...previous, ...facts }));
       if (mode === "Fill") {
         if (fetchedLogo)
@@ -539,18 +542,22 @@ export function LaunchForm({ preview }: { preview: boolean }) {
                 {field === "social"
                   ? "Social URL"
                   : field[0]!.toUpperCase() + field.slice(1)}
-                <input
-                  {...bind(field)}
-                  maxLength={
-                    field === "category"
-                      ? 60
-                      : field === "pricing"
-                        ? 40
-                        : field === "social"
-                          ? 500
-                          : 160
-                  }
-                />
+                {field === "category" ? (
+                  <select {...bind(field)}>
+                    <option value="">Choose a category</option>
+
+                    {CATEGORY_NAMES.map((name) => (
+                      <option key={name}>{name}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    {...bind(field)}
+                    maxLength={
+                      field === "pricing" ? 40 : field === "social" ? 500 : 160
+                    }
+                  />
+                )}
               </label>
             ))}
           </section>

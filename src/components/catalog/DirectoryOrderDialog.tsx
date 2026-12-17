@@ -3,6 +3,7 @@
 import { ArrowRight, Check, Loader2, X } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
 import { DIRECTORY_SERVICE_PRICE } from "~/config/directory-service";
+import { CATEGORY_NAMES } from "~/config/categories";
 import { LaunchMedia } from "./LaunchMedia";
 import { signInHere } from "./UpvoteButton";
 import "~/styles/launch-form.css";
@@ -23,18 +24,7 @@ const empty: Fields = {
   pricing: "",
   makerName: "",
 };
-const CATEGORIES = [
-  "AI",
-  "Developer tools",
-  "Marketing",
-  "Productivity",
-  "Design",
-  "Sales",
-  "Analytics",
-  "Finance",
-  "Education",
-  "Social media",
-];
+const CATEGORIES = CATEGORY_NAMES;
 
 function normalize(value: string) {
   const url = new URL(value.includes("://") ? value : "https://" + value);

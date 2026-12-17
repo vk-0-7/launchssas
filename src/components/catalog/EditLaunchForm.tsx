@@ -4,6 +4,7 @@ import { ArrowRight, Globe, SquarePlay } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { detailsSchema } from "~/lib/launch";
+import { CATEGORY_NAMES } from "~/config/categories";
 import { LaunchMedia } from "./LaunchMedia";
 import { LaunchShell } from "./LaunchShell";
 import "~/styles/launch-form.css";
@@ -47,7 +48,9 @@ export function EditLaunchForm({
     return {
       value: values[field],
       onChange: (
-        e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+        e: React.ChangeEvent<
+          HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+        >,
       ) => {
         setValues({ ...values, [field]: e.target.value });
         setError("");
@@ -171,18 +174,22 @@ export function EditLaunchForm({
                 {field === "social"
                   ? "Social URL"
                   : field[0]!.toUpperCase() + field.slice(1)}
-                <input
-                  {...bind(field)}
-                  maxLength={
-                    field === "category"
-                      ? 60
-                      : field === "pricing"
-                        ? 40
-                        : field === "social"
-                          ? 500
-                          : 160
-                  }
-                />
+                {field === "category" ? (
+                  <select {...bind(field)}>
+                    <option value="">Choose a category</option>
+
+                    {CATEGORY_NAMES.map((name) => (
+                      <option key={name}>{name}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    {...bind(field)}
+                    maxLength={
+                      field === "pricing" ? 40 : field === "social" ? 500 : 160
+                    }
+                  />
+                )}
               </label>
             ),
           )}

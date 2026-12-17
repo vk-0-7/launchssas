@@ -1,4 +1,5 @@
 import { type MetadataRoute } from "next";
+import { CATEGORIES } from "~/config/categories";
 import { siteConfig } from "~/config/site";
 import { db } from "~/server/db";
 
@@ -7,6 +8,13 @@ export const revalidate = 3600;
 const pages = [
   { path: "", priority: 1 },
   { path: "/directories", priority: 0.9 },
+  { path: "/categories", priority: 0.8 },
+  { path: "/top", priority: 0.7 },
+  { path: "/winners", priority: 0.7 },
+  ...CATEGORIES.map((category) => ({
+    path: `/categories/${category.slug}`,
+    priority: 0.6,
+  })),
   { path: "/pricing", priority: 0.9 },
   { path: "/privacy-policy", priority: 0.3 },
   { path: "/terms-and-conditions", priority: 0.3 },

@@ -1,3 +1,4 @@
+import { categoryFor } from "~/config/categories";
 import { defaultCatalog } from "~/config/catalog";
 import { db } from "~/server/db";
 
@@ -9,7 +10,14 @@ export async function loadCatalog(kind: "product" | "directory") {
     });
     // An empty kind in a seeded catalog is real (e.g. sample products were
     // removed before the first launch); only an empty catalog uses defaults.
-    if (listings.length || (await db.catalogListing.count())) return listings;
+    if (listings.length || (await db.catalogListing.count()))
+      // Older launches have free-text categories: show the fixed ones.
+      return kind === "product"
+        ? listings.map((listing) => ({
+            ...listing,
+            category: categoryFor(listing.category).name,
+          }))
+        : listings;
   } catch {
     // Keep the public preview usable before the catalog tables are installed.
   }

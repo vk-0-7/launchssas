@@ -24,6 +24,7 @@ import { UpvoteButton } from "~/components/catalog/UpvoteButton";
 import { absoluteUrl } from "~/config/site";
 import { auth } from "~/lib/auth";
 import { displayName } from "~/lib/display-name";
+import { categoryFor } from "~/config/categories";
 import { detailsSchema } from "~/lib/launch";
 import { launchWeek, weekLabel } from "~/lib/launch-week";
 import { db } from "~/server/db";
@@ -155,10 +156,12 @@ export default async function ProductPage({
             <p>{product.tagline}</p>
             <div className="product-meta">
               {details.category && (
-                <span>
+                <Link
+                  href={`/categories/${categoryFor(details.category).slug}`}
+                >
                   <RiPriceTag3Line aria-hidden="true" />
                   {details.category}
-                </span>
+                </Link>
               )}
               {launchedAt && (
                 <span>
