@@ -3,6 +3,7 @@ import { env } from "~/env";
 import { deleteOldInboundEmail } from "~/server/directory/inbox";
 import { deleteOldRateLimits } from "~/server/rate-limit";
 import { promoteDueLaunches } from "~/server/schedule";
+import { recheckBadges } from "~/server/badge-check";
 import {
   deliverPendingEmails,
   queueMakerReports,
@@ -34,6 +35,7 @@ export async function GET(request: Request) {
     return Response.json({ error: "Unauthorized." }, { status: 401 });
   const started = Date.now();
   const promoted = await promoteDueLaunches({ force: true });
+  const badges = await recheckBadges().catch(() => null);
   const digest = await queueWeeklyDigest();
   const reports = await queueMakerReports();
   // Forwarded directory mail is kept for 14 days only.
@@ -47,6 +49,7 @@ export async function GET(request: Request) {
   }
   return Response.json({
     promoted,
+    badges,
     digest,
     reports,
     delivered,

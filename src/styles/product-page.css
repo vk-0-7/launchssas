@@ -1194,3 +1194,16 @@
   align-items: baseline;
   gap: 6px;
 }
+.badge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.badge-actions button:disabled {
+  opacity: 0.6;
+}
+.badge-link-status {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #5b6272;
+}

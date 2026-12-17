@@ -33,6 +33,7 @@ import { categoryFor } from "~/config/categories";
 import { readDetails } from "~/lib/launch";
 import { launchWeek, weekLabel } from "~/lib/launch-week";
 import { db } from "~/server/db";
+import { websiteRel } from "~/server/badge-check";
 import { activeDeal } from "~/server/deals";
 import { similarRows } from "~/server/listings";
 import { launchStats } from "~/server/stats";
@@ -269,7 +270,7 @@ export default async function ProductPage({
             productId={product.id}
             count={product.published && !isMaker}
             href={product.website}
-            rel={product.plan === "Free" ? "nofollow noopener" : "noopener"}
+            rel={websiteRel(product)}
             target="_blank"
           >
             Visit website <RiArrowRightUpLine aria-hidden="true" />
@@ -404,6 +405,9 @@ export default async function ProductPage({
         )}
         {isMaker && product.published && (
           <BadgeEmbed
+            productId={product.id}
+            free={product.plan === "Free"}
+            verified={!!product.badgeVerifiedAt}
             name={product.name}
             productUrl={absoluteUrl("/products/" + product.id)}
             badgeUrl={absoluteUrl(`/api/products/${product.id}/badge`)}

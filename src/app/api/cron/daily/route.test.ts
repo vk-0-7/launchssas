@@ -14,6 +14,9 @@ vi.mock("~/server/rate-limit", () => ({
   deleteOldRateLimits: () => Promise.resolve(0),
 }));
 vi.mock("~/env", () => ({ env: mocks.env }));
+vi.mock("~/server/badge-check", () => ({
+  recheckBadges: () => Promise.resolve({ checked: 1, removed: 0 }),
+}));
 vi.mock("~/server/schedule", () => ({
   promoteDueLaunches: () => Promise.resolve(2),
 }));
@@ -55,6 +58,7 @@ it("queues the digest and reports and sends batches until the outbox is empty", 
   const response = await call("Bearer cron-secret-0123456789");
   expect(await response.json()).toEqual({
     promoted: 2,
+    badges: { checked: 1, removed: 0 },
     digest: { queued: 2, reason: null },
     reports: { queued: 1, reason: null },
     delivered: 51,
