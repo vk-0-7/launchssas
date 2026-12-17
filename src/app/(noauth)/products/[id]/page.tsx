@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { cache, Fragment } from "react";
 import {
   RiAppleFill,
+  RiArrowRightLine,
   RiArrowRightUpLine,
   RiCalendarLine,
   RiGithubFill,
@@ -38,6 +39,7 @@ import { launchWeek, weekLabel } from "~/lib/launch-week";
 import { db } from "~/server/db";
 import { websiteRel } from "~/server/badge-check";
 import { isAdmin } from "~/server/admin";
+import { articleFor } from "~/server/blog";
 import { coMakerInvites, coMakers } from "~/server/co-makers";
 import { activeDeal } from "~/server/deals";
 import { productReviews } from "~/server/reviews";
@@ -106,6 +108,7 @@ export default async function ProductPage({
     saved,
     team,
     invites,
+    article,
   ] = await Promise.all([
     db.catalogListing.findUnique({
       where: { slug: product.id },
@@ -158,6 +161,7 @@ export default async function ProductPage({
       : null,
     coMakers(product.id),
     isMaker ? coMakerInvites(product.id) : [],
+    product.published ? articleFor(product.id) : null,
   ]);
   // The owner and the co-makers who accepted.
   const makerIds = [product.userId, ...team.map((person) => person.id)];
@@ -456,6 +460,16 @@ export default async function ProductPage({
             <ReportLaunchButton productId={product.id} signedIn={!!viewerId} />
           )}
         </section>
+
+        {article && (
+          <Link href={`/blog/${article.slug}`} className="product-story">
+            <small>Launch story</small>
+            <strong>{article.title}</strong>
+            <span>
+              Read the article <RiArrowRightLine aria-hidden="true" />
+            </span>
+          </Link>
+        )}
 
         {details.faq.length > 0 && (
           <section className="product-faq" aria-labelledby="faq-title">

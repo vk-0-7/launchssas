@@ -127,6 +127,8 @@
   color: #fff;
 }
 .admin-table-wrap {
+  /* Contains absolutely positioned .sr-only labels in the scroll box. */
+  position: relative;
   overflow-x: auto;
   background: #fff;
   border: 1px solid #e6e8ee;
@@ -326,4 +328,56 @@
   .admin-table {
     min-width: 680px;
   }
+}
+.admin-h2 {
+  margin: 28px 0 10px;
+  font-size: 18px;
+  font-weight: 750;
+}
+.admin-editor {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+.admin-editor label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.admin-editor label > span {
+  font-size: 13px;
+  font-weight: 600;
+  color: #4b5468;
+}
+.admin-editor :is(input:not([type="checkbox"]), textarea) {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #d9dbe2;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 14px;
+}
+.admin-editor-body {
+  font: 13.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.admin-editor-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 14px;
+}
+.admin-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+}
+.admin .admin-editor-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.admin-editor-delete {
+  margin-top: 28px;
 }

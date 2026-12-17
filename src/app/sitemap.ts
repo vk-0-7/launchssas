@@ -26,6 +26,7 @@ const pages = [
     path: `/categories/${category.slug}`,
     priority: 0.6,
   })),
+  { path: "/blog", priority: 0.7 },
   { path: "/tools", priority: 0.7 },
   ...SEO_TOOLS.map((tool) => ({ path: `/tools/${tool.slug}`, priority: 0.6 })),
   { path: "/pricing", priority: 0.9 },
@@ -77,6 +78,25 @@ async function productPages(origin: string): Promise<MetadataRoute.Sitemap> {
   }
 }
 
+async function blogPages(origin: string): Promise<MetadataRoute.Sitemap> {
+  try {
+    const posts = await db.blogPost.findMany({
+      where: { publishedAt: { not: null, lte: new Date() } },
+      select: { slug: true, updatedAt: true },
+      orderBy: { publishedAt: "desc" },
+      take: 5000,
+    });
+    return posts.map((post) => ({
+      url: `${origin}/blog/${post.slug}`,
+      lastModified: post.updatedAt,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const origin = siteConfig.url.replace(/\/$/, "");
   return [
@@ -86,5 +106,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: page.priority,
     })),
     ...(await productPages(origin)),
+    ...(await blogPages(origin)),
   ];
 }

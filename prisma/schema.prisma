@@ -179,6 +179,7 @@ model ProductLaunch {
   reviews   ProductReview[]
   collected CollectionItem[]
   coMakers  ProductCoMaker[]
+  article   BlogPost?
 
   @@index([userId, createdAt])
   @@index([website, createdAt])
@@ -631,4 +632,25 @@ model MakerProfile {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("lms_maker_profile")
+}
+
+/// A blog article. Launch articles link to one product (at most one each).
+/// Drafts have no publishedAt and are seen only by admins.
+model BlogPost {
+  id          String         @id @default(cuid())
+  slug        String         @unique
+  title       String
+  /// Meta description and the excerpt on /blog.
+  description String
+  /// Markdown, rendered by src/lib/markdown.tsx.
+  body        String
+  coverImage  String?
+  productId   String?        @unique
+  product     ProductLaunch? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  publishedAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([publishedAt])
+  @@map("lms_blog_post")
 }

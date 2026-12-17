@@ -11,6 +11,8 @@ const fontconfigFile = [
 ].find((path): path is string => Boolean(path && existsSync(path)));
 
 export default defineConfig({
+  // tsconfig keeps JSX for Next; tests compile it with the React runtime.
+  oxc: { jsx: { runtime: "automatic" } },
   resolve: { alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
     environment: "node",

@@ -20,6 +20,9 @@ ${link("Launch a product", "/dashboard/product/new", "free and paid launch optio
 ${link("Directories", "/directories", "the directory catalog and the paid submission service")}
 ${link("Pricing", "/pricing", "plans and prices")}
 
+## Blog
+${link("Blog", "/blog", "launch stories about products on the board, and launch guides")}
+
 ## Free SEO tools
 ${SEO_TOOLS.map((tool) => link(tool.name, `/tools/${tool.slug}`, tool.summary)).join("\n")}
 

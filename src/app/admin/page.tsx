@@ -1438,6 +1438,7 @@ export default async function AdminPage({
               {TABS[value]}
             </Link>
           ))}
+          <Link href="/admin/blog">Blog</Link>
         </nav>
         {notice && (
           <p
