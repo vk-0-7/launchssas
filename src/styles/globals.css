@@ -3266,7 +3266,7 @@
     padding-left: 32px;
   }
   .lms-footer-main {
-    grid-template-columns: minmax(360px, 2.7fr) repeat(2, minmax(130px, 1fr));
+    grid-template-columns: minmax(360px, 2.7fr) repeat(3, minmax(130px, 1fr));
     gap: 48px;
     padding-top: 88px;
     padding-bottom: 64px;

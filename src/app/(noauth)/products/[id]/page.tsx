@@ -13,6 +13,7 @@ import {
   RiVerifiedBadgeFill,
 } from "react-icons/ri";
 import { BadgeEmbed } from "~/components/catalog/BadgeEmbed";
+import { LaunchFooter } from "~/components/catalog/LaunchFooter";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { ViewTracker, VisitLink } from "~/components/catalog/LaunchTracking";
 import { MakerStats } from "~/components/catalog/MakerStats";
@@ -305,6 +306,7 @@ export default async function ProductPage({
           }))}
         />
       </article>
+      <LaunchFooter />
     </LaunchShell>
   );
 }

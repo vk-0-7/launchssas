@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RiChat3Line, RiVerifiedBadgeFill } from "react-icons/ri";
+import { LaunchFooter } from "~/components/catalog/LaunchFooter";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { displayName } from "~/lib/display-name";
 import { launchWeek, weekLabel } from "~/lib/launch-week";
@@ -109,6 +110,7 @@ export default async function MakerPage({
           </ul>
         </section>
       </article>
+      <LaunchFooter />
     </LaunchShell>
   );
 }
