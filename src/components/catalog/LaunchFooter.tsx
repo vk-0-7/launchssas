@@ -50,6 +50,7 @@ function sections(lastWeek: string | null): Record<string, FooterLink[]> {
       ["Your ads", "/dashboard/ads"],
     ],
     Resources: [
+      ["Free SEO tools", "/tools"],
       ["Directory FAQ", "/directories#faq"],
       ["Pricing FAQ", "/pricing#faq"],
       ["llms.txt", "/llms.txt"],

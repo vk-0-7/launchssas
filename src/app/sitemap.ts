@@ -4,6 +4,7 @@ import { MIN_ALTERNATIVES } from "~/server/compare";
 import { categoryCounts } from "~/server/listings";
 import { directoryCatalog } from "~/config/directories";
 import { availableLists } from "~/config/directory-lists";
+import { SEO_TOOLS } from "~/config/seo-tools";
 import { siteConfig } from "~/config/site";
 import { db } from "~/server/db";
 
@@ -25,6 +26,8 @@ const pages = [
     path: `/categories/${category.slug}`,
     priority: 0.6,
   })),
+  { path: "/tools", priority: 0.7 },
+  ...SEO_TOOLS.map((tool) => ({ path: `/tools/${tool.slug}`, priority: 0.6 })),
   { path: "/pricing", priority: 0.9 },
   { path: "/privacy-policy", priority: 0.3 },
   { path: "/terms-and-conditions", priority: 0.3 },

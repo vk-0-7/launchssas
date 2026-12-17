@@ -1,3 +1,4 @@
+import { SEO_TOOLS } from "~/config/seo-tools";
 import { absoluteUrl, siteConfig } from "~/config/site";
 
 export const dynamic = "force-static";
@@ -18,6 +19,9 @@ ${link("Launch a product", "/dashboard/product/new", "free and paid launch optio
 ## Directory submissions
 ${link("Directories", "/directories", "the directory catalog and the paid submission service")}
 ${link("Pricing", "/pricing", "plans and prices")}
+
+## Free SEO tools
+${SEO_TOOLS.map((tool) => link(tool.name, `/tools/${tool.slug}`, tool.summary)).join("\n")}
 
 ## Legal
 ${link("Terms of Service", "/terms-and-conditions", "terms")}
