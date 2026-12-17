@@ -13,12 +13,14 @@ import {
   RiEditLine,
   RiExternalLinkLine,
   RiPriceTag3Line,
+  RiStarFill,
   RiVerifiedBadgeFill,
 } from "react-icons/ri";
 import { BadgeEmbed } from "~/components/catalog/BadgeEmbed";
 import { LaunchFooter } from "~/components/catalog/LaunchFooter";
 import { LaunchList } from "~/components/catalog/LaunchList";
 import { DealEditor, DealOffer } from "~/components/catalog/ProductDeal";
+import { ProductReviews } from "~/components/catalog/ProductReviews";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { ViewTracker, VisitLink } from "~/components/catalog/LaunchTracking";
 import { MakerStats } from "~/components/catalog/MakerStats";
@@ -34,7 +36,9 @@ import { readDetails } from "~/lib/launch";
 import { launchWeek, weekLabel } from "~/lib/launch-week";
 import { db } from "~/server/db";
 import { websiteRel } from "~/server/badge-check";
+import { isAdmin } from "~/server/admin";
 import { activeDeal } from "~/server/deals";
+import { productReviews } from "~/server/reviews";
 import { similarRows } from "~/server/listings";
 import { launchStats } from "~/server/stats";
 import "~/styles/launches.css";
@@ -88,7 +92,7 @@ export default async function ProductPage({
 
   const details = readDetails(product.details);
   const category = details.category ? categoryFor(details.category) : null;
-  const [listing, maker, comments, vote, similar, deal, ownDeal] =
+  const [listing, maker, comments, vote, similar, deal, ownDeal, reviews] =
     await Promise.all([
       db.catalogListing.findUnique({
         where: { slug: product.id },
@@ -129,6 +133,7 @@ export default async function ProductPage({
             select: { title: true, code: true, url: true, endsAt: true },
           })
         : null,
+      product.published ? productReviews(product.id).catch(() => null) : null,
     ]);
   const asDeal = (d: typeof deal) =>
     d && { ...d, endsAt: d.endsAt?.toISOString() ?? null };
@@ -177,6 +182,17 @@ export default async function ProductPage({
           operatingSystem: details.platforms.length
             ? details.platforms.join(", ")
             : undefined,
+          ...(reviews?.count
+            ? {
+                aggregateRating: {
+                  "@type": "AggregateRating",
+                  ratingValue: reviews.average,
+                  reviewCount: reviews.count,
+                  bestRating: 5,
+                  worstRating: 1,
+                },
+              }
+            : {}),
           ...(details.pricing === "Free" || details.pricing === "Open source"
             ? { offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } }
             : {}),
@@ -240,6 +256,12 @@ export default async function ProductPage({
                   <RiPriceTag3Line aria-hidden="true" />
                   {details.category}
                 </Link>
+              )}
+              {reviews && reviews.count > 0 && (
+                <a href="#reviews">
+                  <RiStarFill aria-hidden="true" />
+                  {reviews.average.toFixed(1)} ({reviews.count})
+                </a>
               )}
               {launchedAt && (
                 <span>
@@ -411,6 +433,36 @@ export default async function ProductPage({
             name={product.name}
             productUrl={absoluteUrl("/products/" + product.id)}
             badgeUrl={absoluteUrl(`/api/products/${product.id}/badge`)}
+          />
+        )}
+
+        {reviews && (
+          <ProductReviews
+            productId={product.id}
+            name={product.name}
+            open={product.published && !upcoming}
+            viewer={
+              session?.user
+                ? {
+                    id: session.user.id,
+                    isMaker,
+                    isAdmin: isAdmin(session.user),
+                  }
+                : null
+            }
+            summary={reviews}
+            reviews={reviews.reviews.map((review) => ({
+              id: review.id,
+              rating: review.rating,
+              body: review.body,
+              makerReply: review.makerReply,
+              createdAt: review.createdAt.toISOString(),
+              edited: review.editedAt
+                ? review.editedAt.getTime() - review.createdAt.getTime() >
+                  60_000
+                : false,
+              author: { id: review.user.id, name: review.user.name },
+            }))}
           />
         )}
 

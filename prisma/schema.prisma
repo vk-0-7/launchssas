@@ -21,6 +21,7 @@ model User {
   sessions        Session[]
   votes           ProductVote[]
   comments        ProductComment[]
+  reviews         ProductReview[]
   notifications   Notification[]      @relation("NotificationRecipient")
   emails          EmailNotification[]
   emailPreference EmailPreference?
@@ -169,6 +170,7 @@ model ProductLaunch {
   reports ProductReport[]
   stats   ProductStat[]
   deal    ProductDeal?
+  reviews ProductReview[]
 
   @@index([userId, createdAt])
   @@index([website, createdAt])
@@ -238,7 +240,7 @@ model Notification {
   actorId   String
   productId String
   commentId String?
-  /// "upvote" | "comment" | "reply"
+  /// "upvote" | "comment" | "reply" | "review"
   type      String
   /// Stops duplicates, e.g. "upvote:<product>:<actor>".
   dedupeKey String?         @unique
@@ -516,4 +518,26 @@ model ProductDeal {
 
   @@index([endsAt])
   @@map("lms_product_deal")
+}
+
+/// One review per person per launch: a 1–5 rating and text. The maker can
+/// answer once (and edit the answer).
+model ProductReview {
+  id         String        @id @default(cuid())
+  productId  String
+  userId     String
+  rating     Int
+  body       String
+  makerReply String?
+  repliedAt  DateTime?
+  /// When the author last changed their review (not the maker's answer).
+  editedAt   DateTime?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  product    ProductLaunch @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, userId])
+  @@index([productId, createdAt])
+  @@map("lms_product_review")
 }

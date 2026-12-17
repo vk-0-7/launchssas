@@ -220,7 +220,7 @@ export async function votedProductIds(userId: string, productIds: string[]) {
 
 export type PublicNotification = {
   id: string;
-  type: "upvote" | "comment" | "reply";
+  type: "upvote" | "comment" | "reply" | "review";
   read: boolean;
   createdAt: string;
   actor: string | null;
