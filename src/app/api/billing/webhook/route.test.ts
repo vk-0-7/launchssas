@@ -11,6 +11,10 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("~/env", () => ({ env: mocks.env }));
 vi.mock("~/server/dodo-events", () => ({ handleDodoEvent: mocks.handle }));
+vi.mock("~/server/email-notifications", () => ({
+  deliverPendingEmails: vi.fn(),
+}));
+vi.mock("next/server", () => ({ after: vi.fn() }));
 import { POST } from "./route";
 beforeEach(() => {
   vi.clearAllMocks();

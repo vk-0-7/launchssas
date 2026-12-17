@@ -21,6 +21,9 @@ import {
 } from "~/server/admin";
 import {
   closeReportAction,
+  refundOrderAction,
+  resolveTaskAction,
+  siteModeAction,
   deleteCommentAction,
   directoryStatusAction,
   hideLaunchAction,
@@ -31,6 +34,15 @@ import {
   retryEmailAction,
 } from "./actions";
 import { ConfirmSubmit } from "./ConfirmSubmit";
+import {
+  listOrderRefunds,
+  listSites,
+  listSubmissionTasks,
+  revealLogin,
+  SITE_MODES,
+  SUBMISSION_FILTERS,
+  submissionOverview,
+} from "~/server/directory/admin";
 import "~/styles/admin.css";
 
 export const metadata: Metadata = {
@@ -41,6 +53,7 @@ export const metadata: Metadata = {
 const TABS = {
   overview: "Overview",
   launches: "Launches",
+  submissions: "Submissions",
   reports: "Reports",
   comments: "Comments",
   directories: "Directory requests",
@@ -151,9 +164,24 @@ function launchStatus(row: { published: boolean; issue: string | null }) {
 }
 
 async function Overview({ path }: { path: string }) {
-  const data = await adminOverview();
+  const [data, submissions] = await Promise.all([
+    adminOverview(),
+    submissionOverview(),
+  ]);
   const stats: [label: string, value: number, link: string, alert?: boolean][] =
     [
+      [
+        "Submissions needing a person",
+        submissions.needsManual,
+        href({ tab: "submissions", filter: "needs_manual" }),
+        submissions.needsManual > 0,
+      ],
+      [
+        "Directory orders to refund",
+        submissions.refunds,
+        href({ tab: "submissions", filter: "refunds" }),
+        submissions.refunds > 0,
+      ],
       [
         "Open reports",
         data.openReports,
@@ -969,6 +997,404 @@ async function Emails({
   );
 }
 
+const TASK_LABELS: Record<string, string> = {
+  needs_manual: "Needs a person",
+  running: "Running",
+  queued: "Queued",
+  submitted: "In review",
+  live: "Live",
+  failed: "Couldn’t list",
+};
+
+async function Submissions({
+  params,
+  page,
+  path,
+  reveal,
+  adminId,
+}: {
+  params: Params;
+  page: number;
+  path: string;
+  reveal?: string;
+  adminId: string;
+}) {
+  const filter = pick(
+    params.filter,
+    [...SUBMISSION_FILTERS, "sites", "refunds"] as const,
+    "needs_manual",
+  );
+  const chips = (
+    <nav className="admin-chips">
+      {([...SUBMISSION_FILTERS, "sites", "refunds"] as const).map((value) => (
+        <Link
+          key={value}
+          href={href({ tab: "submissions", filter: value })}
+          aria-current={value === filter}
+        >
+          {value === "sites"
+            ? "Directory list"
+            : value === "refunds"
+              ? "Order refunds"
+              : TASK_LABELS[value]}
+        </Link>
+      ))}
+    </nav>
+  );
+  if (filter === "refunds") {
+    const orders = await listOrderRefunds();
+    return (
+      <>
+        <div className="admin-toolbar">{chips}</div>
+        <div className="admin-table-wrap">
+          {orders.length ? (
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Customer</th>
+                  <th>Paid</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orders.map((order) => (
+                  <tr key={order.id}>
+                    <td>
+                      {order.name}
+                      <div className="admin-muted">{order.website}</div>
+                    </td>
+                    <td>{order.user.email}</td>
+                    <td>{money(order.priceCents)}</td>
+                    <td>
+                      <div className="admin-actions">
+                        <form action={refundOrderAction}>
+                          <Back path={path} />
+                          <input type="hidden" name="id" value={order.id} />
+                          <ConfirmSubmit
+                            tone="danger"
+                            confirm="Refund this order in full through Dodo?"
+                          >
+                            Refund
+                          </ConfirmSubmit>
+                        </form>
+                        <form action={refundOrderAction}>
+                          <Back path={path} />
+                          <input type="hidden" name="id" value={order.id} />
+                          <input type="hidden" name="manual" value="1" />
+                          <button className="admin-button">
+                            Mark refunded
+                          </button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="admin-empty">No orders need a refund.</p>
+          )}
+        </div>
+      </>
+    );
+  }
+  if (filter === "sites") {
+    const q = params.q?.trim() ?? "";
+    const { rows, total } = await listSites(q, page);
+    return (
+      <>
+        <div className="admin-toolbar">
+          {chips}
+          <Search
+            tab="submissions"
+            params={params}
+            placeholder="Domain or name"
+          />
+        </div>
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Directory</th>
+                <th>Mode</th>
+                <th>Results</th>
+                <th>Change</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((site) => (
+                <tr key={site.domain}>
+                  <td>
+                    <a
+                      href={`https://${site.domain}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {site.name}
+                    </a>
+                    <div className="admin-muted">
+                      {site.domain} ·{" "}
+                      {site.access === "open" ? "public form" : "needs account"}
+                    </div>
+                  </td>
+                  <td>
+                    <span
+                      className={
+                        "admin-badge" +
+                        (site.mode === "auto"
+                          ? " green"
+                          : site.mode === "manual"
+                            ? " orange"
+                            : "")
+                      }
+                    >
+                      {site.mode}
+                    </span>
+                    {site.reason && (
+                      <div className="admin-muted">{site.reason}</div>
+                    )}
+                    {site.modeOverride && (
+                      <div className="admin-muted">set by admin</div>
+                    )}
+                  </td>
+                  <td className="admin-muted">
+                    {site.successes} ok · {site.failures} failed
+                  </td>
+                  <td>
+                    <form action={siteModeAction} className="admin-actions">
+                      <Back path={path} />
+                      <input type="hidden" name="domain" value={site.domain} />
+                      <select name="mode" defaultValue={site.mode}>
+                        {SITE_MODES.map((mode) => (
+                          <option key={mode}>{mode}</option>
+                        ))}
+                      </select>
+                      <input
+                        name="notes"
+                        defaultValue={site.notes ?? ""}
+                        placeholder="Hint for the agent"
+                      />
+                      <button className="admin-button">Save</button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Pages
+          total={total}
+          page={page}
+          params={{ ...params, tab: "submissions", filter }}
+        />
+      </>
+    );
+  }
+  const q = params.q?.trim() ?? "";
+  const { rows, total } = await listSubmissionTasks(filter, page, q);
+  const login =
+    reveal && rows.some((row) => row.id === reveal)
+      ? await revealLogin(adminId, reveal)
+      : null;
+  return (
+    <>
+      <div className="admin-toolbar">
+        {chips}
+        <Search
+          tab="submissions"
+          params={params}
+          placeholder="Product, website or directory"
+        />
+      </div>
+      <div className="admin-table-wrap">
+        {rows.length ? (
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Directory</th>
+                <th>Product</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const details = row.order.details as Record<string, string>;
+                const steps = Array.isArray(row.log)
+                  ? (row.log as string[])
+                  : [];
+                return (
+                  <tr key={row.id}>
+                    <td>
+                      <a
+                        href={`https://${row.siteDomain}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {row.site?.name ?? row.siteDomain}
+                      </a>
+                      <div className="admin-muted">
+                        {row.siteDomain}
+                        {row.site?.access === "account" && " · needs account"}
+                      </div>
+                    </td>
+                    <td className="admin-comment">
+                      <strong>{row.order.name}</strong> · {row.order.user.email}
+                      <details>
+                        <summary>Details to copy</summary>
+                        <dl className="admin-copy">
+                          <dt>Website</dt>
+                          <dd>
+                            {row.order.website}?utm_source=
+                            {row.siteDomain.replace(/\./g, "-")}
+                            &utm_medium=directory&utm_campaign=launch
+                          </dd>
+                          <dt>Tagline</dt>
+                          <dd>{row.order.tagline}</dd>
+                          <dt>Category</dt>
+                          <dd>{row.order.category}</dd>
+                          {details.pricing && (
+                            <>
+                              <dt>Pricing</dt>
+                              <dd>{details.pricing}</dd>
+                            </>
+                          )}
+                          {details.makerName && (
+                            <>
+                              <dt>Maker</dt>
+                              <dd>{details.makerName}</dd>
+                            </>
+                          )}
+                          <dt>Listing email</dt>
+                          <dd>{row.listingEmail ?? "not set up yet"}</dd>
+                          <dt>Description</dt>
+                          <dd>{row.order.description}</dd>
+                        </dl>
+                        <a
+                          href={`/api/admin/directory-orders/${row.order.id}/logo`}
+                        >
+                          Download logo
+                        </a>
+                      </details>
+                      {login && reveal === row.id && (
+                        <p className="admin-login">
+                          {login.email ? (
+                            <>
+                              Login: {login.email} /{" "}
+                              <code>{login.password ?? "(unreadable)"}</code>
+                            </>
+                          ) : (
+                            "The agent didn’t create an account here."
+                          )}
+                        </p>
+                      )}
+                    </td>
+                    <td className="admin-comment">
+                      <span className="admin-badge orange">
+                        {TASK_LABELS[row.status] ?? row.status}
+                      </span>
+                      {row.reason && <div>{row.reason}</div>}
+                      {row.listingUrl && (
+                        <div>
+                          <a
+                            href={row.listingUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Listing ↗
+                          </a>
+                        </div>
+                      )}
+                      <div className="admin-muted">
+                        {when(row.updatedAt)} · {row.attempts}{" "}
+                        {row.attempts === 1 ? "try" : "tries"}
+                      </div>
+                      {steps.length > 0 && (
+                        <details>
+                          <summary>Agent log</summary>
+                          <ol className="admin-log">
+                            {steps.map((step, index) => (
+                              <li key={index}>{step}</li>
+                            ))}
+                          </ol>
+                        </details>
+                      )}
+                      {row.proof && (
+                        <details>
+                          <summary>Screenshot</summary>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={row.proof}
+                            alt="The page after the agent's last step"
+                            className="admin-proof"
+                          />
+                        </details>
+                      )}
+                    </td>
+                    <td>
+                      {row.status !== "running" && (
+                        <form
+                          action={resolveTaskAction}
+                          className="admin-actions admin-resolve"
+                        >
+                          <Back path={path} />
+                          <input type="hidden" name="id" value={row.id} />
+                          <input
+                            name="listingUrl"
+                            placeholder="Listing URL"
+                            defaultValue={row.listingUrl ?? ""}
+                          />
+                          <input name="note" placeholder="Note (optional)" />
+                          <select
+                            name="action"
+                            aria-label="Action"
+                            defaultValue="submitted"
+                          >
+                            <option value="submitted">
+                              Mark submitted (in review)
+                            </option>
+                            <option value="live">Mark live (needs URL)</option>
+                            <option value="retry">
+                              Send back to the agent
+                            </option>
+                            <option value="failed">Couldn’t list</option>
+                            <option value="skip">Skip</option>
+                          </select>
+                          <button className="admin-button">Apply</button>
+                        </form>
+                      )}
+                      {row.site?.access === "account" && reveal !== row.id && (
+                        <Link
+                          className="admin-muted"
+                          href={href({
+                            ...params,
+                            tab: "submissions",
+                            reveal: row.id,
+                          })}
+                        >
+                          Show login (logged)
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ) : (
+          <p className="admin-empty">Nothing here.</p>
+        )}
+      </div>
+      <Pages
+        total={total}
+        page={page}
+        params={{ ...params, tab: "submissions", filter }}
+      />
+    </>
+  );
+}
+
 export default async function AdminPage({
   searchParams,
 }: {
@@ -990,7 +1416,7 @@ export default async function AdminPage({
     1,
     Math.min(1000, Number.parseInt(params.page ?? "1", 10) || 1),
   );
-  const { notice, ok, ...view } = params;
+  const { notice, ok, reveal, ...view } = params;
   const path = href({ ...view, tab });
 
   return (
@@ -1023,6 +1449,15 @@ export default async function AdminPage({
         {tab === "overview" && <Overview path={path} />}
         {tab === "launches" && (
           <Launches params={view} page={page} path={path} />
+        )}
+        {tab === "submissions" && (
+          <Submissions
+            params={view}
+            page={page}
+            path={path}
+            reveal={reveal}
+            adminId={user.id}
+          />
         )}
         {tab === "reports" && <Reports params={view} page={page} path={path} />}
         {tab === "comments" && (

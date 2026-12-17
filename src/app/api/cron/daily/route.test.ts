@@ -4,6 +4,10 @@ const mocks = vi.hoisted(() => ({
   env: { CRON_SECRET: undefined as string | undefined },
   queueWeeklyDigest: vi.fn(),
   deliverPendingEmails: vi.fn(),
+  deleteOldInboundEmail: vi.fn(() => Promise.resolve(3)),
+}));
+vi.mock("~/server/directory/inbox", () => ({
+  deleteOldInboundEmail: mocks.deleteOldInboundEmail,
 }));
 vi.mock("~/env", () => ({ env: mocks.env }));
 vi.mock("~/server/email-notifications", () => ({
@@ -43,6 +47,7 @@ it("queues the digest and sends batches until the outbox is empty", async () => 
   expect(await response.json()).toEqual({
     digest: { queued: 2, reason: null },
     delivered: 51,
+    inboundDeleted: 3,
   });
   expect(mocks.deliverPendingEmails).toHaveBeenCalledTimes(3);
 });

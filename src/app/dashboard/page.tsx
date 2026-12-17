@@ -9,6 +9,7 @@ import { auth } from "~/lib/auth";
 import { isAdmin } from "~/server/admin";
 import { getEmailPreferences } from "~/server/email-notifications";
 import { statTotals } from "~/server/stats";
+import { listOrders } from "~/server/directory/orders";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -27,11 +28,12 @@ export default async function DashboardPage() {
     orderBy: { createdAt: "desc" },
     select: { id: true, name: true, plan: true, published: true, issue: true },
   });
-  const [emailPreferences, totals] = await Promise.all([
+  const [emailPreferences, totals, orders] = await Promise.all([
     getEmailPreferences(session.user.id),
     statTotals(
       launches.filter((item) => item.published).map((item) => item.id),
     ),
+    listOrders(session.user.id),
   ]);
   const firstName = session.user.name?.split(" ")[0];
 
@@ -103,6 +105,53 @@ export default async function DashboardPage() {
             )}
           </div>
         ))}
+        <section className="mt-10" aria-labelledby="directory-orders">
+          <div className="flex items-center justify-between">
+            <h2
+              id="directory-orders"
+              className="text-lg font-bold text-[#232323]"
+            >
+              Directory submissions
+            </h2>
+            <Link className="text-sm text-orange-600" href="/directories">
+              Submit a product
+            </Link>
+          </div>
+          {orders.length === 0 ? (
+            <p className="mt-2 text-sm text-[#5b6272]">
+              We can submit your product to hundreds of directories for you.
+            </p>
+          ) : (
+            orders.map((order) => (
+              <Link
+                key={order.id}
+                href={`/dashboard/directories/${order.id}`}
+                className="mt-3 flex items-center justify-between gap-4 rounded-xl border border-[#e3e5ea] bg-white px-4 py-3"
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={order.logo}
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="rounded-lg"
+                  />
+                  <span className="truncate font-semibold text-[#232323]">
+                    {order.name}
+                  </span>
+                </span>
+                <span className="shrink-0 text-sm text-[#5b6272]">
+                  {order.issue
+                    ? "Refund due"
+                    : order.status === "pending_payment"
+                      ? "Awaiting payment"
+                      : `${order.summary.live} live · ${order.summary.review} in review · ${order.summary.progress} to go`}
+                </span>
+              </Link>
+            ))
+          )}
+        </section>
         <EmailSettings initial={emailPreferences} />
       </section>
     </main>

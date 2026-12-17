@@ -20,6 +20,12 @@ import {
   type DirectoryStatus,
 } from "~/server/admin";
 import { deliverPendingEmails } from "~/server/email-notifications";
+import {
+  refundOrder,
+  resolveTask,
+  setSiteMode,
+  SITE_MODES,
+} from "~/server/directory/admin";
 
 const text = (form: FormData, key: string, max = 500) => {
   const value = form.get(key);
@@ -114,4 +120,45 @@ export async function closeReportAction(form: FormData) {
   const status =
     text(form, "status") === "dismissed" ? "dismissed" : "resolved";
   back(form, await closeReport(user.id, text(form, "id"), status));
+}
+
+export async function resolveTaskAction(form: FormData) {
+  const user = await admin();
+  const action = text(form, "action");
+  const allowed = ["submitted", "live", "failed", "retry", "skip"] as const;
+  const picked = allowed.find((value) => value === action);
+  if (!picked) back(form, { ok: false, message: "Unknown action." });
+  back(
+    form,
+    await resolveTask(
+      user.id,
+      text(form, "id"),
+      picked,
+      text(form, "listingUrl", 1000),
+      text(form, "note", 300),
+    ),
+  );
+}
+
+export async function siteModeAction(form: FormData) {
+  const user = await admin();
+  const mode = SITE_MODES.find((value) => value === text(form, "mode"));
+  if (!mode) back(form, { ok: false, message: "Unknown mode." });
+  back(
+    form,
+    await setSiteMode(
+      user.id,
+      text(form, "domain"),
+      mode,
+      text(form, "notes", 1000),
+    ),
+  );
+}
+
+export async function refundOrderAction(form: FormData) {
+  const user = await admin();
+  back(
+    form,
+    await refundOrder(user.id, text(form, "id"), text(form, "manual") === "1"),
+  );
 }

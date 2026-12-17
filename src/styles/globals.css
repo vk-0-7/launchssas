@@ -14187,3 +14187,23 @@ body {
     font-size: 12px;
   }
 }
+
+/* Directory order progress on the dashboard */
+.order-progress {
+  height: 8px;
+  appearance: none;
+  border: 0;
+  border-radius: 99px;
+  overflow: hidden;
+  background: #eceef2;
+}
+.order-progress::-webkit-progress-bar {
+  background: #eceef2;
+}
+.order-progress::-webkit-progress-value {
+  background: #ea580c;
+  border-radius: 99px;
+}
+.order-progress::-moz-progress-bar {
+  background: #ea580c;
+}

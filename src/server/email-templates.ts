@@ -387,6 +387,52 @@ export function directoryRequestEmail({
   return { subject, html, text };
 }
 
+/** Service email about a paid directory submission order. */
+export function directoryOrderEmail({
+  links,
+  event,
+  productName,
+  live = 0,
+  review = 0,
+  failed = 0,
+  orderUrl,
+}: {
+  links: EmailLinks;
+  event: "paid" | "done";
+  productName: string;
+  live?: number;
+  review?: number;
+  failed?: number;
+  orderUrl: string;
+}): RenderedEmail {
+  const paid = event === "paid";
+  const subject = oneLine(
+    paid
+      ? `One step left: set up the listing email for ${productName}`
+      : `${productName}: directory submissions finished`,
+  );
+  const lines = paid
+    ? [
+        `Thanks for your order. We’re ready to submit ${productName} to directories.`,
+        "Directories send sign-up links and codes by email, so before we start, choose the email they should use: an address on your domain (like listings@yourdomain.com) forwarded to your private ListMySaaS inbox, or the inbox address itself. It takes two minutes.",
+      ]
+    : [
+        `We’ve finished submitting ${productName}.`,
+        `${live} listing${live === 1 ? " is" : "s are"} live, ${review} ${review === 1 ? "is" : "are"} waiting for the directory’s review and ${failed} couldn’t be listed. Your dashboard has every listing link, and we keep checking the ones in review.`,
+      ];
+  const cta = paid ? "Set up the listing email" : "See your listings";
+  const html = layout({
+    preheader: lines[0]!,
+    heading: escapeHtml(subject),
+    links,
+    body:
+      lines.map((line) => paragraph(escapeHtml(line))).join("") +
+      `<div style="margin:0 0 4px;">${button(orderUrl, cta)}</div>`,
+  });
+  const text = `${subject}\n\n${lines.join("\n\n")}\n\n${cta}: ${orderUrl}${textFooter(links)}`;
+  return { subject, html, text };
+}
+
 const RANK_COLORS = ["#d99a00", "#8a94a6", "#b8703a"];
 
 /** Monday email: last week's top launches. */

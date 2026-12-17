@@ -84,7 +84,7 @@ function closeReports(
   });
 }
 
-function log(
+export function log(
   tx: Tx | typeof db,
   adminId: string,
   action: string,

@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 
 import { DirectoryBoard } from "~/components/catalog/DirectoryBoard";
 import { loadCatalog } from "~/server/catalog";
+import { DIRECTORY_COUNT } from "~/server/directory/sites";
 
 export const metadata: Metadata = {
   title: "Startup Directory Explorer",
@@ -16,15 +17,29 @@ export const metadata: Metadata = {
 export default async function DirectoriesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ submit?: string }>;
+  searchParams: Promise<{ submit?: string; url?: string }>;
 }) {
   const params = await searchParams;
   if (params.submit === "1") {
     const session = await auth.api.getSession({ headers: await headers() });
-    if (!session?.user) redirect("/sign-in?returnTo=%2Fdirectories%3Fsubmit%3D1");
+    if (!session?.user)
+      redirect(
+        "/sign-in?returnTo=" +
+          encodeURIComponent(
+            "/directories?submit=1" +
+              (params.url ? "&url=" + encodeURIComponent(params.url) : ""),
+          ),
+      );
   }
   const listings = await loadCatalog("directory");
   return (
-    <DirectoryBoard listings={listings} initialOpen={params.submit === "1"} />
+    <DirectoryBoard
+      listings={listings}
+      initialOpen={params.submit === "1"}
+      initialUrl={
+        typeof params.url === "string" ? params.url.slice(0, 500) : ""
+      }
+      directoryCount={DIRECTORY_COUNT}
+    />
   );
 }

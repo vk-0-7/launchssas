@@ -915,3 +915,117 @@
     gap: 22px;
   }
 }
+
+/* Directory submission order dialog */
+.catalog-dialog.order-dialog {
+  width: min(560px, calc(100% - 24px));
+  overflow-y: auto;
+}
+.order-dialog .order-form {
+  gap: 12px;
+}
+.order-dialog textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--catalog-border);
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.order-dialog label small {
+  justify-self: end;
+  color: var(--catalog-muted);
+  font-weight: 400;
+  font-size: 11px;
+}
+.order-dialog .order-site {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f6efe6;
+  font-size: 12px;
+}
+.order-dialog .order-site span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.order-dialog .order-site button {
+  color: var(--catalog-accent);
+  font-weight: 600;
+}
+.order-dialog .order-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.order-dialog .order-media {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  font-size: 13px;
+  font-weight: 630;
+}
+.order-dialog .order-media > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.order-dialog .order-media .lf-gallery {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 340px;
+}
+.order-dialog .order-notice {
+  font-size: 12px;
+}
+.order-dialog .order-includes {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fbf6f0;
+  font-size: 12px;
+}
+.order-dialog .order-includes li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.order-dialog .order-includes svg {
+  color: var(--catalog-accent);
+  flex: none;
+}
+.order-spin {
+  animation: order-spin 0.9s linear infinite;
+}
+@keyframes order-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.directory-plan-single {
+  grid-template-columns: minmax(0, 520px);
+}
+.directory-page .directory-plan-single button {
+  margin-top: auto;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--orange);
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+}
+.directory-page .directory-plan-single button:hover {
+  background: #bf4105;
+}
+@media (max-width: 520px) {
+  .order-dialog .order-row,
+  .order-dialog .order-media {
+    grid-template-columns: 1fr;
+  }
+}

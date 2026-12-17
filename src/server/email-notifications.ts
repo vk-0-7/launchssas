@@ -8,6 +8,7 @@ import { notificationSender, sendEmail } from "~/server/email";
 import {
   commentEmail,
   digestEmail,
+  directoryOrderEmail,
   directoryRequestEmail,
   launchStatusEmail,
   milestoneEmail,
@@ -54,8 +55,20 @@ export type DirectoryRequestPayload = {
   website: string;
   note?: string;
 };
+export type DirectoryOrderPayload = {
+  event: "paid" | "done";
+  orderId: string;
+  productName: string;
+  live?: number;
+  review?: number;
+  failed?: number;
+};
 /** Service emails about someone's own launch or request: no opt-out. */
-const SERVICE_KINDS = new Set(["launch_status", "directory_request"]);
+const SERVICE_KINDS = new Set([
+  "launch_status",
+  "directory_request",
+  "directory_order",
+]);
 
 /**
  * The milestone a new vote count has just reached, if any. A milestone also
@@ -287,6 +300,16 @@ async function render(row: OutboxRow): Promise<RenderedEmail | string> {
       ...payload,
       note: payload.note ?? "",
       directoriesUrl: absoluteUrl("/directories"),
+    });
+  }
+  if (row.kind === "directory_order") {
+    const payload = row.payload as DirectoryOrderPayload;
+    return directoryOrderEmail({
+      links: serviceLinks(
+        `you ordered directory submissions for ${payload.productName} on ListMySaaS`,
+      ),
+      ...payload,
+      orderUrl: absoluteUrl(`/dashboard/directories/${payload.orderId}`),
     });
   }
   const scope = SCOPE_OF[row.kind as keyof typeof SCOPE_OF];

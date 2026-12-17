@@ -96,6 +96,13 @@ describe.skipIf(!database)("directory submission service", () => {
 
     expect(await markOrderPaid(orderId, "pay_1")).toBe("paid");
     expect(await markOrderPaid(orderId, "pay_1")).toBe("already");
+    // No listing email yet, so the customer is asked to set one up.
+    expect(
+      await db.emailNotification.findUnique({
+        where: { dedupeKey: `directory-order:${orderId}:paid` },
+        select: { kind: true, userId: true },
+      }),
+    ).toEqual({ kind: "directory_order", userId: buyer });
     const tasks = await db.directoryTask.findMany({
       where: { orderId },
       orderBy: { siteDomain: "asc" },
@@ -312,6 +319,11 @@ describe.skipIf(!database)("directory submission service", () => {
     });
     const { completeOrderIfDone } = await import("./orders");
     expect(await completeOrderIfDone(db, orderId)).toBe(true);
+    expect(await completeOrderIfDone(db, orderId)).toBe(false);
+    const done = await db.emailNotification.findUniqueOrThrow({
+      where: { dedupeKey: `directory-order:${orderId}:done` },
+    });
+    expect(done.payload).toMatchObject({ event: "done", live: 1, review: 1, failed: 1 });
   });
 
   it("encrypts directory passwords", async () => {

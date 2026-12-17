@@ -97,10 +97,28 @@ export async function markOrderPaid(
       });
       if (!order) throw new Error("Directory order not found.");
       if (order.status !== "pending_payment" || order.issue) return "already";
-      await tx.directoryOrder.update({
+      const paid = await tx.directoryOrder.update({
         where: { id: orderId },
         data: { status: "paid", paymentId, paidAt: new Date() },
+        select: { userId: true, name: true },
       });
+      const inbox = await tx.listingInbox.findUnique({
+        where: { userId: paid.userId },
+        select: { status: true },
+      });
+      // Already set up from an earlier order? Then there's nothing to ask.
+      if (inbox?.status !== "verified")
+        await tx.emailNotification.createMany({
+          data: [
+            {
+              userId: paid.userId,
+              kind: "directory_order",
+              dedupeKey: `directory-order:${orderId}:paid`,
+              payload: { event: "paid", orderId, productName: paid.name },
+            },
+          ],
+          skipDuplicates: true,
+        });
       await tx.directoryTask.createMany({
         data: sites.map((site) => ({
           orderId,
@@ -224,8 +242,40 @@ export async function completeOrderIfDone(
   });
   if (open) return false;
   const { count } = await tx.directoryOrder.updateMany({
-    where: { id: orderId, completedAt: null },
+    where: { id: orderId, completedAt: null, status: "paid" },
     data: { completedAt: new Date() },
   });
-  return count > 0;
+  if (!count) return false;
+  const order = await tx.directoryOrder.findUniqueOrThrow({
+    where: { id: orderId },
+    select: { userId: true, name: true },
+  });
+  const counts = await tx.directoryTask.groupBy({
+    by: ["status"],
+    where: { orderId },
+    _count: { _all: true },
+  });
+  const total = (group: string) =>
+    counts
+      .filter((row) => taskGroup(row.status) === group)
+      .reduce((sum, row) => sum + row._count._all, 0);
+  await tx.emailNotification.createMany({
+    data: [
+      {
+        userId: order.userId,
+        kind: "directory_order",
+        dedupeKey: `directory-order:${orderId}:done`,
+        payload: {
+          event: "done",
+          orderId,
+          productName: order.name,
+          live: total("live"),
+          review: total("review"),
+          failed: total("failed"),
+        },
+      },
+    ],
+    skipDuplicates: true,
+  });
+  return true;
 }

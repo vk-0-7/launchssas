@@ -47,15 +47,50 @@ node --env-file=.env.local node_modules/prisma/build/index.js db execute --schem
 node --env-file=.env.local --import tsx scripts/seed-catalog.ts
 ```
 
-The seed command can be rerun. It skips existing products, removes sample directories, and overwrites each listed directory with the values in the config. The public pages show the same catalog if the database is empty or unavailable. Directory ratings are Ahrefs Domain Ratings checked on 16 December 2026, and logos are in `public/directory-logos`. Pricing, link types and ratings change, so recheck them periodically. Submission requests are saved for review in PostgreSQL. No request is forwarded automatically.
+The seed command can be rerun. It skips existing products, removes sample directories, and overwrites each listed directory with the values in the config. The public pages show the same catalog if the database is empty or unavailable. Directory ratings are Ahrefs Domain Ratings checked on 16 December 2026, and logos are in `public/directory-logos`. Pricing, link types and ratings change, so recheck them periodically. Paid directory submissions are handled by the worker described in [Directory submissions](#directory-submissions).
 
 ## Dodo Payments checkout
 
 All hosted checkouts use the official `dodopayments` SDK. Set `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_ENVIRONMENT=test_mode` (or `live_mode`), and `DODO_PAYMENTS_WEBHOOK_KEY`. Use credentials and product IDs from the same Dodo environment.
 
-For `/pricing`, configure `DODO_STARTER_MONTHLY_PRODUCT_ID` ($39/month), `DODO_STARTER_YEARLY_PRODUCT_ID` ($348/year), `DODO_GROWTH_MONTHLY_PRODUCT_ID` ($79/month), and `DODO_GROWTH_YEARLY_PRODUCT_ID` ($708/year). Each interval needs its own recurring Dodo product. Server-side checkout checks the configured USD amount, product type, billing frequency and absence of a trial before creating a session. Discounts are disabled in checkout. Directory fulfillment remains manual.
+For `/pricing`, configure `DODO_STARTER_MONTHLY_PRODUCT_ID` ($39/month), `DODO_STARTER_YEARLY_PRODUCT_ID` ($348/year), `DODO_GROWTH_MONTHLY_PRODUCT_ID` ($79/month), and `DODO_GROWTH_YEARLY_PRODUCT_ID` ($708/year). Each interval needs its own recurring Dodo product. Server-side checkout checks the configured USD amount, product type, billing frequency and absence of a trial before creating a session. Discounts are disabled in checkout.
 
 Register one Dodo webhook at `/api/billing/webhook` for `payment.succeeded` and all `subscription.*` events. Set the endpoint's signing secret as `DODO_PAYMENTS_WEBHOOK_KEY`. Existing `/api/launch/webhook` and `/api/ads/webhook` paths are aliases to the same handler. Use one endpoint to avoid duplicate deliveries. The SDK verifies Standard Webhooks signatures before processing. Checkout redirects grant no access. Use [Dodo's webhook documentation](https://docs.dodopayments.com/developer-resources/webhooks) and dashboard test-mode payments to validate credentials before live use.
+
+## Directory submissions
+
+A paid service that submits a product to every directory in `src/config/submission-sites.json` (626 sites; 567 handled by the agent, 14 by a person, 45 off because they're paid-only, need a backlink badge, have no form or are offline).
+
+1. On `/directories` the customer pastes their URL. The form fetches the name, tagline, description, logo and screenshot (same AI extraction as launches), they check them and pay **$49** once through Dodo. One paid order per website.
+2. The Dodo webhook marks the order paid and creates one task per directory. They land on `/dashboard/directories/<order>`, which shows every directory with its status (In progress, In review, Live with the listing link, Couldn't list with a plain reason).
+3. Before the agent starts, the customer sets a **listing email**: either their company address (e.g. `listings@theirdomain.com`) forwarding to their private inbox address `<token>@INBOUND_EMAIL_DOMAIN`, or that inbox address directly. A test email with a code confirms the forwarding works. Directories that want a company email get the forwarded address; magic links and OTPs reach our inbox.
+4. The worker (`pnpm worker`) picks up tasks. For each directory a browser agent (Playwright + OpenAI function calling) opens the site, signs up with the listing email and a generated password (stored encrypted), fills the form, uploads the logo and screenshot, reads the verification mail and submits. Links in the listing carry `utm_source=<directory>&utm_medium=directory&utm_campaign=launch`.
+5. Every 6 hours for 30 days the worker checks submitted listings and marks them live when the page links the product. When every task is finished the customer gets an email with the totals.
+
+**What the agent won't do.** It never solves CAPTCHAs or works around bot protection, never enters card details, and stays on the directory's own domain (plus common sign-in providers). Sites with a CAPTCHA, phone verification or social-only sign-in, sites in the manual list (Product Hunt, G2, Capterra, …) and tasks that fail three times go to **Admin → Submissions → Needs a person** with the details to paste, the tagged URL, the logo, the agent's log and screenshot, and the saved login (revealing it is logged). Mark each one submitted, live (with the URL), couldn't list, skip, or send it back to the agent. **Directory list** lets you turn a site off or move it to manual; a site that fails three times with no success turns itself off. Refunds for orders are under **Order refunds**.
+
+**Mail privacy.** The agent only reads mail sent from the directory it is working on, and only links to that directory's domain or a sign-in provider. Mail is kept 14 days (`/api/cron/daily` deletes older mail). Mail with an SES virus verdict, or addressed to an unknown inbox, is dropped.
+
+### Setup
+
+1. **Dodo:** create a one-time USD $49 product and set `DODO_DIRECTORY_SUBMISSION_ID`. Payments come through the existing `/api/billing/webhook`.
+2. **SES receiving** (in a region that supports it, e.g. `us-east-1`, `us-west-2` or `eu-west-1`):
+   - Verify a subdomain such as `inbox.listmysaas.com` in SES and add its MX record: `10 inbound-smtp.<region>.amazonaws.com`.
+   - Create an SNS topic and a receipt rule set (make it active) with a rule for that domain whose action is **Publish to Amazon SNS topic** with encoding **Base64**. Turn on spam and virus scanning.
+   - Subscribe `https://<your app>/api/email/inbound` to the topic over HTTPS. The endpoint verifies SNS signatures and confirms the subscription itself.
+   - Set `INBOUND_EMAIL_DOMAIN` and `SES_INBOUND_TOPIC_ARN` on the web app.
+   - SNS notifications carry mail up to 150 KB, which is plenty for verification emails.
+3. **Secrets:** optionally set `DIRECTORY_SECRET_KEY` (otherwise `AUTH_SECRET` encrypts directory logins). The web app and worker must use the same value.
+4. **Worker:** run it on any always-on server with the web app's environment plus `OPENAI_API_KEY` (and optionally `OPENAI_AGENT_MODEL`, `WORKER_CONCURRENCY`):
+
+   ```bash
+   docker build -f worker.Dockerfile -t listmysaas-worker .
+   docker run -d --restart unless-stopped --env-file .env.production listmysaas-worker
+   ```
+
+   Without Docker, `pnpm install && pnpm exec playwright-core install --with-deps chromium && pnpm worker`. On start it syncs the site list into `lms_submission_site` (admin overrides are kept). Stop it with SIGTERM; it finishes the tasks in hand, and any task cut off is requeued after 20 minutes.
+
+Apply the migration with `pnpm db:setup`. Run the browser agent tests with `RUN_BROWSER_TESTS=1 pnpm test`.
 
 ## Checks
 
@@ -69,10 +104,11 @@ pnpm typecheck && pnpm test && pnpm lint && pnpm build
 
 - **Overview:** what needs attention (refunds, new directory requests, failed emails) and site activity, plus a button that removes the sample products the homepage shows before real launches exist.
 - **Launches:** search and filter all launches. **Hide** takes a live launch off the site (its page 404s and it leaves the homepage and rankings) but keeps its votes, comments and launch week, and **Restore** puts it back unless the same website has gone live since. The maker sees a "taken down" notice on their preview and gets an email with the reason you typed.
-- **Refunds:** launches flagged *Needs refund* (paid, but the website went live elsewhere first) have a **Refund** button that refunds the full payment through Dodo's API and records the refund id. Launches that are live must be hidden first. The payment id is saved on launches paid from now on; older ones without it show **Mark refunded**, for after you refund in the Dodo dashboard.
+- **Refunds:** launches flagged _Needs refund_ (paid, but the website went live elsewhere first) have a **Refund** button that refunds the full payment through Dodo's API and records the refund id. Launches that are live must be hidden first. The payment id is saved on launches paid from now on; older ones without it show **Mark refunded**, for after you refund in the Dodo dashboard.
 - **Reports:** launches and comments that visitors flagged with **Report** (spam, offensive, broken or other, plus an optional note). Delete the comment, hide the launch, mark the report resolved or dismiss it. Hiding a launch or deleting a comment closes its open reports. Each person can report a thing once, never their own content, and at most 20 times a day.
 - **Comments:** search and delete any comment (its replies go with it).
-- **Directory requests:** requests from the directory pages, with a status (New, In progress, Done, Rejected) and a note for each. Marking one Done or Rejected emails the requester (with the note) once, unless you untick the box.
+- **Submissions:** the directory submission queue. See [Directory submissions](#directory-submissions).
+- **Directory requests:** older free-form requests from the directory pages (the pages now use paid submissions), with a status (New, In progress, Done, Rejected) and a note for each. Marking one Done or Rejected emails the requester (with the note) once, unless you untick the box.
 - **Emails:** failed notification emails with their error, and a **Retry** button.
 
 Apply the migration with `pnpm db:setup`.
@@ -97,13 +133,13 @@ With the app running, `RUN_AUTH_DATABASE_TESTS=1 RUN_AUTH_HTTP_TESTS=1 RUN_PRODU
 
 Configure the one-time USD Dodo products below in the same environment as the server key. Checkout uses the provider plan prices, so verify that each configured ID matches its displayed amount before enabling checkout.
 
-| Environment variable | USD | Includes |
-| --- | ---: | --- |
-| DODO_LAUNCH_PREMIUM_ID | 39 | Premium |
-| DODO_LAUNCH_GROWTH_ID | 217 | Growth including homepage ad |
-| DODO_LAUNCH_TAKEOVER_ID | 335 | Takeover including homepage ad |
-| DODO_LAUNCH_FREE_AD_ID | 19 | Standard listing with homepage ad |
-| DODO_LAUNCH_PREMIUM_AD_ID | 58 | Premium with homepage ad |
+| Environment variable      | USD | Includes                          |
+| ------------------------- | --: | --------------------------------- |
+| DODO_LAUNCH_PREMIUM_ID    |  39 | Premium                           |
+| DODO_LAUNCH_GROWTH_ID     | 217 | Growth including homepage ad      |
+| DODO_LAUNCH_TAKEOVER_ID   | 335 | Takeover including homepage ad    |
+| DODO_LAUNCH_FREE_AD_ID    |  19 | Standard listing with homepage ad |
+| DODO_LAUNCH_PREMIUM_AD_ID |  58 | Premium with homepage ad          |
 
 Successful `payment.succeeded` events publish matching paid launches. The handler retrieves the current payment and checks the saved checkout and owner before publication. Ads bundled with product launches, launch stories, directory submissions and newsletter placements require manual fulfillment.
 

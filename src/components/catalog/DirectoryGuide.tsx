@@ -1,32 +1,30 @@
 import type { CatalogListing } from "@prisma/client";
 import { useState } from "react";
-import Link from "next/link";
 import {
-  RiArrowRightLine,
   RiCheckLine,
   RiFileList3Line,
   RiGlobalLine,
   RiMailLine,
   RiSearchEyeLine,
 } from "react-icons/ri";
-import { pricingPlans } from "~/config/pricing";
+import { DIRECTORY_SERVICE_PRICE } from "~/config/directory-service";
 import { ListingIcon } from "./CatalogFrame";
 
 const stages = [
   [
-    "Share your URL",
-    "Enter your public homepage and confirm your product name and contact email.",
+    "Paste your URL",
+    "We read your website and fill in your name, tagline, description, logo and screenshot. You check and edit them.",
     RiGlobalLine,
   ],
   [
-    "Choose a directory",
-    "Compare the audience, submission cost and link type. Use Submit on a catalog row to request a specific directory.",
-    RiSearchEyeLine,
+    "Pay once, set a listing email",
+    "Pay once. Then choose the email directories should use: your own address forwarded to your private ListMySaaS inbox, or the inbox itself.",
+    RiMailLine,
   ],
   [
-    "Request a review",
-    "Send your details to ListMySaaS. Each request is saved for review before any directory receives it.",
-    RiMailLine,
+    "We submit and report",
+    "Our agent signs up and submits your product to each directory, confirms the emails, and your dashboard shows where you’re live with links.",
+    RiSearchEyeLine,
   ],
 ] as const;
 
@@ -83,7 +81,13 @@ export function ExampleReport({ listings }: { listings: CatalogListing[] }) {
   );
 }
 
-export function DirectoryGuide() {
+export function DirectoryGuide({
+  count,
+  onStart,
+}: {
+  count: number;
+  onStart: () => void;
+}) {
   return (
     <>
       <section id="how" className="guide-block">
@@ -102,34 +106,38 @@ export function DirectoryGuide() {
       </section>
       <section id="plans" className="guide-block">
         <div className="directory-heading">
-          <h2>Directory submission plans</h2>
-          <Link className="guide-link" href="/pricing">
-            Compare plans and yearly pricing
-            <RiArrowRightLine aria-hidden="true" />
-          </Link>
+          <h2>One price, every directory</h2>
         </div>
-        <div className="directory-plans">
-          {pricingPlans.map((plan) => (
-            <div key={plan.slug} data-popular={plan.popular}>
-              <h3>
-                {plan.name}
-                {plan.popular && <span>Most popular</span>}
-              </h3>
-              <p>{plan.description}</p>
-              <p className="directory-price">
-                <strong>${plan.monthlyPrice}</strong> / month
-              </p>
-              <ul>
-                {plan.features.map((feature) => (
-                  <li key={feature}>
-                    <RiCheckLine aria-hidden="true" />
-                    {feature}
-                  </li>
-                ))}
-              </ul>
-              <Link href="/pricing">Choose {plan.name}</Link>
-            </div>
-          ))}
+        <div className="directory-plans directory-plan-single">
+          <div data-popular="true">
+            <h3>
+              Directory submission <span>One-time</span>
+            </h3>
+            <p>
+              Your product submitted to {count}+ startup, SaaS and AI
+              directories.
+            </p>
+            <p className="directory-price">
+              <strong>${DIRECTORY_SERVICE_PRICE}</strong> once
+            </p>
+            <ul>
+              {[
+                `${count}+ directories, the free listing on each`,
+                "AI-filled listing details you can edit",
+                "Sign-ups, email confirmations and forms done for you",
+                "Live status and listing links on your dashboard",
+                "Links tagged with UTM so you see the traffic",
+              ].map((feature) => (
+                <li key={feature}>
+                  <RiCheckLine aria-hidden="true" />
+                  {feature}
+                </li>
+              ))}
+            </ul>
+            <button type="button" onClick={onStart}>
+              Start submission
+            </button>
+          </div>
         </div>
       </section>
       <section id="faq" className="guide-block guide-faq">
@@ -137,16 +145,22 @@ export function DirectoryGuide() {
         <div>
           {[
             [
-              "Can I choose where my product appears?",
-              "Yes. Filter the catalog and choose Submit beside a directory to request a listing there. Each directory decides which products it publishes.",
+              "Which directories do you submit to?",
+              "Every directory in our submission list that offers a free listing, over " +
+                count +
+                ". We skip ones that only offer paid listings or require a badge on your site. A few use human checks or phone verification; our team submits those by hand.",
+            ],
+            [
+              "Why do I need a listing email?",
+              "Directories send sign-up links and codes by email. Forward an address on your domain (for example listings@yourdomain.com) to your private ListMySaaS inbox, and our agent can confirm them for you. Only mail from the directory being submitted is read, and it’s deleted after 14 days. Some review sites only accept an address on your own domain.",
             ],
             [
               "What does dofollow mean?",
               "A dofollow link is a standard link that search engines can follow. Conditional means the directory follows your link only if you pay, show its badge, verify your product or rank near the top. Directory policies can change, so check the published listing.",
             ],
             [
-              "Does sending a request publish my product?",
-              "The form saves your request for review. The example report illustrates possible listing statuses.",
+              "How long does it take?",
+              "Most submissions finish within a few days of setting up your listing email. Each directory then reviews submissions on its own schedule, so some listings go live weeks later. Your dashboard updates as they do.",
             ],
             [
               "Will a directory listing improve my ranking?",

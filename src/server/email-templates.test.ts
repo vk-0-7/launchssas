@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  directoryOrderEmail,
   commentEmail,
   escapeHtml,
   milestoneEmail,
@@ -85,4 +86,38 @@ it("celebrates milestones and rankings with share links", () => {
   expect(
     rankEmail({ product, links, rank: 3, week: "Week 51" }).subject,
   ).toContain("top 3");
+});
+
+it("asks for the listing email after payment and summarises when done", () => {
+  const service = {
+    siteUrl: links.siteUrl,
+    logoUrl: links.logoUrl,
+    reason: "you ordered it",
+  };
+  const paid = directoryOrderEmail({
+    links: service,
+    event: "paid",
+    productName: "Acme <b>",
+    orderUrl: "https://listmysaas.com/dashboard/directories/o1",
+  });
+  expect(paid.subject).toBe(
+    "One step left: set up the listing email for Acme <b>",
+  );
+  expect(paid.html).toContain("Acme &lt;b&gt;");
+  expect(paid.html).not.toContain("Unsubscribe");
+  expect(paid.text).toContain(
+    "Set up the listing email: https://listmysaas.com/dashboard/directories/o1",
+  );
+  const done = directoryOrderEmail({
+    links: service,
+    event: "done",
+    productName: "Acme",
+    live: 1,
+    review: 12,
+    failed: 3,
+    orderUrl: "https://listmysaas.com/dashboard/directories/o1",
+  });
+  expect(done.text).toContain(
+    "1 listing is live, 12 are waiting for the directory’s review and 3 couldn’t be listed",
+  );
 });

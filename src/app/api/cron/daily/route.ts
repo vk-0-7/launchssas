@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { env } from "~/env";
+import { deleteOldInboundEmail } from "~/server/directory/inbox";
 import {
   deliverPendingEmails,
   queueWeeklyDigest,
@@ -18,7 +19,8 @@ function authorized(request: Request) {
 
 /**
  * Daily job (see vercel.json). On Monday it queues the weekly winners email;
- * every day it sends whatever is waiting in the email outbox. Any scheduler
+ * every day it sends whatever is waiting in the email outbox and deletes
+ * forwarded directory mail older than 14 days. Any scheduler
  * can call it with `Authorization: Bearer $CRON_SECRET`.
  */
 export async function GET(request: Request) {
@@ -28,11 +30,13 @@ export async function GET(request: Request) {
     return Response.json({ error: "Unauthorized." }, { status: 401 });
   const started = Date.now();
   const digest = await queueWeeklyDigest();
+  // Forwarded directory mail is kept for 14 days only.
+  const inboundDeleted = await deleteOldInboundEmail();
   let delivered = 0;
   while (Date.now() - started < BUDGET_MS) {
     const results = await deliverPendingEmails(50);
     delivered += results.length;
     if (!results.length) break;
   }
-  return Response.json({ digest, delivered });
+  return Response.json({ digest, delivered, inboundDeleted });
 }

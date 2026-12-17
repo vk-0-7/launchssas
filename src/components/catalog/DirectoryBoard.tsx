@@ -18,6 +18,8 @@ import { RiArrowDownLine, RiArrowRightLine } from "react-icons/ri";
 import { LaunchHeader } from "./LaunchHeader";
 import { LaunchFooter } from "./LaunchFooter";
 import { DirectoryGuide, ExampleReport } from "./DirectoryGuide";
+import { DirectoryOrderDialog } from "./DirectoryOrderDialog";
+import { DIRECTORY_SERVICE_PRICE } from "~/config/directory-service";
 import "~/styles/launches.css";
 import "~/styles/directories.css";
 
@@ -51,26 +53,30 @@ function Segments({
 export function DirectoryBoard({
   listings,
   initialOpen,
+  initialUrl,
+  directoryCount,
 }: {
   listings: CatalogListing[];
   initialOpen: boolean;
+  initialUrl: string;
+  directoryCount: number;
 }) {
-  const [website, setWebsite] = useState("");
+  const [website, setWebsite] = useState(initialUrl);
+  const [fetchKey, setFetchKey] = useState(0);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [pricing, setPricing] = useState("");
   const [linkType, setLinkType] = useState("");
   const [sort, setSort] = useState("rating");
-  const [selected, setSelected] = useState<CatalogListing>();
-  const [status, setStatus] = useState<
-    "idle" | "pending" | "success" | "error"
-  >("idle");
-  const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
 
+  // After signing in, people come back here with their URL.
   useEffect(() => {
-    if (initialOpen && !dialog.current?.open) dialog.current?.showModal();
-  }, [initialOpen]);
+    if (initialOpen && !dialog.current?.open) {
+      dialog.current?.showModal();
+      if (initialUrl) setFetchKey((key) => key + 1);
+    }
+  }, [initialOpen, initialUrl]);
 
   const categories = [
     ...new Set(listings.map((listing) => listing.category)),
@@ -119,59 +125,23 @@ export function DirectoryBoard({
       )
         throw new Error();
       setWebsite(url.href);
-      openSubmission();
+      openSubmission(true);
     } catch {
       field.setCustomValidity("Enter a public website such as example.com");
       field.reportValidity();
     }
   }
-  function openSubmission(listing?: CatalogListing) {
-    setSelected(listing);
-    setStatus("idle");
-    setError("");
-    dialog.current?.showModal();
+  function openSubmission(fetch = false) {
+    if (!dialog.current?.open) dialog.current?.showModal();
+    if (fetch) setFetchKey((key) => key + 1);
   }
 
   function closeSubmission() {
     const url = new URL(window.location.href);
-    if (url.searchParams.has("submit")) {
+    if (url.searchParams.has("submit") || url.searchParams.has("url")) {
       url.searchParams.delete("submit");
+      url.searchParams.delete("url");
       window.history.replaceState(null, "", url);
-    }
-    dialog.current?.querySelector("form")?.reset();
-    if (status === "success") setWebsite("");
-    setSelected(undefined);
-    setStatus("idle");
-    setError("");
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    setStatus("pending");
-    setError("");
-    try {
-      const response = await fetch("/api/directories/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          productName: data.get("productName"),
-          website: data.get("website"),
-          email: data.get("email"),
-          directorySlug: selected?.slug,
-        }),
-      });
-      const payload = (await response.json()) as { message?: string };
-      if (!response.ok)
-        throw new Error(payload.message ?? "Your request could not be saved.");
-      setStatus("success");
-    } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "Your request could not be saved.",
-      );
-      setStatus("error");
     }
   }
 
@@ -191,8 +161,9 @@ export function DirectoryBoard({
               Get your SaaS listed in <em>startup directories.</em>
             </h1>
             <p>
-              Start with your website. Request a listing or browse the catalog
-              to find directories that fit your product.
+              Paste your website and we submit your product to {directoryCount}+
+              directories for you: sign-ups, email confirmations and forms
+              included. One payment of ${DIRECTORY_SERVICE_PRICE}.
             </p>
             <form onSubmit={beginRequest}>
               <Globe2 size={18} aria-hidden="true" />
@@ -370,7 +341,7 @@ export function DirectoryBoard({
                       <button
                         type="button"
                         aria-label={`Submit to ${listing.name}`}
-                        onClick={() => openSubmission(listing)}
+                        onClick={() => openSubmission(false)}
                       >
                         Submit <ArrowUpRight size={14} aria-hidden="true" />
                       </button>
@@ -411,113 +382,21 @@ export function DirectoryBoard({
             can change their terms.
           </p>
         </section>
-        <DirectoryGuide />
+        <DirectoryGuide
+          count={directoryCount}
+          onStart={() => openSubmission(Boolean(website))}
+        />
         <LaunchFooter />
       </section>
       <div className="catalog-shell dialog-shell">
-        <dialog
-          ref={dialog}
-          className="catalog-dialog"
-          aria-labelledby="submission-title"
-          onClose={closeSubmission}
-          onCancel={(event) => {
-            if (status === "pending") event.preventDefault();
-          }}
-        >
-          <div className="catalog-dialog-body">
-            <button
-              type="button"
-              className="catalog-dialog-close"
-              aria-label="Close submission"
-              disabled={status === "pending"}
-              onClick={() => dialog.current?.close()}
-            >
-              <X size={20} />
-            </button>
-            {status === "success" ? (
-              <>
-                <span className="catalog-aside-icon">
-                  <Check size={22} aria-hidden="true" />
-                </span>
-                <h2 id="submission-title">Request received</h2>
-                <p>Your submission request is saved for review.</p>
-                <button
-                  type="button"
-                  className="catalog-button catalog-primary"
-                  onClick={() => dialog.current?.close()}
-                >
-                  Back to directories <ArrowRight size={16} />
-                </button>
-              </>
-            ) : (
-              <>
-                {selected && <ListingIcon listing={selected} />}
-                <h2 id="submission-title">Submit a product</h2>
-                <p>
-                  {selected
-                    ? `Request a listing on ${selected.name}.`
-                    : "Send your product details for directory submission review."}
-                </p>
-                <form
-                  onSubmit={(event) => void submit(event)}
-                  aria-busy={status === "pending"}
-                >
-                  <label>
-                    Product name
-                    <input
-                      name="productName"
-                      placeholder="Your product"
-                      required
-                      minLength={2}
-                      maxLength={100}
-                    />
-                  </label>
-                  <label>
-                    Website URL
-                    <input
-                      name="website"
-                      key={website}
-                      defaultValue={website}
-                      type="url"
-                      placeholder="https://yourproduct.com"
-                      required
-                      maxLength={500}
-                    />
-                  </label>
-                  <label>
-                    Contact email
-                    <input
-                      name="email"
-                      type="email"
-                      placeholder="you@yourproduct.com"
-                      required
-                      maxLength={254}
-                      autoComplete="email"
-                    />
-                  </label>
-                  <p className="catalog-form-note">
-                    Your details are saved as a request for review.
-                  </p>
-                  {error && (
-                    <p className="catalog-form-error" role="alert">
-                      {error}
-                    </p>
-                  )}
-                  <button
-                    className="catalog-button catalog-primary"
-                    type="submit"
-                    disabled={status === "pending"}
-                  >
-                    {status === "pending"
-                      ? "Saving…"
-                      : "Send submission request"}{" "}
-                    <ArrowUpRight size={17} aria-hidden="true" />
-                  </button>
-                </form>
-              </>
-            )}
-          </div>
-        </dialog>
+        <DirectoryOrderDialog
+          dialog={dialog}
+          website={website}
+          setWebsite={setWebsite}
+          count={directoryCount}
+          fetchKey={fetchKey}
+          onClosed={closeSubmission}
+        />
       </div>
     </main>
   );

@@ -254,3 +254,55 @@
   max-width: none;
   min-width: 0;
 }
+
+/* Submissions */
+.admin-copy {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 10px;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.admin-copy dt {
+  color: #6b7080;
+}
+.admin-copy dd {
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: all;
+}
+.admin-login {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #fff7ed;
+  font-size: 12px;
+}
+.admin-log {
+  max-height: 240px;
+  overflow: auto;
+  margin-top: 6px;
+  padding-left: 18px;
+  font: 11px/1.45 ui-monospace, Menlo, monospace;
+  list-style: decimal;
+  word-break: break-word;
+}
+.admin-proof {
+  max-width: 360px;
+  margin-top: 6px;
+  border: 1px solid #e3e5ea;
+  border-radius: 6px;
+}
+.admin-resolve {
+  flex-wrap: wrap;
+  max-width: 300px;
+}
+.admin-resolve input {
+  width: 100%;
+}
+.admin-table details summary {
+  margin-top: 4px;
+  cursor: pointer;
+  color: #c2410c;
+  font-size: 12px;
+}
