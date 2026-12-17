@@ -11,6 +11,7 @@ import {
   directoryOrderEmail,
   directoryRequestEmail,
   launchStatusEmail,
+  makerReportEmail,
   milestoneEmail,
   rankEmail,
   type EmailLinks,
@@ -28,23 +29,37 @@ export const COMMENT_EMAILS_PER_HOUR = 10;
 const MAX_ATTEMPTS = 3;
 const HOUR = 60 * 60 * 1000;
 
-export type EmailScope = "comments" | "milestones" | "digest";
+export type EmailScope = "comments" | "milestones" | "digest" | "reports";
 export const EMAIL_SCOPES: readonly EmailScope[] = [
   "comments",
   "milestones",
   "digest",
+  "reports",
 ];
 const SCOPE_OF = {
   comment: "comments",
   milestone: "milestones",
   rank: "milestones",
   digest: "digest",
+  report: "reports",
 } as const;
 
 type CommentPayload = { commentId: string; reply: boolean };
 type MilestonePayload = { count: number };
 type RankPayload = { rank: 1 | 3; week: number };
 type DigestPayload = { week: number; winners: string[] };
+type ReportPayload = {
+  week: number;
+  lines: {
+    id: string;
+    views: number;
+    clicks: number;
+    votes: number;
+    comments: number;
+    previousViews: number;
+    score: number;
+  }[];
+};
 export type LaunchStatusPayload = {
   event: "hidden" | "restored" | "refunded";
   note?: string;
@@ -208,6 +223,7 @@ export async function getEmailPreferences(userId: string) {
     comments: row?.comments ?? true,
     milestones: row?.milestones ?? true,
     digest: row?.digest ?? true,
+    reports: row?.reports ?? true,
   };
 }
 
@@ -224,6 +240,7 @@ export async function setEmailPreferences(
     comments: row.comments,
     milestones: row.milestones,
     digest: row.digest,
+    reports: row.reports,
   };
 }
 
@@ -349,6 +366,33 @@ async function render(row: OutboxRow): Promise<RenderedEmail | string> {
       winners: ranked,
       weekUrl: absoluteUrl(`/?week=${weekParam}`),
       launchUrl: absoluteUrl("/dashboard/product/new"),
+    });
+  }
+  if (row.kind === "report") {
+    const { week, lines } = row.payload as ReportPayload;
+    const products = await db.productLaunch.findMany({
+      where: {
+        id: { in: lines.map((line) => line.id) },
+        userId: row.userId,
+        published: true,
+      },
+      select: { id: true, name: true, tagline: true },
+    });
+    const shown = lines.flatMap((line) => {
+      const product = products.find((item) => item.id === line.id);
+      return product ? [{ ...line, product: emailProduct(product) }] : [];
+    });
+    if (!shown.length) return "product_unpublished";
+    return makerReportEmail({
+      links: optionalLinks(
+        row.userId,
+        scope,
+        "you launched on ListMySaaS",
+        "the weekly launch report",
+      ),
+      week: weekLabel(week),
+      lines: shown,
+      dashboardUrl: absoluteUrl("/dashboard"),
     });
   }
   if (!row.product?.published) return "product_unpublished";
@@ -583,4 +627,114 @@ export async function queueWeeklyDigest(now = Date.now()) {
     queued += count;
   }
   return { queued, reason: null };
+}
+
+/** A report lists at most this many launches, busiest first. */
+const REPORT_MAX_LINES = 10;
+
+/**
+ * Queues the Monday report for every maker whose live launches had any
+ * views, clicks, upvotes or comments last week. Safe to call any number of
+ * times: each maker gets one per week. The numbers are taken now, so the
+ * email shows the finished week even if it goes out later.
+ */
+export async function queueMakerReports(now = Date.now()) {
+  const thisWeek = launchWeek(now);
+  if (now - thisWeek > DIGEST_WINDOW_MS) return { queued: 0, reason: "late" };
+  const week = thisWeek - WEEK_MS;
+  const previous = week - WEEK_MS;
+  const range = (from: number, to: number) => ({
+    gte: new Date(from),
+    lt: new Date(to),
+  });
+  // Start from last week's activity, so quiet launches cost nothing.
+  const [stats, votes, comments] = await Promise.all([
+    db.productStat.groupBy({
+      by: ["productId"],
+      where: { day: range(week, thisWeek) },
+      _sum: { views: true, clicks: true },
+    }),
+    db.productVote.groupBy({
+      by: ["productId"],
+      where: { createdAt: range(week, thisWeek) },
+      _count: { _all: true },
+    }),
+    db.productComment.findMany({
+      where: { createdAt: range(week, thisWeek) },
+      select: { productId: true, userId: true },
+    }),
+  ]);
+  const active = [
+    ...new Set([
+      ...stats.map((row) => row.productId),
+      ...votes.map((row) => row.productId),
+      ...comments.map((row) => row.productId),
+    ]),
+  ];
+  if (!active.length) return { queued: 0, reason: "no_activity" };
+  const [listings, launches, optedOut, previousStats] = await Promise.all([
+    db.catalogListing.findMany({
+      where: { slug: { in: active }, kind: "product", sample: false },
+      select: { slug: true, score: true },
+    }),
+    db.productLaunch.findMany({
+      where: { id: { in: active }, published: true, issue: null },
+      select: { id: true, userId: true },
+    }),
+    db.emailPreference.findMany({
+      where: { reports: false },
+      select: { userId: true },
+    }),
+    db.productStat.groupBy({
+      by: ["productId"],
+      where: { productId: { in: active }, day: range(previous, week) },
+      _sum: { views: true },
+    }),
+  ]);
+  const skip = new Set(optedOut.map((row) => row.userId));
+  const score = new Map(listings.map((row) => [row.slug, row.score]));
+  const weekStats = new Map(stats.map((row) => [row.productId, row._sum]));
+  const lastViews = new Map(
+    previousStats.map((row) => [row.productId, row._sum.views ?? 0]),
+  );
+  const voteCount = new Map(
+    votes.map((row) => [row.productId, row._count._all]),
+  );
+  const byMaker = new Map<string, ReportPayload["lines"]>();
+  for (const launch of launches) {
+    // Hidden and sample launches have no "product" listing: no report.
+    if (skip.has(launch.userId) || !score.has(launch.id)) continue;
+    const stat = weekStats.get(launch.id);
+    const line = {
+      id: launch.id,
+      views: stat?.views ?? 0,
+      clicks: stat?.clicks ?? 0,
+      votes: voteCount.get(launch.id) ?? 0,
+      // The maker's own replies aren't news to them.
+      comments: comments.filter(
+        (row) => row.productId === launch.id && row.userId !== launch.userId,
+      ).length,
+      previousViews: lastViews.get(launch.id) ?? 0,
+      score: score.get(launch.id) ?? 0,
+    };
+    if (!line.views && !line.clicks && !line.votes && !line.comments) continue;
+    byMaker.set(launch.userId, [...(byMaker.get(launch.userId) ?? []), line]);
+  }
+  if (!byMaker.size) return { queued: 0, reason: "no_activity" };
+  const { count } = await db.emailNotification.createMany({
+    data: [...byMaker].map(([userId, lines]) => {
+      const busiest = lines
+        .sort((a, b) => b.views - a.views || b.votes - a.votes)
+        .slice(0, REPORT_MAX_LINES);
+      return {
+        userId,
+        productId: busiest[0]!.id,
+        kind: "report",
+        dedupeKey: `report:${week}:${userId}`,
+        payload: { week, lines: busiest } satisfies ReportPayload,
+      };
+    }),
+    skipDuplicates: true,
+  });
+  return { queued: count, reason: null };
 }

@@ -488,3 +488,96 @@ export function digestEmail({
     )}\n\nSee all of ${week}: ${weekUrl}\nLaunch your product: ${launchUrl}${textFooter(links)}`;
   return { subject, html, text };
 }
+
+export type ReportLine = {
+  product: EmailProduct;
+  views: number;
+  clicks: number;
+  votes: number;
+  comments: number;
+  /** Views the week before, to show the change. */
+  previousViews: number;
+  /** All-time upvotes. */
+  score: number;
+};
+
+const count = (value: number) => value.toLocaleString("en-US");
+const plural = (value: number, word: string) =>
+  `${count(value)} ${word}${value === 1 ? "" : "s"}`;
+
+/** "+25%", "−10%", "new" or "" (no change worth showing). */
+export function viewChange(views: number, previous: number) {
+  if (!previous) return views ? "new" : "";
+  const change = Math.round(((views - previous) / previous) * 100);
+  if (!change) return "";
+  return change > 0 ? `+${change}%` : `−${Math.abs(change)}%`;
+}
+
+/** The Monday report for a maker: last week's numbers for each launch. */
+export function makerReportEmail({
+  links,
+  week,
+  lines,
+  dashboardUrl,
+}: {
+  links: EmailLinks;
+  week: string;
+  lines: ReportLine[];
+  dashboardUrl: string;
+}): RenderedEmail {
+  const total = (key: "views" | "clicks" | "votes") =>
+    lines.reduce((sum, line) => sum + line[key], 0);
+  const subject = oneLine(
+    `Your ${week} on ListMySaaS: ${plural(total("views"), "view")}, ${plural(total("clicks"), "click")}`,
+  );
+  const stat = (label: string, value: number, note = "") =>
+    `<td width="25%" valign="top" style="padding:10px 8px;background:#f8f9fb;border-radius:10px;">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:${MUTED};">${label}</div>
+      <div style="font-size:20px;font-weight:800;color:${INK};margin-top:2px;">${count(value)}${
+        note
+          ? ` <span style="font-size:12px;font-weight:700;color:${note.startsWith("−") ? "#c2261a" : "#15803d"};">${escapeHtml(note)}</span>`
+          : ""
+      }</div>
+    </td>`;
+  const gap = `<td width="6" style="font-size:0;">&nbsp;</td>`;
+  const cards = lines
+    .map(
+      (line) => `<tr><td style="padding:0 0 14px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid ${LINE};border-radius:14px;"><tr><td style="padding:14px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td width="44" valign="middle" style="padding:0 12px 0 0;"><a href="${escapeHtml(line.product.url)}"><img src="${escapeHtml(line.product.logoUrl)}" width="44" height="44" alt="" style="display:block;border-radius:11px;border:1px solid ${LINE};"></a></td>
+    <td valign="middle">
+      <a href="${escapeHtml(line.product.url)}" style="font-size:16px;font-weight:700;color:${INK};text-decoration:none;">${escapeHtml(line.product.name)}</a>
+      <div style="font-size:13px;color:${COPY};margin-top:2px;"><span style="color:${BRAND};">▲</span> ${plural(line.score, "upvote")} in total</div>
+    </td>
+  </tr></table>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;"><tr>
+    ${stat("Views", line.views, viewChange(line.views, line.previousViews))}${gap}${stat("Clicks", line.clicks)}${gap}${stat("Upvotes", line.votes)}${gap}${stat("Comments", line.comments)}
+  </tr></table>
+</td></tr></table>
+</td></tr>`,
+    )
+    .join("");
+  const intro = `Here’s how your launch${lines.length === 1 ? "" : "es"} did in ${week}: page views, clicks through to your website, new upvotes and new comments.`;
+  const tip =
+    "Tip: share your product page and add the ListMySaaS badge to your site. Most votes come from people you send.";
+  const html = layout({
+    preheader: `${plural(total("views"), "view")}, ${plural(total("clicks"), "click")} and ${plural(total("votes"), "upvote")} last week`,
+    heading: `Your launches in ${escapeHtml(week)}`,
+    links,
+    body:
+      paragraph(escapeHtml(intro)) +
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 6px;">${cards}</table>` +
+      paragraph(escapeHtml(tip)) +
+      `<div style="margin:0 0 4px;">${button(dashboardUrl, "Open your dashboard")}</div>`,
+  });
+  const text = `Your launches in ${week}\n\n${intro}\n\n${lines
+    .map((line) => {
+      const change = viewChange(line.views, line.previousViews);
+      return `${line.product.name} (${line.product.url})\n${plural(line.views, "view")}${change ? ` (${change})` : ""}, ${plural(line.clicks, "click")}, ${plural(line.votes, "new upvote")}, ${plural(line.comments, "new comment")}. ${plural(line.score, "upvote")} in total.`;
+    })
+    .join(
+      "\n\n",
+    )}\n\n${tip}\n\nOpen your dashboard: ${dashboardUrl}${textFooter(links)}`;
+  return { subject, html, text };
+}

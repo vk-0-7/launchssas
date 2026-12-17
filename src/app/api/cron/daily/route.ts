@@ -4,6 +4,7 @@ import { deleteOldInboundEmail } from "~/server/directory/inbox";
 import { deleteOldRateLimits } from "~/server/rate-limit";
 import {
   deliverPendingEmails,
+  queueMakerReports,
   queueWeeklyDigest,
 } from "~/server/email-notifications";
 
@@ -19,7 +20,8 @@ function authorized(request: Request) {
 }
 
 /**
- * Daily job (see vercel.json). On Monday it queues the weekly winners email;
+ * Daily job (see vercel.json). On Monday it queues the weekly winners email
+ * and each maker's weekly report;
  * every day it sends whatever is waiting in the email outbox and deletes
  * forwarded directory mail older than 14 days. Any scheduler
  * can call it with `Authorization: Bearer $CRON_SECRET`.
@@ -31,6 +33,7 @@ export async function GET(request: Request) {
     return Response.json({ error: "Unauthorized." }, { status: 401 });
   const started = Date.now();
   const digest = await queueWeeklyDigest();
+  const reports = await queueMakerReports();
   // Forwarded directory mail is kept for 14 days only.
   const inboundDeleted = await deleteOldInboundEmail();
   await deleteOldRateLimits();
@@ -40,5 +43,5 @@ export async function GET(request: Request) {
     delivered += results.length;
     if (!results.length) break;
   }
-  return Response.json({ digest, delivered, inboundDeleted });
+  return Response.json({ digest, reports, delivered, inboundDeleted });
 }

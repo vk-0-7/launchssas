@@ -10,6 +10,7 @@ const changes = z
     comments: z.boolean(),
     milestones: z.boolean(),
     digest: z.boolean(),
+    reports: z.boolean(),
   })
   .partial()
   .strict();

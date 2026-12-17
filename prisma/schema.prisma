@@ -253,7 +253,7 @@ model EmailNotification {
   userId    String?
   toEmail   String?
   productId String?
-  /// "comment" | "milestone" | "rank" | "digest" | "launch_status" | "directory_request"
+  /// "comment" | "milestone" | "rank" | "digest" | "report" | "launch_status" | "directory_request"
   kind      String
   /// Stops repeats, e.g. "milestone:<product>:100" or "rank:<product>:1".
   dedupeKey String?        @unique
@@ -280,6 +280,8 @@ model EmailPreference {
   milestones Boolean  @default(true)
   /// The Monday email with last week's top launches.
   digest     Boolean  @default(true)
+  /// The Monday email to makers with last week's views, clicks and votes.
+  reports    Boolean  @default(true)
   updatedAt  DateTime @updatedAt
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 

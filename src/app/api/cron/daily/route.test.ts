@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   env: { CRON_SECRET: undefined as string | undefined },
   queueWeeklyDigest: vi.fn(),
+  queueMakerReports: vi.fn(),
   deliverPendingEmails: vi.fn(),
   deleteOldInboundEmail: vi.fn(() => Promise.resolve(3)),
 }));
@@ -15,6 +16,7 @@ vi.mock("~/server/rate-limit", () => ({
 vi.mock("~/env", () => ({ env: mocks.env }));
 vi.mock("~/server/email-notifications", () => ({
   queueWeeklyDigest: mocks.queueWeeklyDigest,
+  queueMakerReports: mocks.queueMakerReports,
   deliverPendingEmails: mocks.deliverPendingEmails,
 }));
 import { GET } from "./route";
@@ -30,6 +32,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.env.CRON_SECRET = "cron-secret-0123456789";
   mocks.queueWeeklyDigest.mockResolvedValue({ queued: 2, reason: null });
+  mocks.queueMakerReports.mockResolvedValue({ queued: 1, reason: null });
 });
 
 it("refuses to run without CRON_SECRET or the right bearer token", async () => {
@@ -41,7 +44,7 @@ it("refuses to run without CRON_SECRET or the right bearer token", async () => {
   expect(mocks.queueWeeklyDigest).not.toHaveBeenCalled();
 });
 
-it("queues the digest and sends batches until the outbox is empty", async () => {
+it("queues the digest and reports and sends batches until the outbox is empty", async () => {
   mocks.deliverPendingEmails
     .mockResolvedValueOnce(new Array(50).fill({ status: "sent" }))
     .mockResolvedValueOnce([{ status: "sent" }])
@@ -49,6 +52,7 @@ it("queues the digest and sends batches until the outbox is empty", async () => 
   const response = await call("Bearer cron-secret-0123456789");
   expect(await response.json()).toEqual({
     digest: { queued: 2, reason: null },
+    reports: { queued: 1, reason: null },
     delivered: 51,
     inboundDeleted: 3,
   });

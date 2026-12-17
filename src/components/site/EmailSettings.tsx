@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 
-type Preferences = { comments: boolean; milestones: boolean; digest: boolean };
+type Preferences = {
+  comments: boolean;
+  milestones: boolean;
+  digest: boolean;
+  reports: boolean;
+};
 
 const OPTIONS: { key: keyof Preferences; title: string; detail: string }[] = [
   {
@@ -20,6 +25,12 @@ const OPTIONS: { key: keyof Preferences; title: string; detail: string }[] = [
     key: "digest",
     title: "Weekly winners",
     detail: "Every Monday, last week’s top 3 launches.",
+  },
+  {
+    key: "reports",
+    title: "Weekly launch report",
+    detail:
+      "Every Monday, last week’s views, website clicks, upvotes and comments on your launches.",
   },
 ];
 

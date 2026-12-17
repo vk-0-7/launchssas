@@ -3,8 +3,10 @@ import {
   directoryOrderEmail,
   commentEmail,
   escapeHtml,
+  makerReportEmail,
   milestoneEmail,
   rankEmail,
+  viewChange,
 } from "~/server/email-templates";
 
 const product = {
@@ -120,4 +122,51 @@ it("asks for the listing email after payment and summarises when done", () => {
   expect(done.text).toContain(
     "1 listing is live, 12 are waiting for the directory’s review and 3 couldn’t be listed",
   );
+});
+
+it("shows the change in views against the week before", () => {
+  expect(viewChange(125, 100)).toBe("+25%");
+  expect(viewChange(90, 100)).toBe("−10%");
+  expect(viewChange(100, 100)).toBe("");
+  expect(viewChange(5, 0)).toBe("new");
+  expect(viewChange(0, 0)).toBe("");
+});
+
+it("writes the maker report with totals and every launch", () => {
+  const email = makerReportEmail({
+    links: { ...links, unsubscribeLabel: "the weekly launch report" },
+    week: "Week 50, 2026",
+    dashboardUrl: "https://listmysaas.com/dashboard",
+    lines: [
+      {
+        product,
+        views: 1200,
+        clicks: 1,
+        votes: 7,
+        comments: 2,
+        previousViews: 1000,
+        score: 40,
+      },
+      {
+        product: { ...product, id: "p2", name: "Second" },
+        views: 34,
+        clicks: 4,
+        votes: 0,
+        comments: 0,
+        previousViews: 0,
+        score: 3,
+      },
+    ],
+  });
+  expect(email.subject).toBe(
+    "Your Week 50, 2026 on ListMySaaS: 1,234 views, 5 clicks",
+  );
+  expect(email.html).toContain("Task&lt;Pilot&gt;");
+  expect(email.html).not.toContain("<b>your</b>");
+  expect(email.html).toContain("+20%");
+  expect(email.text).toContain(
+    "1,200 views (+20%), 1 click, 7 new upvotes, 2 new comments. 40 upvotes in total.",
+  );
+  expect(email.text).toContain("Second (https://listmysaas.com/products/p1)");
+  expect(email.text).toContain("Open your dashboard");
 });
