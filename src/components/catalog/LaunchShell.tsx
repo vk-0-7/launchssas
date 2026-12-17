@@ -15,6 +15,8 @@ import type { PublicAd } from "~/lib/ads";
 import { DirectoryCard } from "./DirectoryCard";
 import { HomeHero } from "./HomeHero";
 import { LaunchHeader } from "./LaunchHeader";
+import { LaunchFooter } from "./LaunchFooter";
+import { RailExtras } from "./HomeMobileExtras";
 import "~/styles/launches.css";
 import {
   RiArrowRightLine,
@@ -60,10 +62,13 @@ export function LaunchShell({
   children,
   className = "",
   feed,
+  bare = false,
 }: {
   children: ReactNode;
   className?: string;
   feed?: FeedActions;
+  /** No footer or mobile ad spots, for focused pages like sign-in. */
+  bare?: boolean;
 }) {
   const router = useRouter();
   const [ads, setAds] = useState<PublicAd[]>([]);
@@ -106,7 +111,16 @@ export function LaunchShell({
           <AdSpace slot="left" ads={ads.filter((ad) => ad.slot === "left")} />
           <DirectoryCard />
         </aside>
-        <section className="weekly-feed">{children}</section>
+        <section className="weekly-feed">
+          {children}
+          {/* The home feed places these itself. */}
+          {!feed && !bare && (
+            <>
+              <RailExtras />
+              <LaunchFooter />
+            </>
+          )}
+        </section>
         <aside className="right-rail">
           <AdSpace slot="right" ads={ads.filter((ad) => ad.slot === "right")} />
           {winners.length > 0 && (

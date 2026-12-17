@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LaunchFooter } from "~/components/catalog/LaunchFooter";
 import { LaunchList } from "~/components/catalog/LaunchList";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { launchWeek, WEEK_MS, weekLabel } from "~/lib/launch-week";
@@ -75,7 +74,6 @@ export default async function UpcomingPage() {
           </p>
         )}
       </article>
-      <LaunchFooter />
     </LaunchShell>
   );
 }

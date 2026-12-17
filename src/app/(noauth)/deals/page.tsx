@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { LaunchFooter } from "~/components/catalog/LaunchFooter";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { DealOffer } from "~/components/catalog/ProductDeal";
 import { categoryFor } from "~/config/categories";
@@ -69,7 +68,6 @@ export default async function DealsPage() {
           </p>
         )}
       </article>
-      <LaunchFooter />
     </LaunchShell>
   );
 }

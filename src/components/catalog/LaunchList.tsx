@@ -16,7 +16,7 @@ export function LaunchList({
 }) {
   if (!rows.length) return <p className="launch-list-empty">{empty}</p>;
   return (
-    <ol className={`maker-launches${ranked ? "ranked" : ""}`}>
+    <ol className={ranked ? "maker-launches ranked" : "maker-launches"}>
       {rows.map((row, index) => (
         <li key={row.id}>
           <Link href={`/products/${row.id}`}>

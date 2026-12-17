@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LaunchFooter } from "~/components/catalog/LaunchFooter";
 import { LaunchList } from "~/components/catalog/LaunchList";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { weekLabel } from "~/lib/launch-week";
@@ -62,7 +61,6 @@ export default async function WinnersPage() {
           </p>
         )}
       </article>
-      <LaunchFooter />
     </LaunchShell>
   );
 }

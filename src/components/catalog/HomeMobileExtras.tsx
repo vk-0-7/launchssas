@@ -35,9 +35,6 @@ export function HomeMobileExtras({
   weekLink: { label: string; onClick: () => void } | false;
 }) {
   const ads = useActiveAds();
-  const open = SLOTS.map((slot, index) => ({ slot, spot: index + 1 })).filter(
-    ({ slot }) => !ads.some((ad) => ad.slot === slot),
-  );
 
   return (
     <div className="home-mobile">
@@ -47,36 +44,7 @@ export function HomeMobileExtras({
         </button>
       )}
 
-      <section className="home-mobile-spots" aria-label="Sponsored">
-        {ads.map((ad) => (
-          <a
-            key={ad.id}
-            className="spot-row"
-            href={ad.website}
-            target="_blank"
-            rel="sponsored nofollow noopener noreferrer"
-          >
-            <AdArtwork logo={ad.logo} name={ad.name} />
-            <strong>{ad.name}</strong>
-            <small>Sponsored</small>
-          </a>
-        ))}
-        {open.map(({ slot, spot }) => (
-          <Link
-            key={slot}
-            className="spot-row spot-open"
-            href={"/dashboard/ads/new?slot=" + slot}
-            aria-label={`Ad spot ${spot} is open. Advertise for ${PRICE} a week`}
-          >
-            <strong>Spot {spot} is open</strong>
-            <span>
-              <b>{PRICE}</b> a week
-            </span>
-          </Link>
-        ))}
-      </section>
-
-      <DirectoryCard />
+      <AdSpots />
 
       {winners.length > 0 && (
         <section className="home-mobile-winners">
@@ -115,6 +83,57 @@ export function HomeMobileExtras({
         </section>
       )}
       <StickyAd ads={ads} />
+    </div>
+  );
+}
+
+/** Ad spots and the directory button, shown in place of the side rails. */
+export function AdSpots() {
+  const ads = useActiveAds();
+  const open = SLOTS.map((slot, index) => ({ slot, spot: index + 1 })).filter(
+    ({ slot }) => !ads.some((ad) => ad.slot === slot),
+  );
+  return (
+    <>
+      <section className="home-mobile-spots" aria-label="Sponsored">
+        {ads.map((ad) => (
+          <a
+            key={ad.id}
+            className="spot-row"
+            href={ad.website}
+            target="_blank"
+            rel="sponsored nofollow noopener noreferrer"
+          >
+            <AdArtwork logo={ad.logo} name={ad.name} />
+            <strong>{ad.name}</strong>
+            <small>Sponsored</small>
+          </a>
+        ))}
+        {open.map(({ slot, spot }) => (
+          <Link
+            key={slot}
+            className="spot-row spot-open"
+            href={"/dashboard/ads/new?slot=" + slot}
+            aria-label={`Ad spot ${spot} is open. Advertise for ${PRICE} a week`}
+          >
+            <strong>Spot {spot} is open</strong>
+            <span>
+              <b>{PRICE}</b> a week
+            </span>
+          </Link>
+        ))}
+      </section>
+
+      <DirectoryCard />
+    </>
+  );
+}
+
+/** Below the desktop breakpoint on pages other than the home page. */
+export function RailExtras() {
+  return (
+    <div className="home-mobile rail-extras">
+      <AdSpots />
     </div>
   );
 }

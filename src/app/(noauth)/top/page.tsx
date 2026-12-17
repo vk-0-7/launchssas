@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LaunchFooter } from "~/components/catalog/LaunchFooter";
 import { LaunchList } from "~/components/catalog/LaunchList";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { launchRows } from "~/server/listings";
@@ -34,7 +33,6 @@ export default async function TopPage() {
         </header>
         <LaunchList rows={rows} ranked />
       </article>
-      <LaunchFooter />
     </LaunchShell>
   );
 }

@@ -365,8 +365,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .acct-table tbody th {
-    min-width: 150px;
+    min-width: 130px;
     white-space: normal;
+  }
+  /* The rate is in the tiles above; dropping it lets the table fit. */
+  .acct-table :is(th, td):nth-child(4) {
+    display: none;
+  }
+  .acct-table :is(th, td) {
+    padding-left: 12px;
   }
 }
 .acct-error {

@@ -17,7 +17,6 @@ import {
   RiVerifiedBadgeFill,
 } from "react-icons/ri";
 import { BadgeEmbed } from "~/components/catalog/BadgeEmbed";
-import { LaunchFooter } from "~/components/catalog/LaunchFooter";
 import { LaunchList } from "~/components/catalog/LaunchList";
 import { DealEditor, DealOffer } from "~/components/catalog/ProductDeal";
 import { ProductReviews } from "~/components/catalog/ProductReviews";
@@ -559,7 +558,6 @@ export default async function ProductPage({
           }}
         />
       ))}
-      <LaunchFooter />
     </LaunchShell>
   );
 }

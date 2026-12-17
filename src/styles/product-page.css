@@ -1712,3 +1712,54 @@
   color: var(--orange);
   font-weight: 600;
 }
+
+/* Launch lists on phones: smaller logos, one-line meta. */
+@media (max-width: 520px) {
+  .maker-launches a {
+    gap: 10px;
+    padding: 10px;
+  }
+  .maker-launches.ranked a {
+    gap: 8px;
+  }
+  .maker-launches img {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+  }
+  .launch-rank {
+    width: 20px;
+    font-size: 13px;
+  }
+  .maker-launches strong {
+    font-size: 14px;
+  }
+  .maker-launches small {
+    font-size: 12.5px;
+  }
+  .maker-launches a > span > small:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .maker-launch-stats {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 520px) {
+  .maker-head {
+    gap: 14px;
+  }
+  .maker-avatar {
+    width: 64px;
+    height: 64px;
+    font-size: 24px;
+  }
+  .maker-head h1 {
+    font-size: 24px;
+  }
+  .maker-head p {
+    font-size: 13px;
+  }
+}

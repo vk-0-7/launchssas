@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 import { RiChat3Line, RiVerifiedBadgeFill } from "react-icons/ri";
 import { headers } from "next/headers";
 import { FollowButton } from "~/components/catalog/FollowButton";
-import { LaunchFooter } from "~/components/catalog/LaunchFooter";
 import { auth } from "~/lib/auth";
 import { followState } from "~/server/follows";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
@@ -153,7 +152,6 @@ export default async function MakerPage({
           </ul>
         </section>
       </article>
-      <LaunchFooter />
     </LaunchShell>
   );
 }

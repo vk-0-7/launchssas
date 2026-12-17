@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LaunchFooter } from "~/components/catalog/LaunchFooter";
 import { LaunchList } from "~/components/catalog/LaunchList";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { CATEGORIES, categoryBySlug } from "~/config/categories";
@@ -61,7 +60,6 @@ export default async function CategoryPage({
           )}
         </nav>
       </article>
-      <LaunchFooter />
     </LaunchShell>
   );
 }

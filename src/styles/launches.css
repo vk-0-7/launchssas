@@ -540,6 +540,9 @@ body:has(.launch-page) .bg-page {
   align-items: center;
   gap: 3px;
 }
+.row-comments svg {
+  margin-left: 0 !important;
+}
 .row-copy .rated,
 .previous button svg:first-child {
   color: #ff8b00;
@@ -807,6 +810,11 @@ body:has(.launch-page) .bg-page {
 
 .launch-badge-space {
   height: 71px;
+}
+@media (max-width: 1179px) {
+  .launch-badge-space {
+    height: 24px;
+  }
 }
 .launch-footer {
   color: #424d61;

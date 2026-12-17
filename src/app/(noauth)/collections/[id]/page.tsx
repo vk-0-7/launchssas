@@ -3,7 +3,6 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { LaunchFooter } from "~/components/catalog/LaunchFooter";
 import { LaunchList } from "~/components/catalog/LaunchList";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { auth } from "~/lib/auth";
@@ -75,7 +74,6 @@ export default async function CollectionPage({
           }
         />
       </article>
-      <LaunchFooter />
     </LaunchShell>
   );
 }

@@ -57,7 +57,7 @@
 }
 .admin-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 40%), 1fr));
   gap: 12px;
 }
 .admin-stat {
@@ -305,4 +305,25 @@
   cursor: pointer;
   color: #c2410c;
   font-size: 12px;
+}
+
+@media (max-width: 520px) {
+  .admin-stats {
+    gap: 8px;
+  }
+  .admin-stat {
+    padding: 12px;
+  }
+  .admin-stat strong {
+    font-size: 22px;
+  }
+  .admin-stat span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 720px) {
+  /* Scroll wide tables sideways instead of crushing their columns. */
+  .admin-table {
+    min-width: 680px;
+  }
 }

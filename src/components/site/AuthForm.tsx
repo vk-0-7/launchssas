@@ -83,7 +83,7 @@ export function AuthForm({
   }
 
   return (
-    <LaunchShell className="sign-in-page">
+    <LaunchShell className="sign-in-page" bare>
       <section className="sign-in-panel" aria-labelledby="sign-in-title">
         <Image src="/launches/mark.svg" width={34} height={34} alt="" />
         <h1 id="sign-in-title">
