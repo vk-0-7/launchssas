@@ -80,6 +80,24 @@ export async function publishWith(
       featured: product.plan !== "Free",
     },
   });
+  // First publish only (not an admin restore): tell the maker's followers.
+  if (!existing) {
+    const followers = await tx.makerFollow.findMany({
+      where: { makerId: product.userId },
+      select: { followerId: true },
+    });
+    if (followers.length)
+      await tx.notification.createMany({
+        data: followers.map(({ followerId }) => ({
+          userId: followerId,
+          actorId: product.userId,
+          productId: id,
+          type: "launch",
+          dedupeKey: `launch:${id}:${followerId}`,
+        })),
+        skipDuplicates: true,
+      });
+  }
 }
 
 export function publish(id: string, eventId?: string, paymentId?: string) {
