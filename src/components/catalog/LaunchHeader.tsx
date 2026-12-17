@@ -88,7 +88,7 @@ export function LaunchHeader({ home = false }: { home?: boolean }) {
       <Brand className="launch-brand">
         <Link href="/">
           <Image src="/launches/mark.svg" alt="" width={34} height={34} />
-          ListMySaaS
+          GetLaunched
         </Link>
       </Brand>
       <Link

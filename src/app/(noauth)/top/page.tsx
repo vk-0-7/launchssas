@@ -12,7 +12,7 @@ export const revalidate = 3600;
 export const metadata: Metadata = {
   title: "Top 100 SaaS Products of All Time",
   description:
-    "The 100 most upvoted SaaS and startup products ever launched on ListMySaaS.",
+    "The 100 most upvoted SaaS and startup products ever launched on GetLaunched.",
   alternates: { canonical: "/top" },
 };
 
@@ -27,7 +27,7 @@ export default async function TopPage() {
         <header className="list-head">
           <h1>Top 100 of all time</h1>
           <p>
-            The most upvoted products ever launched on ListMySaaS. Updated every
+            The most upvoted products ever launched on GetLaunched. Updated every
             hour. See each week’s winners in the{" "}
             <Link href="/winners">Hall of Fame</Link>.
           </p>

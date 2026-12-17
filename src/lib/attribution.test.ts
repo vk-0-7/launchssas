@@ -13,7 +13,7 @@ describe("classifyAcquisitionSource", () => {
   });
 
   it("keeps search, campaign, and direct traffic distinct", () => {
-    expect(classifyAcquisitionSource(null, "https://www.google.com/search?q=listmysaas")).toBe("organic");
+    expect(classifyAcquisitionSource(null, "https://www.google.com/search?q=getlaunched")).toBe("organic");
     expect(classifyAcquisitionSource("partner-launch", "")).toBe("partner-launch");
     expect(classifyAcquisitionSource(null, "")).toBe("direct");
   });

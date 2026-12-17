@@ -15,7 +15,7 @@ export function Nav({ compact = false, hideActions = false }: { compact?: boolea
     <nav className="lms-nav mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
       <Link href="/" className="flex items-center gap-2 font-bold tracking-[-.04em] text-[#25251f]">
         <Image src={logo} alt="" className="lms-logo-image lms-nav-logo rounded-[9px]" priority />
-        <span className="text-lg">ListMySaaS</span>
+        <span className="text-lg">GetLaunched</span>
       </Link>
       {!hideActions && <div className="flex shrink-0 items-center gap-3 whitespace-nowrap text-sm font-medium sm:gap-4">
         {!compact && <Link href="/directories" className="text-black/55 hover:text-black">Directories</Link>}

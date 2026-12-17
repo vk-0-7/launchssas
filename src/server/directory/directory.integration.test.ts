@@ -72,6 +72,7 @@ describe.skipIf(!database)("directory submission service", () => {
   });
 
   const input = () => ({
+    plan: "starter" as const,
     website,
     name: "DirApp",
     tagline: "Lists itself",

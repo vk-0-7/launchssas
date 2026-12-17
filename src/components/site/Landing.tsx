@@ -67,7 +67,7 @@ function CreationProgressVisual() {
 
 function ProductSteps({ images }: { images: string[] }) {
   const steps = [
-    { title: "1. Add your product URL", description: "ListMySaaS reads your website and drafts listing copy, categories, and tags for your product.", visual: <UrlVisual /> },
+    { title: "1. Add your product URL", description: "GetLaunched reads your website and drafts listing copy, categories, and tags for your product.", visual: <UrlVisual /> },
     { title: "2. We submit everywhere", description: "Your product is submitted to 100+ hand-picked SaaS directories, launch platforms, and marketplaces.", visual: <CreationProgressVisual /> },
     { title: "3. Track every listing", description: "See which listings are live, pending, or need action, with links you can share and backlinks you can verify.", visual: <PostPerformanceVisual images={images} /> },
   ];
@@ -97,7 +97,7 @@ function TestimonialsSection() {
   return <section className="lms-content-section lms-testimonials-section">
     <div className="lms-testimonials-heading">
       <p>{hasPublishedTestimonials ? "Founder feedback" : "Founder perspectives"}</p>
-      <h2>{hasPublishedTestimonials ? "How founders use ListMySaaS." : "What directory submission should actually feel like."}</h2>
+      <h2>{hasPublishedTestimonials ? "How founders use GetLaunched." : "What directory submission should actually feel like."}</h2>
     </div>
     <TestimonialsMarquee
       testimonials={testimonials}
@@ -110,16 +110,16 @@ function FounderStory() {
   // TODO: replace with the real founder story and photo.
   return <section className="lms-founder-story" aria-labelledby="lms-founder-story-title">
     <div className="lms-founder-story-avatar" aria-hidden="true">
-      <span className="flex h-full w-full items-center justify-center bg-[#5b4be8] text-3xl font-bold text-white">LM</span>
+      <span className="flex h-full w-full items-center justify-center bg-[#5b4be8] text-3xl font-bold text-white">GL</span>
     </div>
     <header>
       <h2 id="lms-founder-story-title">Hey, I&apos;m <span>the founder.</span></h2>
-      <p>Indie hacker and the builder behind ListMySaaS</p>
+      <p>Indie hacker and the builder behind GetLaunched</p>
     </header>
     <div className="lms-founder-story-copy">
       <p>I&apos;ve launched several SaaS products, and every launch had the same chore: submitting the product to dozens of directories by hand.</p>
       <p>Each site wanted a slightly different description, logo size, category, and account. <strong>It ate whole weekends.</strong></p>
-      <p>So I built ListMySaaS. Paste your URL once, and your product gets listed across 100+ directories while you get back to building.</p>
+      <p>So I built GetLaunched. Paste your URL once, and your product gets listed across 100+ directories while you get back to building.</p>
     </div>
     <Link href="/dashboard">Get listed <ArrowUpRight className="h-4 w-4" /></Link>
   </section>;
@@ -152,12 +152,12 @@ function FinalCta() {
 
 // TODO: final FAQ copy.
 export const faqs = [
-  { question: "What does ListMySaaS do?", answer: "We submit your SaaS to 100+ curated directories, launch platforms, and marketplaces, and give you a dashboard showing the status of every listing." },
+  { question: "What does GetLaunched do?", answer: "We submit your SaaS to 100+ curated directories, launch platforms, and marketplaces, and give you a dashboard showing the status of every listing." },
   { question: "What do I need to get started?", answer: "Your product URL. We draft the listing copy, categories, and tags from your site, and you can review them before anything is submitted." },
   { question: "How long does it take?", answer: "Submissions start right after you confirm your listing details. Most directories review within days; some take a few weeks." },
   { question: "Do you guarantee every listing goes live?", answer: "No. Each directory has its own review process. We submit to all of them and show you which are live, pending, or need action." },
   { question: "Will I get backlinks?", answer: "Many directories include a link to your site. Some links are nofollow; the report shows what each listing includes." },
-  { question: "Is it a subscription?", answer: "Placeholder answer. Explain the billing model here once pricing is final." },
+  { question: "Is it a subscription?", answer: "No. Launches and directory submissions are one-time payments. Only sidebar ads renew, at $4.99 a week until you cancel." },
 ];
 
 export function FaqSection() {
@@ -191,7 +191,7 @@ export function SiteFooter() {
     <footer className="lms-footer">
       <div className="lms-footer-main">
         <div className="lms-footer-brand">
-          <Link href="/" className="lms-footer-mark" aria-label="ListMySaaS home"><Image src={logo} alt="" className="lms-logo-image" /></Link>
+          <Link href="/" className="lms-footer-mark" aria-label="GetLaunched home"><Image src={logo} alt="" className="lms-logo-image" /></Link>
           <p>Get your SaaS listed on 100+ directories and launch platforms from one product URL.</p>
         </div>
         {footerGroups.map(group => (
@@ -203,7 +203,7 @@ export function SiteFooter() {
           </div>
         ))}
       </div>
-      <div className="lms-footer-bottom">© {new Date().getFullYear()} ListMySaaS. All rights reserved.</div>
+      <div className="lms-footer-bottom">© {new Date().getFullYear()} GetLaunched. All rights reserved.</div>
     </footer>
   );
 }
@@ -215,7 +215,7 @@ export function Landing({ initialSignedIn }: { initialSignedIn: boolean }) {
         <div className="relative mx-auto flex max-w-7xl items-center justify-between">
           <Link href="/" className="flex items-center gap-1.5 md:flex-1 md:gap-2">
             <Image src={logo} alt="" className="lms-logo-image lms-landing-nav-logo rounded-[8px]" priority />
-            <span className="lms-brand-copy font-bold tracking-[-.035em] text-[#232323]">ListMySaaS</span>
+            <span className="lms-brand-copy font-bold tracking-[-.035em] text-[#232323]">GetLaunched</span>
           </Link>
 
           <div className="absolute left-1/2 hidden -translate-x-1/2 items-center md:flex">
@@ -232,7 +232,7 @@ export function Landing({ initialSignedIn }: { initialSignedIn: boolean }) {
       <section className="relative flex flex-col items-center justify-center overflow-hidden px-4 pt-2 pb-8 text-center md:pt-10">
         <div className="relative z-10 flex w-screen flex-col items-center justify-center px-4 text-center md:px-0">
           <h1 className="lms-hero-title lms-display-bold mt-10 mb-4 whitespace-pre-line font-extrabold tracking-tight text-[#333] md:tracking-normal">Get your SaaS listed{"\n"}on 100+ directories</h1>
-          <p className="lms-hero-subtitle lms-display-medium mb-2 max-w-[650px] font-semibold text-[#868686]">Paste your product URL. ListMySaaS writes your listings and submits them to directories, launch platforms, and marketplaces for you</p>
+          <p className="lms-hero-subtitle lms-display-medium mb-2 max-w-[650px] font-semibold text-[#868686]">Paste your product URL. GetLaunched writes your listings and submits them to directories, launch platforms, and marketplaces for you</p>
 
           <LandingAccountActions variant="hero" initialSignedIn={initialSignedIn} />
 

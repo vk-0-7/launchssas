@@ -18,8 +18,13 @@ import { RiArrowDownLine, RiArrowRightLine } from "react-icons/ri";
 import { LaunchHeader } from "./LaunchHeader";
 import { LaunchFooter } from "./LaunchFooter";
 import { DirectoryGuide, ExampleReport } from "./DirectoryGuide";
+import { DirectoryCta } from "./DirectoryPromise";
+import { DirectoryWhy } from "./DirectoryWhy";
 import { DirectoryOrderDialog } from "./DirectoryOrderDialog";
-import { DIRECTORY_SERVICE_PRICE } from "~/config/directory-service";
+import {
+  DIRECTORY_PLANS,
+  type DirectoryPlan,
+} from "~/config/directory-service";
 import "~/styles/launches.css";
 import "~/styles/directories.css";
 
@@ -54,14 +59,15 @@ export function DirectoryBoard({
   listings,
   initialOpen,
   initialUrl,
-  directoryCount,
+  initialPlan,
 }: {
   listings: CatalogListing[];
   initialOpen: boolean;
   initialUrl: string;
-  directoryCount: number;
+  initialPlan: DirectoryPlan;
 }) {
   const [website, setWebsite] = useState(initialUrl);
+  const [plan, setPlan] = useState<DirectoryPlan>(initialPlan);
   const [fetchKey, setFetchKey] = useState(0);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
@@ -136,6 +142,11 @@ export function DirectoryBoard({
     if (fetch) setFetchKey((key) => key + 1);
   }
 
+  function startPlan(selected: DirectoryPlan) {
+    setPlan(selected);
+    openSubmission(Boolean(website));
+  }
+
   function closeSubmission() {
     const url = new URL(window.location.href);
     if (url.searchParams.has("submit") || url.searchParams.has("url")) {
@@ -161,9 +172,12 @@ export function DirectoryBoard({
               Get your SaaS listed in <em>startup directories.</em>
             </h1>
             <p>
-              Paste your website and we submit your product to {directoryCount}+
-              directories for you: sign-ups, email confirmations and forms
-              included. One payment of ${DIRECTORY_SERVICE_PRICE}.
+              Paste your website and we submit your product for you: sign-ups,
+              email confirmations and forms included. Choose{" "}
+              {DIRECTORY_PLANS.starter.directoryCount} directories for $
+              {DIRECTORY_PLANS.starter.price} or{" "}
+              {DIRECTORY_PLANS.growth.directoryCount} for $
+              {DIRECTORY_PLANS.growth.price}. One-time payment.
             </p>
             <form onSubmit={beginRequest}>
               <Globe2 size={18} aria-hidden="true" />
@@ -192,6 +206,7 @@ export function DirectoryBoard({
           </div>
           <ExampleReport listings={listings} />
         </section>
+        <DirectoryWhy listings={listings} />
         <section
           id="directory-list"
           className="directory-catalog"
@@ -382,9 +397,13 @@ export function DirectoryBoard({
             can change their terms.
           </p>
         </section>
-        <DirectoryGuide
-          count={directoryCount}
-          onStart={() => openSubmission(Boolean(website))}
+        <DirectoryGuide onStart={startPlan} />
+        <DirectoryCta
+          listings={listings}
+          website={website}
+          onWebsiteChange={setWebsite}
+          onSubmit={beginRequest}
+          onStart={startPlan}
         />
         <LaunchFooter />
       </section>
@@ -393,7 +412,8 @@ export function DirectoryBoard({
           dialog={dialog}
           website={website}
           setWebsite={setWebsite}
-          count={directoryCount}
+          plan={plan}
+          onPlanChange={setPlan}
           fetchKey={fetchKey}
           onClosed={closeSubmission}
         />

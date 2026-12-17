@@ -1,0 +1,436 @@
+/* Sections that share .why styles: promise, straight talk and closing CTA. */
+.promise,
+.cta {
+  background: none;
+  padding: var(--gutter);
+}
+.promise-card,
+.cta-card {
+  border: 1px solid var(--why-line);
+  border-radius: 20px;
+  box-shadow: 0 18px 40px -24px #5a2c1038;
+}
+.promise-card {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  align-items: center;
+  gap: 60px;
+  padding: 60px 56px;
+  background:
+    radial-gradient(circle at 16% 50%, #ffe3cc, transparent 38%),
+    var(--why-card);
+  text-align: left;
+}
+.promise .why-label {
+  justify-content: flex-start;
+  padding-left: 4px;
+}
+.promise h2 {
+  max-width: 19ch;
+  margin-left: 0;
+  font-size: clamp(32px, 4.2vw, 46px);
+  text-wrap: wrap;
+}
+.promise h2 em,
+.cta h2 em {
+  color: var(--orange);
+}
+.promise-text {
+  max-width: 58ch;
+  margin-top: 18px;
+  color: var(--why-soft);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+/* Seal */
+.promise-seal {
+  width: 100%;
+  filter: drop-shadow(0 10px 34px #e9580b40);
+  transform: rotate(-6deg);
+}
+.promise-seal text {
+  fill: #fff;
+  text-anchor: middle;
+}
+.promise-seal .promise-seal-ring {
+  font: 700 12px var(--why-mono);
+  text-anchor: start;
+}
+.promise-seal-stitch {
+  fill: none;
+  stroke: #ffffffa6;
+  stroke-dasharray: 3 3;
+}
+.promise-seal .promise-seal-value {
+  fill: var(--ink);
+  font-size: 37px;
+  font-weight: 680;
+  letter-spacing: -0.05em;
+}
+.promise-seal .promise-seal-label {
+  fill: var(--accent-text);
+  font: 600 11px var(--why-mono);
+  letter-spacing: 0.16em;
+}
+
+/* Timeline */
+.promise-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 34px;
+}
+.promise-steps li {
+  position: relative;
+  padding: 28px 14px 0 0;
+}
+.promise-steps li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--why-text);
+  border-radius: 50%;
+}
+.promise-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  left: 20px;
+  height: 2px;
+  background: var(--why-text);
+}
+.promise-steps li:last-child::before {
+  border-color: var(--why-accent);
+  background: var(--why-accent);
+  box-shadow: 0 0 0 5px #e9580b2e;
+}
+.promise-steps span {
+  display: block;
+  color: var(--why-quiet);
+  font: 500 11px/1.5 var(--why-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.promise-steps strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 620;
+  line-height: 1.35;
+}
+.promise-steps li:last-child :is(span, strong) {
+  color: var(--accent-text);
+}
+
+/* Buttons */
+.promise-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 22px;
+}
+.promise-actions button:not(.cta-alt) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 24px;
+  border-radius: 13px;
+  background: var(--orange);
+  box-shadow: 0 8px 20px -8px #b3480f80;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 620;
+}
+.promise-actions button:not(.cta-alt):hover {
+  background: #bf4105;
+}
+.directory-page .promise-actions :is(a, .cta-alt) {
+  padding: 8px 0;
+  color: var(--why-soft);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: #b9c0cc;
+  text-underline-offset: 4px;
+}
+.directory-page .promise-actions :is(a, .cta-alt):hover {
+  color: var(--why-text);
+}
+.why :is(a, button):focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 3px;
+}
+
+/* Straight talk */
+.talk {
+  padding-bottom: 72px;
+  background: none;
+}
+.talk h2 {
+  max-width: none;
+  font-size: clamp(32px, 4.4vw, 48px);
+}
+.talk .why-intro {
+  max-width: 62ch;
+  margin-bottom: 36px;
+}
+.talk-grid,
+.talk-promise {
+  max-width: 920px;
+  margin-inline: auto;
+  text-align: left;
+}
+.talk-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.talk-grid li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 20px;
+  border: 1px solid var(--why-line);
+  border-radius: 18px;
+  background: white;
+}
+.talk-grid svg {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 10px;
+  border-radius: 11px;
+  background: #fff0e5;
+  color: var(--accent-text);
+}
+.launch-page .talk-grid h3 {
+  color: var(--why-text);
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+.talk-grid p {
+  margin-top: 4px;
+  color: var(--why-soft);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.talk-promise {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  padding: 22px 24px;
+  border: 1px solid #b5e3d0;
+  border-radius: 18px;
+  background: #eefaf5;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+.talk-promise svg {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+.talk-promise :is(svg, strong) {
+  color: #007b55;
+}
+
+/* Closing CTA */
+.cta-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 64px 32px 56px;
+  background:
+    radial-gradient(ellipse 60% 60% at 50% 0, #ffe3cc, transparent),
+    var(--why-card);
+}
+.cta h2 {
+  max-width: 20ch;
+}
+.cta .why-intro {
+  margin-bottom: 28px;
+}
+.cta .promise-actions {
+  justify-content: center;
+}
+.cta-start {
+  width: min(100%, 540px);
+  margin-top: 36px;
+  padding-top: 28px;
+  border-top: 1px solid var(--why-line);
+}
+.cta-start > p {
+  color: var(--why-soft);
+  font-size: 14px;
+  font-weight: 400;
+  text-wrap: balance;
+}
+.cta-start form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 6px 6px 6px 16px;
+  border: 1px solid #d9dee6;
+  border-radius: 16px;
+  background: white;
+}
+.cta-start form:focus-within {
+  border-color: var(--orange);
+  box-shadow: 0 0 0 3px #e9580b24;
+}
+.cta-start form > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--why-quiet);
+}
+.cta-start input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  background: none;
+  color: var(--why-text);
+  font-size: 16px;
+  outline: none;
+}
+.directory-page .cta-start input::placeholder {
+  color: var(--why-quiet);
+}
+.cta-start form button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid #d5dae3;
+  border-radius: 11px;
+  background: white;
+  color: var(--why-text);
+  font-size: 14px;
+  font-weight: 620;
+}
+.cta-start form button:hover {
+  background: #f3f5f8;
+}
+.cta-logos {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 24px;
+  text-align: left;
+}
+.cta-logos > div {
+  display: grid;
+  grid-template-columns: repeat(8, 28px);
+  gap: 6px;
+}
+.directory-page .cta-logos > div > * {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+}
+.directory-page .cta-logos a {
+  color: var(--why-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.directory-page .cta-logos a:hover {
+  text-decoration: underline;
+}
+.cta-logos a strong {
+  display: block;
+  color: var(--why-text);
+  font-weight: 620;
+}
+
+@media (max-width: 900px) {
+  .promise-card {
+    grid-template-columns: 1fr;
+    gap: 34px;
+    padding: 44px 36px;
+    background:
+      radial-gradient(circle at 22% 14%, #ffe3cc, transparent 46%),
+      var(--why-card);
+  }
+  .promise-seal {
+    width: 180px;
+  }
+}
+@media (max-width: 700px) {
+  .promise-card {
+    padding: 32px 20px;
+  }
+  .promise-seal {
+    width: 150px;
+  }
+  .promise-steps {
+    grid-template-columns: 1fr;
+  }
+  .promise-steps li {
+    padding: 0 0 22px 30px;
+  }
+  .promise-steps li:last-child {
+    padding-bottom: 0;
+  }
+  .promise-steps li::before {
+    top: 2px;
+  }
+  .promise-steps li:not(:last-child)::after {
+    top: 22px;
+    right: auto;
+    bottom: 4px;
+    left: 6px;
+    width: 2px;
+    height: auto;
+  }
+  .promise-actions button:not(.cta-alt) {
+    width: 100%;
+    padding: 0 14px;
+  }
+  .talk {
+    padding-bottom: 48px;
+  }
+  .talk-grid {
+    grid-template-columns: 1fr;
+  }
+  .talk-promise {
+    align-items: flex-start;
+    padding: 20px;
+  }
+  .cta-card {
+    padding: 44px 18px 36px;
+  }
+  .cta-start form {
+    padding-left: 12px;
+  }
+  .cta-start form button {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .directory-page .cta-start input::placeholder {
+    font-size: 14px;
+  }
+  .cta-start form button svg {
+    display: none;
+  }
+  .cta-logos {
+    flex-direction: column;
+    gap: 14px;
+    text-align: center;
+  }
+}

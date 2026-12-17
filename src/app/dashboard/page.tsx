@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { launchPlanName } from "~/config/pricing";
 import { weekLabel } from "~/lib/launch-week";
 import { db } from "~/server/db";
 import { type Metadata } from "next";
@@ -79,7 +80,7 @@ export default async function DashboardPage() {
             className="flex items-center justify-between border-t py-4"
           >
             <div>
-              {item.name} · {item.plan}
+              {item.name} · {launchPlanName(item.plan)}
               {item.scheduledWeek &&
                 item.scheduledWeek.getTime() > Date.now() && (
                   <span className="ml-2 rounded-full bg-orange-50 px-2 py-0.5 text-xs text-orange-700">

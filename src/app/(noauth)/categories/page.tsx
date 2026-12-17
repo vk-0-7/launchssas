@@ -12,7 +12,7 @@ export const revalidate = 600;
 export const metadata: Metadata = {
   title: "SaaS Product Categories",
   description:
-    "Browse SaaS and startup products launched on ListMySaaS by category: AI, developer tools, marketing, productivity and more.",
+    "Browse SaaS and startup products launched on GetLaunched by category: AI, developer tools, marketing, productivity and more.",
   alternates: { canonical: "/categories" },
 };
 
@@ -23,7 +23,7 @@ export default async function CategoriesPage() {
       <article className="product list-page">
         <header className="list-head">
           <h1>Categories</h1>
-          <p>Every product launched on ListMySaaS, grouped by what it does.</p>
+          <p>Every product launched on GetLaunched, grouped by what it does.</p>
         </header>
         <ul className="category-grid">
           {CATEGORIES.map((category) => (

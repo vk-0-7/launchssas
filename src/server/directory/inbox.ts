@@ -59,7 +59,7 @@ const emailSchema = z
   .transform((value) => value.toLowerCase());
 
 /**
- * Sets where directories should email. "direct" uses the ListMySaaS inbox
+ * Sets where directories should email. "direct" uses the GetLaunched inbox
  * itself (ready at once). "forward" uses the customer's own address, which
  * must forward to the inbox: we send it a test email and mark it verified
  * when the test comes back through the inbox.
@@ -110,8 +110,8 @@ export async function setListingEmail(
       from,
       to: parsed.data,
       subject: `Forwarding check ${code}`,
-      text: `This is ListMySaaS checking that ${parsed.data} forwards to your listing inbox. If forwarding works, this email arrives there and your dashboard shows the address as ready. Code: ${code}`,
-      html: `<p>This is ListMySaaS checking that <b>${parsed.data}</b> forwards to your listing inbox.</p><p>If forwarding works, this email arrives there and your dashboard shows the address as ready.</p><p>Code: <b>${code}</b></p>`,
+      text: `This is GetLaunched checking that ${parsed.data} forwards to your listing inbox. If forwarding works, this email arrives there and your dashboard shows the address as ready. Code: ${code}`,
+      html: `<p>This is GetLaunched checking that <b>${parsed.data}</b> forwards to your listing inbox.</p><p>If forwarding works, this email arrives there and your dashboard shows the address as ready.</p><p>Code: <b>${code}</b></p>`,
     });
   } catch {
     return { ok: false, reason: "send_failed" };

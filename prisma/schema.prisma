@@ -7,7 +7,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Better Auth tables. Add ListMySaaS product models below.
+// Better Auth tables. Add GetLaunched product models below.
 
 model User {
   id              String              @id @default(cuid())
@@ -152,6 +152,7 @@ model ProductLaunch {
   badgeVerifiedAt DateTime?
   /// When the badge was last looked for (by the maker or the weekly check).
   badgeCheckedAt  DateTime?
+  /// What the launch costs, in US cents.
   total           Int
   checkoutId      String?          @unique
   eventId         String?          @unique
@@ -399,6 +400,7 @@ model DirectoryOrder {
   status      String          @default("pending_payment")
   /// e.g. "duplicate_after_payment" when someone else's order won the URL.
   issue       String?
+  directoryLimit Int @default(100)
   priceCents  Int
   checkoutId  String?         @unique
   paymentId   String?

@@ -17,6 +17,7 @@ function key() {
   if (secret.length < 16)
     throw new Error("Set AUTH_SECRET or DIRECTORY_SECRET_KEY to store logins.");
   return Buffer.from(
+    // "listmysaas" is the old brand name. Keep it: changing it changes the key.
     hkdfSync("sha256", secret, "listmysaas", "directory-accounts", 32),
   );
 }

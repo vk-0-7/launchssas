@@ -21,7 +21,12 @@ vi.mock("~/lib/auth", () => ({
 }));
 vi.mock("~/server/dodo", () => ({
   createDodoCheckout: mocks.checkout,
-  dodo: () => ({ payments: { retrieve: mocks.payment } }),
+  dodo: () => ({
+    payments: { retrieve: mocks.payment },
+    refunds: {
+      create: async () => ({ refund_id: "ref", status: "succeeded" }),
+    },
+  }),
 }));
 
 const database = process.env.LAUNCH_TEST_DATABASE;
@@ -39,7 +44,12 @@ describe.skipIf(!database)("launch website claims", () => {
     sites.push(website);
     return website;
   };
-  const launch = (website: string, user: string, plan = "Free") => {
+  const launch = (
+    website: string,
+    user: string,
+    plan = "Free",
+    description = "",
+  ) => {
     mocks.userId = user;
     return POST(
       new Request("http://localhost/api/launch", {
@@ -51,9 +61,8 @@ describe.skipIf(!database)("launch website claims", () => {
           tagline: "Sample product",
           logo,
           gallery: [],
-          details: { category: "Productivity" },
+          details: { category: "Productivity", description },
           plan,
-          homepageAd: false,
         }),
       }),
     );
@@ -65,9 +74,13 @@ describe.skipIf(!database)("launch website claims", () => {
     vi.stubEnv("DODO_PAYMENTS_API_KEY", "test-key");
     vi.stubEnv("DODO_PAYMENTS_WEBHOOK_KEY", "test-webhook-key");
     vi.stubEnv("DODO_LAUNCH_PREMIUM_ID", "prod_premium");
+    vi.stubEnv("DODO_LAUNCH_BUNDLE_ID", "prod_bundle");
     ({ db } = await import("~/server/db"));
     ({ POST } = await import("~/app/api/launch/route"));
     ({ handleDodoEvent } = await import("~/server/dodo-events"));
+    await db.user.createMany({
+      data: users.map((id) => ({ id, email: id + "@example.com" })),
+    });
     logo =
       "data:image/webp;base64," +
       (await sharp("public/favicon.png").webp().toBuffer()).toString("base64");
@@ -75,6 +88,7 @@ describe.skipIf(!database)("launch website claims", () => {
   afterAll(async () => {
     await db.catalogListing.deleteMany({ where: { website: { in: sites } } });
     await db.productLaunch.deleteMany({ where: { userId: { in: users } } });
+    await db.user.deleteMany({ where: { id: { in: users } } });
     vi.unstubAllEnvs();
   });
 
@@ -176,7 +190,7 @@ describe.skipIf(!database)("launch website claims", () => {
         logo,
         gallery: [],
         plan: "Premium",
-        total: 39,
+        total: 499,
         createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
       },
     });
@@ -239,5 +253,96 @@ describe.skipIf(!database)("launch website claims", () => {
     await expect(
       handleDodoEvent(event, "evt_" + randomUUID()),
     ).resolves.toBeUndefined();
+  });
+
+  it("sells a $99 bundle that publishes, queues 300 directories and refunds both", async () => {
+    const website = site();
+    const about = "Helps founders launch their websites quickly.";
+    const short = await launch(website, "claim-test-a", "Bundle", "Too short");
+    expect(short.status).toBe(400);
+
+    const checkoutId = "cs_" + randomUUID();
+    mocks.checkout.mockReset().mockResolvedValueOnce({
+      checkout_url: "https://test.checkout.dodopayments.com/x",
+      session_id: checkoutId,
+    });
+    const response = await launch(website, "claim-test-a", "Bundle", about);
+    expect(response.status).toBe(200);
+    expect(mocks.checkout).toHaveBeenCalledWith(
+      expect.objectContaining({ productId: "prod_bundle", priceCents: 9900 }),
+    );
+    const row = await db.productLaunch.findUniqueOrThrow({
+      where: { checkoutId },
+    });
+    expect(row).toMatchObject({ total: 9900, published: false });
+    const order = () =>
+      db.directoryOrder.findUniqueOrThrow({
+        where: { checkoutId },
+        include: { tasks: true },
+      });
+    expect(await order()).toMatchObject({
+      status: "pending_payment",
+      directoryLimit: 300,
+      tasks: [],
+    });
+
+    const metadata = { launch_id: row.id, user_id: "claim-test-a" };
+    mocks.payment.mockResolvedValue({
+      status: "succeeded",
+      payment_id: "pay_bundle",
+      subscription_id: null,
+      checkout_session_id: checkoutId,
+      metadata,
+    });
+    const event = {
+      type: "payment.succeeded",
+      data: { payment_id: "pay_bundle", metadata },
+    };
+    // Delivered twice: the second must not add anything.
+    await handleDodoEvent(event, "evt_" + randomUUID());
+    await handleDodoEvent(event, "evt_" + randomUUID());
+    const paid = await order();
+    expect(paid.status).toBe("paid");
+    expect(paid.tasks).toHaveLength(300);
+
+    const admin = await import("~/server/admin");
+    await db.productLaunch.update({
+      where: { id: row.id },
+      data: { published: false, issue: "removed_by_admin" },
+    });
+    expect(await admin.refundLaunch("claim-test-b", row.id, "")).toMatchObject({
+      ok: true,
+    });
+    const refunded = await order();
+    expect(refunded.status).toBe("refunded");
+    expect(refunded.tasks.every((task) => task.status === "skipped")).toBe(
+      true,
+    );
+  }, 30_000);
+
+  it("won't sell a bundle for a website whose directories are already ordered", async () => {
+    const website = site();
+    const about = "Helps founders launch their websites quickly.";
+    await db.directoryOrder.create({
+      data: {
+        userId: "claim-test-a",
+        website,
+        name: "Paid",
+        tagline: "Paid",
+        description: about,
+        category: "Other",
+        logo,
+        details: {},
+        status: "paid",
+        priceCents: 4900,
+      },
+    });
+    mocks.checkout.mockReset();
+    expect(
+      (await launch(website, "claim-test-a", "Bundle", about)).status,
+    ).toBe(409);
+    expect(mocks.checkout).not.toHaveBeenCalled();
+    // The website is free again for another plan.
+    expect((await launch(website, "claim-test-a")).status).toBe(200);
   });
 });

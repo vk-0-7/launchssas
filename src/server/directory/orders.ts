@@ -1,7 +1,10 @@
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { DIRECTORY_SERVICE_PRICE } from "~/config/directory-service";
-import { websiteURL } from "~/lib/launch";
+import {
+  DIRECTORY_PLANS,
+  DIRECTORY_PLAN_IDS,
+} from "~/config/directory-service";
+import { MIN_DIRECTORY_DESCRIPTION, websiteURL } from "~/lib/launch";
 import { siteKey } from "~/lib/site-key";
 import { db } from "~/server/db";
 import { normalizeLaunchImage } from "~/server/launch-images";
@@ -15,10 +18,11 @@ const image = z
 const optionalUrl = z.union([z.literal(""), websiteURL]).default("");
 
 export const orderInput = z.strictObject({
+  plan: z.enum(DIRECTORY_PLAN_IDS).default("starter"),
   website: websiteURL,
   name: z.string().trim().min(1).max(100),
   tagline: z.string().trim().min(1).max(80),
-  description: z.string().trim().min(20).max(2000),
+  description: z.string().trim().min(MIN_DIRECTORY_DESCRIPTION).max(2000),
   category: z.string().trim().min(1).max(60),
   logo: image,
   screenshot: z.union([z.literal(""), image]).default(""),
@@ -73,7 +77,8 @@ export async function createOrder(
       logo,
       screenshot,
       details: input.details,
-      priceCents: DIRECTORY_SERVICE_PRICE * 100,
+      priceCents: DIRECTORY_PLANS[input.plan].price * 100,
+      directoryLimit: DIRECTORY_PLANS[input.plan].directoryCount,
     },
     select: { id: true },
   });
@@ -81,7 +86,7 @@ export async function createOrder(
 }
 
 /**
- * Marks an order paid and queues one task per directory. Idempotent: a
+ * Marks an order paid and queues tasks up to its purchased limit. Idempotent: a
  * repeated webhook does nothing. If someone else's order for the same
  * website was paid first, the order is flagged for a refund instead.
  */
@@ -94,7 +99,7 @@ export async function markOrderPaid(
     return await db.$transaction(async (tx) => {
       const order = await tx.directoryOrder.findUnique({
         where: { id: orderId },
-        select: { status: true, issue: true },
+        select: { status: true, issue: true, directoryLimit: true },
       });
       if (!order) throw new Error("Directory order not found.");
       if (order.status !== "pending_payment" || order.issue) return "already";
@@ -121,7 +126,7 @@ export async function markOrderPaid(
           skipDuplicates: true,
         });
       await tx.directoryTask.createMany({
-        data: sites.map((site) => ({
+        data: sites.slice(0, order.directoryLimit).map((site) => ({
           orderId,
           siteDomain: site.domain,
           ...(site.mode === "manual"
@@ -140,6 +145,29 @@ export async function markOrderPaid(
     });
     return "duplicate";
   }
+}
+
+/**
+ * A Premium + directories launch was refunded: its directory order, which
+ * shares the launch's checkout, stops too. Submissions already made stay.
+ */
+export async function cancelBundledOrder(checkoutId: string | null) {
+  if (!checkoutId) return;
+  await db.$transaction(async (tx) => {
+    const order = await tx.directoryOrder.findUnique({
+      where: { checkoutId },
+      select: { id: true },
+    });
+    if (!order) return;
+    await tx.directoryOrder.update({
+      where: { id: order.id },
+      data: { status: "refunded", issue: null },
+    });
+    await tx.directoryTask.updateMany({
+      where: { orderId: order.id, status: { in: ["queued", "needs_manual"] } },
+      data: { status: "skipped", reason: "refunded" },
+    });
+  });
 }
 
 /** Customer-facing groups for task statuses. */

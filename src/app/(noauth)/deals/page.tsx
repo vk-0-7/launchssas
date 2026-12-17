@@ -15,7 +15,7 @@ export const revalidate = 600;
 export const metadata: Metadata = {
   title: "SaaS Deals and Discounts from New Launches",
   description:
-    "Launch discounts, coupon codes and extended trials from products launching on ListMySaaS.",
+    "Launch discounts, coupon codes and extended trials from products launching on GetLaunched.",
   alternates: { canonical: "/deals" },
 };
 
@@ -27,7 +27,7 @@ export default async function DealsPage() {
         <header className="list-head">
           <h1>Launch deals</h1>
           <p>
-            Discounts and extended trials from makers launching on ListMySaaS.
+            Discounts and extended trials from makers launching on GetLaunched.
             Launched a product? Add a deal from your product page.
           </p>
         </header>

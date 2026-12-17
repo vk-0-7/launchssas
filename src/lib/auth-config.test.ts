@@ -3,8 +3,8 @@ import { authBaseURL, trustedOrigins } from "./auth-config";
 
 describe("auth origin configuration", () => {
   it("uses the configured URL and trusts its www/apex twin", () => {
-    expect(authBaseURL("production", "https://www.listmysaas.com/")).toBe("https://www.listmysaas.com");
-    expect(trustedOrigins("production", "https://www.listmysaas.com")).toEqual(["https://www.listmysaas.com", "https://listmysaas.com"]);
+    expect(authBaseURL("production", "https://www.getlaunched.online/")).toBe("https://www.getlaunched.online");
+    expect(trustedOrigins("production", "https://www.getlaunched.online")).toEqual(["https://www.getlaunched.online", "https://getlaunched.online"]);
   });
 
   it("requires a configured URL in production and falls back to localhost elsewhere", () => {

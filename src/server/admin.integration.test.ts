@@ -35,7 +35,7 @@ describe.skipIf(!database)("admin actions", () => {
     logo: "",
     gallery: [],
     plan: "Premium",
-    total: 39,
+    total: 499,
   });
 
   beforeAll(async () => {

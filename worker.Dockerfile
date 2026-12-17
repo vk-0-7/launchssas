@@ -1,6 +1,6 @@
 # Directory submission worker: Playwright's image already has Chromium and
 # its system libraries. Build with:
-#   docker build -f worker.Dockerfile -t listmysaas-worker .
+#   docker build -f worker.Dockerfile -t getlaunched-worker .
 # Run it with the same environment as the web app plus OPENAI_API_KEY.
 FROM mcr.microsoft.com/playwright:v1.63.0-noble
 

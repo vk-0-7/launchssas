@@ -17,11 +17,10 @@ import { LaunchHeader } from "./LaunchHeader";
 import "~/styles/launches.css";
 import {
   RiArrowRightLine,
-  RiArrowRightUpLine,
   RiFireLine,
   RiMedalFill,
   RiTrophyLine,
-  RiRocket2Line,
+  RiSendPlaneLine,
 } from "react-icons/ri";
 export function logo(name: string, size: number) {
   return (
@@ -103,11 +102,8 @@ export function LaunchShell({
         <aside className="right-rail">
           <div className="rail-tools">
             <Link className="directory-launch-cta" href="/directories">
-              <RiRocket2Line aria-hidden="true" />
-              <span>
-                Launch on <strong>200+</strong> directories
-              </span>
-              <RiArrowRightUpLine aria-hidden="true" />
+              <RiSendPlaneLine aria-hidden="true" />
+              <span>Submit to 100 directories</span>
             </Link>
           </div>
           <AdSpace slot="right" ads={ads.filter((ad) => ad.slot === "right")} />

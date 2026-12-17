@@ -87,7 +87,7 @@ export function AuthForm({
       <section className="sign-in-panel" aria-labelledby="sign-in-title">
         <Image src="/launches/mark.svg" width={34} height={34} alt="" />
         <h1 id="sign-in-title">
-          {sent ? "Check your inbox" : "Welcome to ListMySaaS"}
+          {sent ? "Check your inbox" : "Welcome to GetLaunched"}
         </h1>
         {sent ? (
           <>

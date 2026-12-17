@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { env } from "~/env";
 import { auth } from "~/lib/auth";
-import { DIRECTORY_SERVICE_PRICE } from "~/config/directory-service";
+import { DIRECTORY_PLANS } from "~/config/directory-service";
 import { db } from "~/server/db";
 import { createOrder, orderInput } from "~/server/directory/orders";
 import { createDodoCheckout } from "~/server/dodo";
@@ -22,7 +22,11 @@ export async function POST(request: Request) {
       400,
       "Check the details: a name, tagline, description (20+ characters), category and logo are needed.",
     );
-  const productId = process.env.DODO_DIRECTORY_SUBMISSION_ID;
+  const plan = DIRECTORY_PLANS[input.data.plan];
+  let productId = process.env[plan.productEnv]?.trim();
+  if (input.data.plan === "starter" && !productId) {
+    productId = process.env.DODO_DIRECTORY_SUBMISSION_ID?.trim();
+  }
   if (!env.DODO_PAYMENTS_API_KEY || !productId)
     return fail(503, "Checkout isn’t set up yet. Please try again later.");
 
@@ -42,12 +46,16 @@ export async function POST(request: Request) {
   try {
     const checkout = await createDodoCheckout({
       productId,
-      priceCents: DIRECTORY_SERVICE_PRICE * 100,
+      priceCents: plan.price * 100,
       email: session.user.email,
       name: session.user.name || session.user.email,
       returnPath: `/dashboard/directories/${result.id}?paid=1`,
       cancelPath: "/directories",
-      metadata: { directory_order_id: result.id, user_id: session.user.id },
+      metadata: {
+        directory_order_id: result.id,
+        user_id: session.user.id,
+        directory_plan: input.data.plan,
+      },
     });
     await db.directoryOrder.update({
       where: { id: result.id },

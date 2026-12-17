@@ -204,7 +204,7 @@ export async function checkLiveListings(
       const response = await fetcher(task.listingUrl!, {
         redirect: "follow",
         signal: AbortSignal.timeout(15000),
-        headers: { "User-Agent": "ListMySaaS listing check" },
+        headers: { "User-Agent": "GetLaunched listing check" },
       });
       isLive =
         response.ok && (await response.text()).toLowerCase().includes(host);

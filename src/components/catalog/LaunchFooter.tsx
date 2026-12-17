@@ -16,8 +16,8 @@ const contact: FooterLink[] = siteConfig.email
   ? [["Contact", "mailto:" + siteConfig.email]]
   : [];
 
-/** "Ask AI about ListMySaaS": opens each assistant with the question typed in. */
-const AI_QUESTION = `What is ListMySaaS (${siteConfig.domain}) and how does it help SaaS founders launch their product and get listed on directories?`;
+/** "Ask AI about GetLaunched": opens each assistant with the question typed in. */
+const AI_QUESTION = `What is GetLaunched (${siteConfig.domain}) and how does it help SaaS founders launch their product and get listed on directories?`;
 const askAI: FooterLink[] = [
   ["ChatGPT", "https://chatgpt.com/?q="],
   ["Claude", "https://claude.ai/new?q="],
@@ -93,7 +93,7 @@ export function LaunchFooter() {
           <div>
             <Link className="footer-brand" href="/">
               <Image src="/launches/mark.svg" width={32} height={32} alt="" />
-              ListMySaaS
+              GetLaunched
             </Link>
             <p>The Product Hunt alternative. Get found on Google and AI.</p>
             <p className="footer-week" suppressHydrationWarning>
@@ -130,7 +130,7 @@ export function LaunchFooter() {
           ))}
         </nav>
         <div className="footer-legal">
-          <span>© {new Date().getFullYear()} ListMySaaS</span>
+          <span>© {new Date().getFullYear()} GetLaunched</span>
           <Link href="/terms-and-conditions">Terms of Service</Link>
           <Link href="/privacy-policy">Privacy Policy</Link>
           <a className="footer-top" href="#">

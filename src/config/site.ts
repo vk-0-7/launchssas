@@ -2,14 +2,14 @@ const configuredUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
 
 if (process.env.NODE_ENV === "production" && !configuredUrl) {
   throw new Error(
-    "NEXT_PUBLIC_APP_URL must be set before deploying ListMySaaS.",
+    "NEXT_PUBLIC_APP_URL must be set before deploying GetLaunched.",
   );
 }
 
 const siteUrl = configuredUrl ?? "http://localhost:3000";
 
 export const siteConfig = {
-  name: "ListMySaaS",
+  name: "GetLaunched",
   logo: "/launches/mark.svg",
   faviconIco: "/favicon.ico",
   faviconPng: "/favicon.png",

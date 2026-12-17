@@ -35,7 +35,6 @@ it.skipIf(!process.env.LAUNCH_TEST_DATABASE)(
           gallery: [logo],
           details: { category: "Productivity" },
           plan: "Free",
-          homepageAd: false,
         }),
       });
     try {

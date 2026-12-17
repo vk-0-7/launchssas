@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   publish: vi.fn(),
   ads: vi.fn(),
+  order: vi.fn(),
+  orderPaid: vi.fn(),
 }));
 vi.mock("./dodo", () => ({
   dodo: () => ({ payments: { retrieve: mocks.payment } }),
@@ -18,6 +20,7 @@ vi.mock("./db", () => ({
       findFirst: mocks.live,
       update: mocks.update,
     },
+    directoryOrder: { findUnique: mocks.order },
   },
 }));
 vi.mock("./publish", async (importOriginal) => ({
@@ -25,6 +28,7 @@ vi.mock("./publish", async (importOriginal) => ({
     .isUniqueViolation,
   publish: mocks.publish,
 }));
+vi.mock("./directory/orders", () => ({ markOrderPaid: mocks.orderPaid }));
 vi.mock("./ad-events", () => ({ handleAdEvent: mocks.ads }));
 import { Prisma } from "@prisma/client";
 import { handleDodoEvent } from "./dodo-events";
@@ -117,4 +121,35 @@ it("still fails the webhook on other publication errors", async () => {
   mocks.publish.mockRejectedValue(new Error("database down"));
   await expect(handleDodoEvent(event, "evt")).rejects.toThrow("database down");
   expect(mocks.update).not.toHaveBeenCalled();
+});
+const bundle = (published: boolean) => ({
+  id: "launch",
+  userId: "owner",
+  plan: "Bundle",
+  checkoutId: "cs",
+  published,
+  issue: null,
+});
+it("publishes a bundle and starts its directory order", async () => {
+  mocks.publish.mockResolvedValue(undefined);
+  mocks.launch.mockResolvedValue(bundle(false));
+  mocks.order.mockResolvedValue({ id: "order" });
+  await handleDodoEvent(event, "evt");
+  expect(mocks.publish).toHaveBeenCalledOnce();
+  expect(mocks.orderPaid).toHaveBeenCalledWith("order", "pay");
+});
+it("finishes a bundle's directory order when a redelivery finds it published", async () => {
+  mocks.launch.mockResolvedValue(bundle(true));
+  mocks.order.mockResolvedValue({ id: "order" });
+  await handleDodoEvent(event, "evt");
+  expect(mocks.publish).not.toHaveBeenCalled();
+  expect(mocks.orderPaid).toHaveBeenCalledWith("order", "pay");
+});
+it("does not start directories for a bundle that needs a refund", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  mocks.publish.mockRejectedValue(duplicate());
+  mocks.live.mockResolvedValue({ id: "other" });
+  mocks.launch.mockResolvedValue(bundle(false));
+  await handleDodoEvent(event, "evt");
+  expect(mocks.orderPaid).not.toHaveBeenCalled();
 });

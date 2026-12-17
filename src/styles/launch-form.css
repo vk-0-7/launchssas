@@ -425,7 +425,7 @@
   vertical-align: top;
 }
 .lf :is(th, td):first-child {
-  width: 37%;
+  width: 25%;
   padding-left: 26px;
 }
 .lf th {

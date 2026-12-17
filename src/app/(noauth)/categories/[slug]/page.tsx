@@ -24,7 +24,7 @@ export async function generateMetadata({
   if (!category) return {};
   return {
     title: `Best ${category.name} Tools and SaaS Products`,
-    description: `${category.description} Discover ${category.name.toLowerCase()} products launched by indie makers on ListMySaaS, ranked by upvotes.`,
+    description: `${category.description} Discover ${category.name.toLowerCase()} products launched by indie makers on GetLaunched, ranked by upvotes.`,
     alternates: { canonical: `/categories/${category.slug}` },
   };
 }

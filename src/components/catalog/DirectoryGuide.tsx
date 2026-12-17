@@ -7,8 +7,13 @@ import {
   RiMailLine,
   RiSearchEyeLine,
 } from "react-icons/ri";
-import { DIRECTORY_SERVICE_PRICE } from "~/config/directory-service";
+import {
+  DIRECTORY_PLANS,
+  DIRECTORY_PLAN_IDS,
+  type DirectoryPlan,
+} from "~/config/directory-service";
 import { ListingIcon } from "./CatalogFrame";
+import { DirectoryPromise } from "./DirectoryPromise";
 
 const stages = [
   [
@@ -18,7 +23,7 @@ const stages = [
   ],
   [
     "Pay once, set a listing email",
-    "Pay once. Then choose the email directories should use: your own address forwarded to your private ListMySaaS inbox, or the inbox itself.",
+    "Pay once. Then choose the email directories should use: your own address forwarded to your private GetLaunched inbox, or the inbox itself.",
     RiMailLine,
   ],
   [
@@ -82,11 +87,9 @@ export function ExampleReport({ listings }: { listings: CatalogListing[] }) {
 }
 
 export function DirectoryGuide({
-  count,
   onStart,
 }: {
-  count: number;
-  onStart: () => void;
+  onStart: (plan: DirectoryPlan) => void;
 }) {
   return (
     <>
@@ -106,53 +109,58 @@ export function DirectoryGuide({
       </section>
       <section id="plans" className="guide-block">
         <div className="directory-heading">
-          <h2>One price, every directory</h2>
+          <h2>Choose your directory submission plan</h2>
         </div>
-        <div className="directory-plans directory-plan-single">
-          <div data-popular="true">
-            <h3>
-              Directory submission <span>One-time</span>
-            </h3>
-            <p>
-              Your product submitted to {count}+ startup, SaaS and AI
-              directories.
-            </p>
-            <p className="directory-price">
-              <strong>${DIRECTORY_SERVICE_PRICE}</strong> once
-            </p>
-            <ul>
-              {[
-                `${count}+ directories, the free listing on each`,
-                "AI-filled listing details you can edit",
-                "Sign-ups, email confirmations and forms done for you",
-                "Live status and listing links on your dashboard",
-                "Links tagged with UTM so you see the traffic",
-              ].map((feature) => (
-                <li key={feature}>
-                  <RiCheckLine aria-hidden="true" />
-                  {feature}
-                </li>
-              ))}
-            </ul>
-            <button type="button" onClick={onStart}>
-              Start submission
-            </button>
-          </div>
+        <div className="directory-plans">
+          {DIRECTORY_PLAN_IDS.map((id) => {
+            const plan = DIRECTORY_PLANS[id];
+            return (
+              <div key={id} data-popular={id === "growth"}>
+                <h3>
+                  {plan.name}{" "}
+                  <span>{id === "growth" ? "Best value" : "One-time"}</span>
+                </h3>
+                <p>
+                  Submit your product to {plan.directoryCount} startup, SaaS and
+                  AI directories.
+                </p>
+                <p className="directory-price">
+                  <strong>${plan.price}</strong> once
+                </p>
+                <ul>
+                  {[
+                    `${plan.directoryCount} directories, the free listing on each`,
+                    "AI-filled listing details you can edit",
+                    "Sign-ups, email confirmations and forms done for you",
+                    "Live status and listing links on your dashboard",
+                    "Links tagged with UTM so you see the traffic",
+                  ].map((feature) => (
+                    <li key={feature}>
+                      <RiCheckLine aria-hidden="true" />
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" onClick={() => onStart(id)}>
+                  Submit to {plan.directoryCount} directories
+                </button>
+              </div>
+            );
+          })}
         </div>
       </section>
+      <DirectoryPromise onStart={onStart} />
       <section id="faq" className="guide-block guide-faq">
         <h2>Frequently asked questions</h2>
         <div>
           {[
             [
               "Which directories do you submit to?",
-              "Every directory in our submission list that offers a free listing, over " +
-                count +
-                ". We skip ones that only offer paid listings or require a badge on your site. A few use human checks or phone verification; our team submits those by hand.",
+              "$49 covers 100 directories and $99 covers 300. We use directories that offer a free listing, skipping paid-only listings and those that require a backlink badge. Our team handles human checks or phone verification where needed.",
             ],
             [
               "Why do I need a listing email?",
-              "Directories send sign-up links and codes by email. Forward an address on your domain (for example listings@yourdomain.com) to your private ListMySaaS inbox, and our agent can confirm them for you. Only mail from the directory being submitted is read, and it’s deleted after 14 days. Some review sites only accept an address on your own domain.",
+              "Directories send sign-up links and codes by email. Forward an address on your domain (for example listings@yourdomain.com) to your private GetLaunched inbox, and our agent can confirm them for you. Only mail from the directory being submitted is read, and it’s deleted after 14 days. Some review sites only accept an address on your own domain.",
             ],
             [
               "What does dofollow mean?",

@@ -53,7 +53,7 @@ export async function readPublicResource(
           signal,
           agent: false,
           headers: {
-            "User-Agent": "ListMySaaS/1.0 (product listing preview)",
+            "User-Agent": "GetLaunched/1.0 (product listing preview)",
             Accept: options.accept,
             "Accept-Encoding": "identity",
           },

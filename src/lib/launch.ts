@@ -4,21 +4,8 @@ import {
   PRICING_MODELS,
   pricingModelFor,
 } from "~/config/product-fields";
+import { LAUNCH_PLAN_IDS } from "~/config/pricing";
 import { z } from "zod";
-export const bundles = {
-  Free: 0,
-  Premium: 39,
-  Growth: 217,
-  Takeover: 335,
-} as const;
-export type Plan = keyof typeof bundles;
-export const paidPlans = ["Premium", "Growth", "Takeover"] as const;
-export function includesAd(plan: Plan) {
-  return plan === "Growth" || plan === "Takeover";
-}
-export function totalFor(plan: Plan, ad: boolean) {
-  return bundles[plan] + (ad && !includesAd(plan) ? 19 : 0);
-}
 export const websiteURL = z
   .string()
   .trim()
@@ -106,6 +93,8 @@ export const detailsSchema = z
       price: price || (pricing && !isModel ? pricing : ""),
     };
   });
+/** Directories reject thinner descriptions than this. */
+export const MIN_DIRECTORY_DESCRIPTION = 20;
 export type LaunchDetails = z.infer<typeof detailsSchema>;
 export const emptyDetails: LaunchDetails = detailsSchema.parse({});
 /** Stored details, read leniently so one bad old field can't break a page. */
@@ -135,8 +124,7 @@ export const launchSchema = z.object({
   logo: image,
   gallery: z.array(image).max(6),
   details: detailsSchema,
-  plan: z.enum(["Free", ...paidPlans]),
-  homepageAd: z.boolean(),
+  plan: z.enum(LAUNCH_PLAN_IDS),
   // The Monday (YYYY-MM-DD) of the week to launch in; "" for the first
   // week available. Checked against the open weeks on the server.
   week: z.string().max(10).default(""),

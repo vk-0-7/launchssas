@@ -51,7 +51,7 @@ export function BadgeEmbed({
   }
   const src = `${badgeUrl}?theme=${theme}`;
   const href = `${productUrl}?ref=badge`;
-  const code = `<a href="${href}" target="_blank" rel="noopener"><img src="${src}" alt="${name.replace(/[<>&"]/g, "")} on ListMySaaS" width="250" height="54" /></a>`;
+  const code = `<a href="${href}" target="_blank" rel="noopener"><img src="${src}" alt="${name.replace(/[<>&"]/g, "")} on GetLaunched" width="250" height="54" /></a>`;
 
   async function copy() {
     try {
@@ -67,7 +67,7 @@ export function BadgeEmbed({
     <section className="product-tool" id="badge" aria-labelledby="badge-title">
       <h2 id="badge-title">Add the badge to your site</h2>
       <p>
-        Show visitors you launched on ListMySaaS. The badge shows your live
+        Show visitors you launched on GetLaunched. The badge shows your live
         upvote count, and “Product of the Week” if you finish in the top 3.
       </p>
       <div className="badge-themes" role="radiogroup" aria-label="Badge style">
@@ -85,7 +85,7 @@ export function BadgeEmbed({
       </div>
       <div className={"badge-preview " + theme}>
         {/* eslint-disable-next-line @next/next/no-img-element -- the live SVG badge */}
-        <img src={src} alt={`${name} on ListMySaaS`} width={250} height={54} />
+        <img src={src} alt={`${name} on GetLaunched`} width={250} height={54} />
       </div>
       <label className="badge-code">
         <span>Embed code</span>

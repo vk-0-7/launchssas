@@ -72,6 +72,10 @@ export default async function DirectoryOrderPage({
               {order.name}
             </h1>
             <p className="truncate text-sm text-[#5b6272]">{order.website}</p>
+            <p className="text-sm text-[#5b6272]">
+              {order.directoryLimit} directory submissions · $
+              {order.priceCents / 100} one-time
+            </p>
           </div>
         </header>
 

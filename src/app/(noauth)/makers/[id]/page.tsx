@@ -33,7 +33,7 @@ export async function generateMetadata({
   const name = displayName(maker.name, "Maker");
   const names = maker.launches.map((launch) => launch.name);
   return {
-    title: `${name} on ListMySaaS`,
+    title: `${name} on GetLaunched`,
     description: `Products launched by ${name}: ${names.slice(0, 5).join(", ")}.`,
     alternates: { canonical: `/makers/${maker.id}` },
   };

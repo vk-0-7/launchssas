@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   RiArrowRightUpLine,
   RiCloseLine,
-  RiRocket2Line,
+  RiSendPlaneLine,
   RiTrophyLine,
 } from "react-icons/ri";
 import { AD_PRICE_CENTS, type AdSlot, type PublicAd } from "~/lib/ads";
@@ -78,11 +78,8 @@ export function HomeMobileExtras({
       </section>
 
       <Link className="directory-launch-cta" href="/directories">
-        <RiRocket2Line aria-hidden="true" />
-        <span>
-          Launch on <strong>200+</strong> directories
-        </span>
-        <RiArrowRightUpLine aria-hidden="true" />
+        <RiSendPlaneLine aria-hidden="true" />
+        <span>Submit to 100 directories</span>
       </Link>
 
       {winners.length > 0 && (

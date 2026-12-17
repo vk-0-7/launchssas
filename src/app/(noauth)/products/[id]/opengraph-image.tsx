@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import sharp from "sharp";
 import { db } from "~/server/db";
 
-export const alt = "Product launch on ListMySaaS";
+export const alt = "Product launch on GetLaunched";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -68,7 +68,7 @@ export default async function Image({
               lineHeight: 1.05,
             }}
           >
-            {product?.name ?? "ListMySaaS"}
+            {product?.name ?? "GetLaunched"}
           </div>
           <div
             style={{
@@ -92,7 +92,7 @@ export default async function Image({
         }}
       >
         <div style={{ display: "flex", color: "#e9580b", fontWeight: 700 }}>
-          ListMySaaS
+          GetLaunched
         </div>
         <div
           style={{

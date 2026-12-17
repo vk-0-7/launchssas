@@ -14,6 +14,7 @@ export const DIRECTORY_REASONS: Record<string, string> = {
   no_form: "No public way to submit a product",
   offline: "The directory is offline or has moved",
   declined: "The directory declined the submission",
+  refunded: "Stopped because the order was refunded",
   skipped: "Skipped",
 };
 
