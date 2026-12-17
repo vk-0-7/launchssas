@@ -22,7 +22,7 @@ const { starter, growth } = DIRECTORY_PLANS;
 
 const timeline = [
   ["Today", "You pay once"],
-  ["Next", "You set a listing email"],
+  ["Next", "We start, you connect your email"],
   ["Over a few days", "We submit"],
   ["For 30 days", "We check for live links"],
 ] as const;

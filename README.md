@@ -59,11 +59,11 @@ Register one Dodo webhook at `/api/billing/webhook` for `payment.succeeded` and 
 
 ## Directory submissions
 
-A paid service offering 100 submissions for $49 or 300 submissions for $99, selected from `src/config/submission-sites.json` (626 sites; 567 handled by the agent, 14 by a person, 45 off because they're paid-only, need a backlink badge, have no form or are offline).
+A paid service offering 100 submissions for $49 or 300 submissions for $99, selected from `src/config/submission-sites.json` (561 in use, 112 off). The list is in priority order: directories that already accepted a product come first, open forms before ones that need an account. Directories that need a backlink badge, are paid-only, have no form, are offline, use a CAPTCHA or aren't proven are off.
 
 1. On `/directories` the customer pastes their URL. The form fetches the name, tagline, description, logo and screenshot (same AI extraction as launches), they choose **100 directories for $49** or **300 directories for $99**, check the details and pay once through Dodo. One paid order per website.
 2. The Dodo webhook marks the order paid and creates tasks up to the purchased package limit. They land on `/dashboard/directories/<order>`, which shows every directory with its status (In progress, In review, Live with the listing link, Couldn't list with a plain reason).
-3. Before the agent starts, the customer sets a **listing email**: either their company address (e.g. `listings@theirdomain.com`) forwarding to their private inbox address `<token>@INBOUND_EMAIL_DOMAIN`, or that inbox address directly. A test email with a code confirms the forwarding works. Directories that want a company email get the forwarded address; magic links and OTPs reach our inbox.
+3. Open forms are submitted right away, with the customer's GetLaunched inbox as the contact. Directories that need an account wait (shown as **Needs your email**) until the customer sets a **listing email**: either their company address (e.g. `listings@theirdomain.com`) forwarding to their private inbox address `<token>@INBOUND_EMAIL_DOMAIN`, or that inbox address directly. A test email with a code confirms the forwarding works. Directories that want a company email get the forwarded address; magic links and OTPs reach our inbox.
 4. The worker (`pnpm worker`) picks up tasks. For each directory a browser agent (Playwright + OpenAI function calling) opens the site, signs up with the listing email and a generated password (stored encrypted), fills the form, uploads the logo and screenshot, reads the verification mail and submits. Links in the listing carry `utm_source=<directory>&utm_medium=directory&utm_campaign=launch`.
 5. Every 6 hours for 30 days the worker checks submitted listings and marks them live when the page links the product. When every task is finished the customer gets an email with the totals.
 
@@ -78,7 +78,7 @@ A paid service offering 100 submissions for $49 or 300 submissions for $99, sele
    - Verify a subdomain such as `inbox.getlaunched.online` in SES and add its MX record: `10 inbound-smtp.<region>.amazonaws.com`.
    - Create an SNS topic and a receipt rule set (make it active) with a rule for that domain whose action is **Publish to Amazon SNS topic** with encoding **Base64**. Turn on spam and virus scanning.
    - Subscribe `https://<your app>/api/email/inbound` to the topic over HTTPS. The endpoint verifies SNS signatures and confirms the subscription itself.
-   - Set `INBOUND_EMAIL_DOMAIN` and `SES_INBOUND_TOPIC_ARN` on the web app.
+   - Set `INBOUND_EMAIL_DOMAIN` and `SES_INBOUND_TOPIC_ARN` on the web app, and `INBOUND_EMAIL_DOMAIN` on the worker too: without it nothing is submitted until the customer connects an email.
    - SNS notifications carry mail up to 150 KB, which is plenty for verification emails.
 3. **Secrets:** optionally set `DIRECTORY_SECRET_KEY` (otherwise `AUTH_SECRET` encrypts directory logins). The web app and worker must use the same value.
 4. **Worker:** run it on any always-on server with the web app's environment plus `OPENAI_API_KEY` (and optionally `OPENAI_AGENT_MODEL`, `WORKER_CONCURRENCY`):

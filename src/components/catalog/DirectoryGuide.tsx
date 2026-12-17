@@ -22,8 +22,8 @@ const stages = [
     RiGlobalLine,
   ],
   [
-    "Pay once, set a listing email",
-    "Pay once. Then choose the email directories should use: your own address forwarded to your private GetLaunched inbox, or the inbox itself.",
+    "Pay once, we start",
+    "We begin with directories that need no account. For the ones that email a sign-up link, connect your email and forward its mail to your private GetLaunched inbox.",
     RiMailLine,
   ],
   [
@@ -159,8 +159,8 @@ export function DirectoryGuide({
               "$49 covers 100 directories and $99 covers 300. We use directories that offer a free listing, skipping paid-only listings and those that require a backlink badge. Our team handles human checks or phone verification where needed.",
             ],
             [
-              "Why do I need a listing email?",
-              "Directories send sign-up links and codes by email. Forward an address on your domain (for example listings@yourdomain.com) to your private GetLaunched inbox, and our agent can confirm them for you. Only mail from the directory being submitted is read, and it’s deleted after 14 days. Some review sites only accept an address on your own domain.",
+              "Do I need to connect my email?",
+              "Not to get started: we submit right away to directories that need no account. Others send sign-up links and codes by email, and those wait until you connect yours. Forward an address on your domain (for example listings@yourdomain.com) to your private GetLaunched inbox, and our agent can confirm them for you. Only mail from the directory being submitted is read, and it’s deleted after 14 days. Some review sites only accept an address on your own domain.",
             ],
             [
               "What does dofollow mean?",
@@ -168,7 +168,7 @@ export function DirectoryGuide({
             ],
             [
               "How long does it take?",
-              "Most submissions finish within a few days of setting up your listing email. Each directory then reviews submissions on its own schedule, so some listings go live weeks later. Your dashboard updates as they do.",
+              "Most submissions finish within a few days. Each directory then reviews submissions on its own schedule, so some listings go live weeks later. Your dashboard updates as they do.",
             ],
             [
               "Will a directory listing improve my ranking?",

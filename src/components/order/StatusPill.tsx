@@ -1,0 +1,33 @@
+import {
+  RiCheckLine,
+  RiCloseLine,
+  RiLoader4Line,
+  RiMailLine,
+  RiSendPlaneLine,
+} from "react-icons/ri";
+import type { OrderTask } from "~/lib/order-view";
+
+export function StatusPill({ task }: { task: OrderTask }) {
+  if (task.needsEmail)
+    return (
+      <span className="od-pill" data-tone="wait">
+        <RiMailLine aria-hidden="true" />
+        Needs your email
+      </span>
+    );
+  const [Icon, label] = {
+    live: [RiCheckLine, "Live"] as const,
+    review: [RiSendPlaneLine, "Submitted, in review"] as const,
+    progress: [
+      RiLoader4Line,
+      task.running ? "Submitting now" : "In progress",
+    ] as const,
+    failed: [RiCloseLine, "Couldn’t list"] as const,
+  }[task.group];
+  return (
+    <span className="od-pill" data-tone={task.group}>
+      <Icon aria-hidden="true" />
+      {label}
+    </span>
+  );
+}

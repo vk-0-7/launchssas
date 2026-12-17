@@ -56,7 +56,7 @@ async function accountPassword(userId: string, domain: string, email: string) {
 }
 
 export async function runTask(browser: Browser, taskId: string) {
-  const { task, order, site, email } = await loadJob(taskId);
+  const { task, order, site, email, emailConnected } = await loadJob(taskId);
   const details = order.details as Record<string, string>;
   const dir = await mkdtemp(join(tmpdir(), "lms-task-"));
   const context = await browser.newContext({
@@ -86,9 +86,12 @@ export async function runTask(browser: Browser, taskId: string) {
           tags: details.tags ?? "",
           twitter: details.twitter ?? "",
           makerName: details.makerName ?? "",
+          phone: details.phone ?? "",
+          address: details.address ?? "",
           website: trackedUrl(order.website, site.domain),
           email,
         },
+        emailConnected,
         password: () => accountPassword(order.userId, site.domain, email),
         files: {
           logo: (await pngFile(dir, "logo", order.logo, 512))!,

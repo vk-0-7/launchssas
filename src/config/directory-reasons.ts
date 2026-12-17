@@ -1,5 +1,7 @@
 /** Customer-facing text for why a directory needed a person or was skipped. */
 export const DIRECTORY_REASONS: Record<string, string> = {
+  email_needed:
+    "Needs your email: connect it and forward its mail, then we submit this one",
   human_check:
     "The directory uses a human check, so our team finishes this one by hand",
   human_review: "Our team submits this directory by hand",
@@ -15,6 +17,7 @@ export const DIRECTORY_REASONS: Record<string, string> = {
   offline: "The directory is offline or has moved",
   declined: "The directory declined the submission",
   refunded: "Stopped because the order was refunded",
+  unproven: "Not in our current directory list",
   skipped: "Skipped",
 };
 

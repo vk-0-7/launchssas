@@ -103,12 +103,12 @@ it("asks for the listing email after payment and summarises when done", () => {
     orderUrl: "https://getlaunched.online/dashboard/directories/o1",
   });
   expect(paid.subject).toBe(
-    "One step left: set up the listing email for Acme <b>",
+    "We’re submitting Acme <b> to directories",
   );
   expect(paid.html).toContain("Acme &lt;b&gt;");
   expect(paid.html).not.toContain("Unsubscribe");
   expect(paid.text).toContain(
-    "Set up the listing email: https://getlaunched.online/dashboard/directories/o1",
+    "Connect your email: https://getlaunched.online/dashboard/directories/o1",
   );
   const done = directoryOrderEmail({
     links: service,

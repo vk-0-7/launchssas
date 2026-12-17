@@ -1,4 +1,9 @@
 import { db } from "~/server/db";
+import {
+  ensureInbox,
+  inboundDomain,
+  inboxAddress,
+} from "~/server/directory/inbox";
 import { completeOrderIfDone } from "~/server/directory/orders";
 import type { AgentResult } from "./agent";
 
@@ -14,19 +19,26 @@ const SITE_REASONS = new Set([
 const MANUAL_REASONS = new Set(["human_check", "oauth_only", "phone_required"]);
 
 /**
- * Claims the next runnable task: paid order, verified listing email, an
- * automatic site, and no other task running on the same directory.
+ * Claims the next runnable task: paid order, an automatic site, and no other
+ * task running on the same directory. Directories that need an account wait
+ * until the customer connects their email; open forms don't, as long as we
+ * have an inbox address to give as the contact.
  */
 export async function claimTask() {
+  const hasInbox = !!inboundDomain();
   const rows = await db.$queryRaw<{ id: string }[]>`
     UPDATE "lms_directory_task" t
     SET "status" = 'running', "claimedAt" = now(), "attempts" = t."attempts" + 1, "updatedAt" = now()
     WHERE t."id" = (
       SELECT t2."id" FROM "lms_directory_task" t2
       JOIN "lms_directory_order" o ON o."id" = t2."orderId" AND o."status" = 'paid'
-      JOIN "lms_listing_inbox" i ON i."userId" = o."userId" AND i."status" = 'verified'
       JOIN "lms_submission_site" s ON s."domain" = t2."siteDomain" AND s."mode" = 'auto'
+      LEFT JOIN "lms_listing_inbox" i ON i."userId" = o."userId"
       WHERE t2."status" = 'queued' AND t2."runAfter" <= now()
+        AND (
+          i."status" = 'verified'
+          OR (${hasInbox} AND s."access" = 'open' AND t2."reason" IS DISTINCT FROM 'email_needed')
+        )
         AND NOT EXISTS (
           SELECT 1 FROM "lms_directory_task" r
           WHERE r."siteDomain" = t2."siteDomain" AND r."status" = 'running'
@@ -47,10 +59,13 @@ export async function loadJob(taskId: string) {
   const site = await db.submissionSite.findUniqueOrThrow({
     where: { domain: task.siteDomain },
   });
-  const inbox = await db.listingInbox.findUniqueOrThrow({
-    where: { userId: task.order.userId },
-  });
-  return { task, order: task.order, site, email: inbox.listingEmail! };
+  const inbox = await ensureInbox(task.order.userId);
+  // Until the customer connects an email, their GetLaunched inbox is the
+  // contact address.
+  const emailConnected = inbox.status === "verified";
+  const email = emailConnected ? inbox.listingEmail : inboxAddress(inbox.token);
+  if (!email) throw new Error("No listing email for this order.");
+  return { task, order: task.order, site, email, emailConnected };
 }
 
 /** Saves what the agent did and moves the task (and order) along. */
@@ -92,6 +107,9 @@ export async function recordResult(
   ) {
     data = { status: "failed", reason: outcome.reason };
     if (SITE_REASONS.has(outcome.reason)) site = "failure";
+  } else if (outcome.kind === "give_up" && outcome.reason === "email_needed") {
+    // Waits in the queue until the customer connects their email.
+    data = { status: "queued", reason: "email_needed" };
   } else if (attempts < MAX_ATTEMPTS) {
     // Errors, "other" and a verification email that hasn't arrived: retry.
     data = {

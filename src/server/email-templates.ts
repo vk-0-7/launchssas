@@ -408,19 +408,19 @@ export function directoryOrderEmail({
   const paid = event === "paid";
   const subject = oneLine(
     paid
-      ? `One step left: set up the listing email for ${productName}`
+      ? `We’re submitting ${productName} to directories`
       : `${productName}: directory submissions finished`,
   );
   const lines = paid
     ? [
-        `Thanks for your order. We’re ready to submit ${productName} to directories.`,
-        "Directories send sign-up links and codes by email, so before we start, choose the email they should use: an address on your domain (like listings@yourdomain.com) forwarded to your private GetLaunched inbox, or the inbox address itself. It takes two minutes.",
+        `Thanks for your order. We’re starting with the directories that don’t need an account.`,
+        "Some directories send a sign-up link or code by email. To let us finish those too, choose the email they should use: an address on your domain (like listings@yourdomain.com) forwarded to your private GetLaunched inbox, or the inbox address itself. It takes two minutes.",
       ]
     : [
         `We’ve finished submitting ${productName}.`,
         `${live} listing${live === 1 ? " is" : "s are"} live, ${review} ${review === 1 ? "is" : "are"} waiting for the directory’s review and ${failed} couldn’t be listed. Your dashboard has every listing link, and we keep checking the ones in review.`,
       ];
-  const cta = paid ? "Set up the listing email" : "See your listings";
+  const cta = paid ? "Connect your email" : "See your listings";
   const html = layout({
     preheader: lines[0]!,
     heading: escapeHtml(subject),

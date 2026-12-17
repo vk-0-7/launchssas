@@ -234,6 +234,7 @@ export async function loadOrder(id: string, userId: string) {
           listingUrl: true,
           submittedAt: true,
           liveAt: true,
+          checkedAt: true,
           updatedAt: true,
         },
         orderBy: [{ updatedAt: "desc" }],
@@ -245,17 +246,61 @@ export async function loadOrder(id: string, userId: string) {
     (
       await db.submissionSite.findMany({
         where: { domain: { in: order.tasks.map((task) => task.siteDomain) } },
-        select: { domain: true, name: true },
+        select: { domain: true, name: true, access: true },
       })
-    ).map((site) => [site.domain, site.name]),
+    ).map((site) => [site.domain, site]),
   );
   return {
     ...order,
     tasks: order.tasks.map((task) => ({
       ...task,
-      siteName: names.get(task.siteDomain) ?? task.siteDomain,
+      siteName: names.get(task.siteDomain)?.name ?? task.siteDomain,
+      access: names.get(task.siteDomain)?.access ?? "open",
     })),
   };
+}
+
+/** What a customer can still change while submissions are running. */
+export const orderDetailsInput = z.strictObject({
+  tagline: z.string().trim().min(1).max(80),
+  description: z.string().trim().min(MIN_DIRECTORY_DESCRIPTION).max(2000),
+  tags: z.string().trim().max(160),
+  twitter: z.union([z.literal(""), websiteURL]),
+  makerName: z.string().trim().max(80),
+  phone: z.union([
+    z.literal(""),
+    z
+      .string()
+      .trim()
+      .regex(/^\+?[\d\s().-]{7,24}$/),
+  ]),
+  address: z.string().trim().max(200),
+});
+export type OrderDetails = z.infer<typeof orderDetailsInput>;
+
+/** Updates the details used for directories that aren't submitted yet. */
+export async function updateOrderDetails(
+  id: string,
+  userId: string,
+  { tagline, description, ...extra }: OrderDetails,
+) {
+  if (!/^[a-z0-9]{1,40}$/i.test(id)) return false;
+  return db.$transaction(async (tx) => {
+    const order = await tx.directoryOrder.findFirst({
+      where: { id, userId, status: "paid", completedAt: null },
+      select: { details: true },
+    });
+    if (!order) return false;
+    await tx.directoryOrder.update({
+      where: { id },
+      data: {
+        tagline,
+        description,
+        details: { ...(order.details as Prisma.JsonObject), ...extra },
+      },
+    });
+    return true;
+  });
 }
 
 /** When every task has ended, the order is complete. */

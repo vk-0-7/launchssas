@@ -58,14 +58,24 @@ export async function syncSubmissionSites() {
   return changed;
 }
 
-/** Sites an order is submitted to: everything that isn't switched off. */
+const PRIORITY = new Map(
+  SITE_CONFIG.map((site, index) => [site.domain, index]),
+);
+
+/**
+ * Sites an order is submitted to, best first: everything that isn't switched
+ * off, in the bundled list's order. That list starts with directories that
+ * have accepted a product before, open forms ahead of ones needing an account.
+ */
 export async function orderSites() {
   if (!(await db.submissionSite.count())) await syncSubmissionSites();
-  return db.submissionSite.findMany({
+  const rows = await db.submissionSite.findMany({
     where: { mode: { not: "off" } },
     select: { domain: true, mode: true, reason: true },
     orderBy: { domain: "asc" },
   });
+  const rank = (domain: string) => PRIORITY.get(domain) ?? SITE_CONFIG.length;
+  return rows.sort((a, b) => rank(a.domain) - rank(b.domain));
 }
 
 /** Same count as orderSites, from the bundled list (for the sales page). */

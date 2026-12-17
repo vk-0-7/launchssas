@@ -220,11 +220,14 @@ describe.skipIf(!run)("submission agent in a browser", () => {
       tags: "",
       twitter: "",
       makerName: "",
+      phone: "",
+      address: "",
       website: "https://acme.example/?utm_source=127-0-0-1",
       email: "listings@acme.example",
     },
     password: () => Promise.resolve("s3cret-Pass7a"),
     files: { logo: join(dir, "logo.png"), screenshot: null },
+    emailConnected: true,
     readMail: () => Promise.resolve(mailbox),
     sleep: (ms) => new Promise((r) => setTimeout(r, Math.min(ms, 50))),
   });
@@ -319,6 +322,27 @@ describe.skipIf(!run)("submission agent in a browser", () => {
     expect(result.proof).toMatch(/^data:image\/jpeg;base64,/);
     expect(result.log.join("\n")).not.toContain("s3cret");
     expect(result.log.join("\n")).not.toContain("listings@acme.example");
+  }, 60_000);
+
+  it("makes no account until the customer connects an email", async () => {
+    const before = accounts.size;
+    const d = { ...(await deps()), emailConnected: false };
+    const result = await runAgent(
+      d,
+      scriptedModel([
+        (v) => ["click", { id: idOf(v, /link "Submit your tool"/) }],
+        (v) => [
+          "fill",
+          { id: idOf(v, /input:password "Password/), text: "{{password}}" },
+        ],
+      ]),
+    );
+    await d.context.close();
+    expect(result.outcome).toMatchObject({
+      kind: "give_up",
+      reason: "email_needed",
+    });
+    expect(accounts.size).toBe(before);
   }, 60_000);
 
   it("won't type the account details on another site a popup opened", async () => {

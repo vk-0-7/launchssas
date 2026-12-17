@@ -1267,6 +1267,18 @@ async function Submissions({
                               <dd>{details.makerName}</dd>
                             </>
                           )}
+                          {details.phone && (
+                            <>
+                              <dt>Phone</dt>
+                              <dd>{details.phone}</dd>
+                            </>
+                          )}
+                          {details.address && (
+                            <>
+                              <dt>Address</dt>
+                              <dd>{details.address}</dd>
+                            </>
+                          )}
                           <dt>Listing email</dt>
                           <dd>{row.listingEmail ?? "not set up yet"}</dd>
                           <dt>Description</dt>
