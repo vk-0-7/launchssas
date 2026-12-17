@@ -1,5 +1,7 @@
 import { type MetadataRoute } from "next";
-import { CATEGORIES } from "~/config/categories";
+import { CATEGORIES, categoryFor } from "~/config/categories";
+import { MIN_ALTERNATIVES } from "~/server/compare";
+import { categoryCounts } from "~/server/listings";
 import { directoryCatalog } from "~/config/directories";
 import { availableLists } from "~/config/directory-lists";
 import { siteConfig } from "~/config/site";
@@ -37,12 +39,28 @@ async function productPages(origin: string): Promise<MetadataRoute.Sitemap> {
       take: 45000,
     });
     const makers = [...new Set(products.map((product) => product.userId))];
+    // An alternatives page is worth indexing once its category has enough.
+    const counts = await categoryCounts();
+    const listings = await db.catalogListing.findMany({
+      where: { kind: "product", sample: false },
+      select: { slug: true, category: true },
+    });
+    const withAlternatives = listings.filter(
+      (listing) =>
+        (counts.get(categoryFor(listing.category).slug) ?? 0) >
+        MIN_ALTERNATIVES,
+    );
     return [
       ...products.map((product) => ({
         url: `${origin}/products/${product.id}`,
         lastModified: product.editedAt ?? product.createdAt,
         changeFrequency: "weekly" as const,
         priority: 0.7,
+      })),
+      ...withAlternatives.map((listing) => ({
+        url: `${origin}/products/${listing.slug}/alternatives`,
+        changeFrequency: "weekly" as const,
+        priority: 0.5,
       })),
       ...makers.map((id) => ({
         url: `${origin}/makers/${id}`,

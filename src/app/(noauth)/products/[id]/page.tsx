@@ -543,7 +543,9 @@ export default async function ProductPage({
           <section className="product-similar" aria-labelledby="similar-title">
             <h2 id="similar-title">
               Similar {category.name} products
-              <Link href={`/categories/${category.slug}`}>See all</Link>
+              <Link href={`/products/${product.id}/alternatives`}>
+                Compare alternatives
+              </Link>
             </h2>
             <LaunchList rows={similar} />
           </section>

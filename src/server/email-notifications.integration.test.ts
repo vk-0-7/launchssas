@@ -380,7 +380,15 @@ describe.skipIf(!database)("notification emails", () => {
 
     const first = await notifications.queueWeeklyDigest(now);
     expect(first.queued).toBeGreaterThan(0);
-    expect((await notifications.queueWeeklyDigest(now)).queued).toBe(0);
+    // Users that other test files create meanwhile get theirs; nobody that
+    // already has one gets a second.
+    const again = await notifications.queueWeeklyDigest(now);
+    expect(again.queued).toBeLessThan(first.queued);
+    expect(
+      await db.emailNotification.count({
+        where: { dedupeKey: `digest:${week}:${maker}` },
+      }),
+    ).toBe(1);
     expect(
       await notifications.queueWeeklyDigest(now + 4 * 86400000),
     ).toMatchObject({ queued: 0, reason: "late" });
@@ -400,7 +408,9 @@ describe.skipIf(!database)("notification emails", () => {
     for (let i = 0; i < 40; i++)
       if (!(await notifications.deliverPendingEmails(50)).length) break;
     const digest = sent().find((email) => email.subject.includes("won"))!;
-    expect(digest.subject).toBe(`Digest 0 ${run} won Week 212 on GetLaunched 🏆`);
+    expect(digest.subject).toBe(
+      `Digest 0 ${run} won Week 212 on GetLaunched 🏆`,
+    );
     expect(digest.html).toContain(`Digest 1 ${run}`);
     expect(digest.html).toContain("?week=2030-12-30");
     expect(
