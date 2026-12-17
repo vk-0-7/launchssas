@@ -190,16 +190,17 @@ export async function deleteComment(
       comment.product.userId !== userId
     )
       return "forbidden" as const;
-    const replies = await tx.productComment.count({
-      where: { parentId: commentId },
-    });
     const { count } = await tx.productComment.deleteMany({
       where: { id: commentId },
     });
+    // Recount rather than decrement: two deletes racing on a comment and
+    // its reply would otherwise subtract the reply twice.
     if (count)
       await tx.catalogListing.updateMany({
         where: { slug: productId },
-        data: { comments: { decrement: count + replies } },
+        data: {
+          comments: await tx.productComment.count({ where: { productId } }),
+        },
       });
     return "deleted" as const;
   });

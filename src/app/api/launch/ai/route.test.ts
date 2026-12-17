@@ -16,13 +16,11 @@ beforeEach(() => {
   vi.stubEnv("OPENAI_API_KEY", "test-key");
   vi.stubGlobal("fetch", mocks.fetch);
   mocks.fetch.mockReset();
-  mocks.read
-    .mockReset()
-    .mockResolvedValue({
-      source: "Example is a product for builders.",
-      icons: [],
-      previews: [],
-    });
+  mocks.read.mockReset().mockResolvedValue({
+    source: "Example is a product for builders.",
+    icons: [],
+    previews: [],
+  });
   mocks.media.mockReset().mockResolvedValue({});
   mocks.allow.mockReset().mockResolvedValue(true);
   mocks.session.mockResolvedValue({ user: { id: randomUUID() } });
@@ -41,6 +39,8 @@ const output = {
   tagline: "Build with Example",
   category: "Productivity",
   description: "A product for builders.",
+  pricing: "Freemium",
+  platforms: ["Web", "Mac"],
 };
 const response = () => ({
   status: "completed",
@@ -67,6 +67,26 @@ it("extracts structured website facts using a bounded request", async () => {
   expect(body.store).toBe(false);
   expect(body.max_output_tokens).toBe(1200);
   expect(body.model).toBe("gpt-6-luna");
+});
+it("drops unknown pricing and platforms the model returns", async () => {
+  const odd = { ...output, pricing: "Cheap", platforms: ["Web", "Amiga"] };
+  mocks.fetch.mockResolvedValue(
+    Response.json({
+      ...response(),
+      output: [
+        {
+          type: "message",
+          content: [{ type: "output_text", text: JSON.stringify(odd) }],
+        },
+      ],
+    }),
+  );
+  const res = await POST(request());
+  expect(await res.json()).toEqual({
+    ...output,
+    pricing: "",
+    platforms: ["Web"],
+  });
 });
 it("does not invoke OpenAI when the website cannot be read", async () => {
   mocks.read.mockRejectedValue(new Error("Website unavailable"));

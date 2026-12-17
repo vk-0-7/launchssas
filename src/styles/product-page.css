@@ -938,3 +938,66 @@
   text-decoration-color: #f2b48f;
   text-underline-offset: 3px;
 }
+
+/* Store links, maker FAQ and similar products. */
+.product-stores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.product-stores a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: #141927;
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+}
+.product-stores a:hover {
+  background: #2a3142;
+}
+.product-faq,
+.product-similar {
+  display: grid;
+  gap: 10px;
+  padding: 20px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.product-faq h2,
+.product-similar h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+.product-similar h2 a {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--orange);
+}
+.product-faq details {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.product-faq summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: #141927;
+}
+.product-faq details p {
+  margin-top: 6px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #444b5a;
+  white-space: pre-line;
+}

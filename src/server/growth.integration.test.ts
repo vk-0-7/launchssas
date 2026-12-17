@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import type { db as Db } from "~/server/db";
+import { emptyDetails } from "~/lib/launch";
 
 const database = process.env.LAUNCH_TEST_DATABASE;
 
@@ -109,13 +110,10 @@ describe.skipIf(!database)("edits, reports, stats, profiles and badges", () => {
       logo,
       gallery: [shot],
       details: {
+        ...emptyDetails,
         description: "Now better",
         category: "AI",
-        pricing: "Free",
-        audience: "",
-        tech: "",
-        social: "",
-        video: "",
+        pricing: "Free" as const,
       },
     };
     expect(await editLaunch(live, fan, input)).toEqual({

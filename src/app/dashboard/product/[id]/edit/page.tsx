@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { EditLaunchForm } from "~/components/catalog/EditLaunchForm";
 import { auth } from "~/lib/auth";
-import { detailsSchema } from "~/lib/launch";
+import { readDetails } from "~/lib/launch";
 import { db } from "~/server/db";
 
 export const metadata = {
@@ -43,7 +43,7 @@ export default async function EditLaunchPage({
   if (!launch) notFound();
   return (
     <EditLaunchForm
-      launch={{ ...launch, details: detailsSchema.parse(launch.details) }}
+      launch={{ ...launch, details: readDetails(launch.details) }}
     />
   );
 }

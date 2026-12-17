@@ -117,3 +117,9 @@ export async function weeklyWinners(weeks = 52, now = Date.now()) {
     .sort(([a], [b]) => b - a)
     .map(([week, rows]) => ({ week, rows }));
 }
+
+/** Up to `take` other live launches in the same category, most upvoted first. */
+export async function similarRows(id: string, slug: string, take = 4) {
+  const rows = await categoryRows(slug);
+  return rows.filter((row) => row.id !== id).slice(0, take);
+}

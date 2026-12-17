@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { readDetails } from "~/lib/launch";
 import { db } from "~/server/db";
 
 type Tx = Prisma.TransactionClient;
@@ -53,7 +54,7 @@ export async function publishWith(
     where: { id },
     data: { published: true, eventId, paymentId },
   });
-  const details = product.details as { category: string; pricing: string };
+  const details = readDetails(product.details);
   const existing = await tx.catalogListing.findUnique({
     where: { slug: id },
     select: { launchedAt: true },

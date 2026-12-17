@@ -5,8 +5,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import {
+  RiAppleFill,
   RiArrowRightUpLine,
   RiCalendarLine,
+  RiGithubFill,
+  RiGooglePlayFill,
   RiEditLine,
   RiExternalLinkLine,
   RiPriceTag3Line,
@@ -14,6 +17,7 @@ import {
 } from "react-icons/ri";
 import { BadgeEmbed } from "~/components/catalog/BadgeEmbed";
 import { LaunchFooter } from "~/components/catalog/LaunchFooter";
+import { LaunchList } from "~/components/catalog/LaunchList";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { ViewTracker, VisitLink } from "~/components/catalog/LaunchTracking";
 import { MakerStats } from "~/components/catalog/MakerStats";
@@ -25,9 +29,10 @@ import { absoluteUrl } from "~/config/site";
 import { auth } from "~/lib/auth";
 import { displayName } from "~/lib/display-name";
 import { categoryFor } from "~/config/categories";
-import { detailsSchema } from "~/lib/launch";
+import { readDetails } from "~/lib/launch";
 import { launchWeek, weekLabel } from "~/lib/launch-week";
 import { db } from "~/server/db";
+import { similarRows } from "~/server/listings";
 import { launchStats } from "~/server/stats";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
@@ -55,8 +60,7 @@ export async function generateMetadata({
   if (!product?.published) return { robots: { index: false, follow: false } };
   const title = `${product.name}: ${product.tagline}`;
   const description =
-    detailsSchema.parse(product.details).description.slice(0, 200) ||
-    product.tagline;
+    readDetails(product.details).description.slice(0, 200) || product.tagline;
   const url = "/products/" + product.id;
   return {
     title,
@@ -79,7 +83,9 @@ export default async function ProductPage({
   // Only the maker can see a launch before it's public.
   if (!product || (!product.published && !isMaker)) notFound();
 
-  const [listing, maker, comments, vote] = await Promise.all([
+  const details = readDetails(product.details);
+  const category = details.category ? categoryFor(details.category) : null;
+  const [listing, maker, comments, vote, similar] = await Promise.all([
     db.catalogListing.findUnique({
       where: { slug: product.id },
       select: { score: true, launchedAt: true },
@@ -108,17 +114,65 @@ export default async function ProductPage({
           select: { userId: true },
         })
       : null,
+    category && product.published
+      ? similarRows(product.id, category.slug).catch(() => [])
+      : [],
   ]);
   const stats =
     isMaker && product.published ? await launchStats(product.id) : null;
-  const details = detailsSchema.parse(product.details);
   const launchedAt = listing?.launchedAt ?? null;
   const facts = [
-    ["Category", details.category],
-    ["Pricing", details.pricing],
+    ["Pricing", [details.pricing, details.price].filter(Boolean).join(" · ")],
+    ["Platforms", details.platforms.join(", ")],
     ["Built for", details.audience],
     ["Tech stack", details.tech],
   ].filter(([, value]) => value);
+  const stores = [
+    details.appStore && {
+      href: details.appStore,
+      label: "App Store",
+      icon: <RiAppleFill aria-hidden="true" />,
+    },
+    details.playStore && {
+      href: details.playStore,
+      label: "Google Play",
+      icon: <RiGooglePlayFill aria-hidden="true" />,
+    },
+    details.github && {
+      href: details.github,
+      label: "GitHub",
+      icon: <RiGithubFill aria-hidden="true" />,
+    },
+  ].filter((store) => !!store);
+  const pageUrl = absoluteUrl("/products/" + product.id);
+  const structured = product.published
+    ? [
+        {
+          "@context": "https://schema.org",
+          "@type": "SoftwareApplication",
+          name: product.name,
+          description: details.description || product.tagline,
+          url: product.website,
+          mainEntityOfPage: pageUrl,
+          applicationCategory: category?.name ?? "BusinessApplication",
+          operatingSystem: details.platforms.length
+            ? details.platforms.join(", ")
+            : undefined,
+          ...(details.pricing === "Free" || details.pricing === "Open source"
+            ? { offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } }
+            : {}),
+        },
+        details.faq.length > 0 && {
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: details.faq.map((item) => ({
+            "@type": "Question",
+            name: item.question,
+            acceptedAnswer: { "@type": "Answer", text: item.answer },
+          })),
+        },
+      ].filter(Boolean)
+    : [];
 
   return (
     <LaunchShell className="product-page">
@@ -155,10 +209,8 @@ export default async function ProductPage({
             </h1>
             <p>{product.tagline}</p>
             <div className="product-meta">
-              {details.category && (
-                <Link
-                  href={`/categories/${categoryFor(details.category).slug}`}
-                >
+              {category && (
+                <Link href={`/categories/${category.slug}`}>
                   <RiPriceTag3Line aria-hidden="true" />
                   {details.category}
                 </Link>
@@ -251,6 +303,21 @@ export default async function ProductPage({
               ))}
             </dl>
           )}
+          {stores.length > 0 && (
+            <p className="product-stores">
+              {stores.map((store) => (
+                <a
+                  key={store.label}
+                  rel="nofollow noopener"
+                  target="_blank"
+                  href={store.href}
+                >
+                  {store.icon}
+                  {store.label}
+                </a>
+              ))}
+            </p>
+          )}
           {(details.video || details.social) && (
             <p className="product-links">
               {details.video && (
@@ -287,6 +354,18 @@ export default async function ProductPage({
           )}
         </section>
 
+        {details.faq.length > 0 && (
+          <section className="product-faq" aria-labelledby="faq-title">
+            <h2 id="faq-title">Questions about {product.name}</h2>
+            {details.faq.map((item, i) => (
+              <details key={i} open={i === 0}>
+                <summary>{item.question}</summary>
+                <p>{item.answer}</p>
+              </details>
+            ))}
+          </section>
+        )}
+
         {stats && <MakerStats stats={stats} upvotes={listing?.score ?? 0} />}
         {isMaker && product.published && (
           <BadgeEmbed
@@ -308,7 +387,25 @@ export default async function ProductPage({
             author: comment.user,
           }))}
         />
+        {similar.length > 0 && category && (
+          <section className="product-similar" aria-labelledby="similar-title">
+            <h2 id="similar-title">
+              Similar {category.name} products
+              <Link href={`/categories/${category.slug}`}>See all</Link>
+            </h2>
+            <LaunchList rows={similar} />
+          </section>
+        )}
       </article>
+      {structured.map((data, i) => (
+        <script
+          key={i}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(data).replace(/</g, "\\u003c"),
+          }}
+        />
+      ))}
       <LaunchFooter />
     </LaunchShell>
   );

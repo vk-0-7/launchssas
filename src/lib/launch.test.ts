@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { websiteURL, detailsSchema, launchSchema, totalFor } from "./launch";
+import {
+  websiteURL,
+  detailsSchema,
+  detailsError,
+  launchSchema,
+  totalFor,
+} from "./launch";
 describe("launch editor", () => {
   it("accepts bare domains and rejects unsafe URLs", () => {
     expect(websiteURL.parse("example.com")).toBe("https://example.com/");
@@ -50,5 +56,41 @@ describe("launch editor", () => {
       expect(launchSchema.safeParse({ ...valid, ...invalid }).success).toBe(
         false,
       );
+  });
+  it("maps old free-text pricing onto a model and keeps the price", () => {
+    expect(detailsSchema.parse({ pricing: "$9/mo" })).toMatchObject({
+      pricing: "Paid",
+      price: "$9/mo",
+    });
+    expect(detailsSchema.parse({ pricing: "Freemium" })).toMatchObject({
+      pricing: "Freemium",
+      price: "",
+    });
+    expect(
+      detailsSchema.parse({ pricing: "Paid", price: "From $5" }),
+    ).toMatchObject({ pricing: "Paid", price: "From $5" });
+  });
+  it("checks store links, platforms and the FAQ", () => {
+    const ok = detailsSchema.parse({
+      appStore: "https://apps.apple.com/app/id1",
+      playStore: "https://play.google.com/store/apps/details?id=x",
+      github: "github.com/me/repo",
+      platforms: ["iOS", "Web", "iOS"],
+      faq: [
+        { question: "Is it free?", answer: "Yes." },
+        { question: " ", answer: "" },
+      ],
+    });
+    expect(ok.platforms).toEqual(["Web", "iOS"]);
+    expect(ok.github).toBe("https://github.com/me/repo");
+    expect(ok.faq).toEqual([{ question: "Is it free?", answer: "Yes." }]);
+    expect(detailsError({ appStore: "https://evil.example/app" })).toMatch(
+      /App Store/,
+    );
+    expect(detailsError({ platforms: ["Amiga"] })).toBeTruthy();
+    expect(detailsError({ faq: [{ question: "Why?", answer: "" }] })).toMatch(
+      /FAQ/,
+    );
+    expect(detailsError({})).toBe("");
   });
 });

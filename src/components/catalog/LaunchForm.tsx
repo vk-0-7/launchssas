@@ -15,7 +15,9 @@ import {
   Lock,
 } from "lucide-react";
 import { LaunchShell } from "./LaunchShell";
-import { CATEGORY_NAMES, categoryFor } from "~/config/categories";
+import { categoryFor } from "~/config/categories";
+import { PLATFORMS, PRICING_MODELS } from "~/config/product-fields";
+import { LaunchDetailsFields } from "./LaunchDetailsFields";
 import { LaunchMedia } from "./LaunchMedia";
 import {
   bundles,
@@ -23,7 +25,9 @@ import {
   includesAd,
   totalFor,
   websiteURL,
-  detailsSchema,
+  detailsError,
+  emptyDetails,
+  type LaunchDetails,
   type Plan,
 } from "~/lib/launch";
 
@@ -57,20 +61,10 @@ const comparisons = [
   ["Newsletter recap", "—", "Featured"],
   ["Launch story", "—", "4+ backlinks"],
 ];
-const initial = {
-  name: "",
-  tagline: "",
-  website: "",
-  description: "",
-  category: "",
-  tech: "",
-  social: "",
-  audience: "",
-  pricing: "",
-  video: "",
-};
+const initial = { name: "", tagline: "", website: "" };
 export function LaunchForm({ preview }: { preview: boolean }) {
   const [values, setValues] = useState(initial);
+  const [details, setDetails] = useState<LaunchDetails>(emptyDetails);
   const [logo, setLogo] = useState<string[]>([]);
   const [gallery, setGallery] = useState<string[]>([]);
   const [plan, setPlan] = useState<Plan>("Premium");
@@ -80,7 +74,7 @@ export function LaunchForm({ preview }: { preview: boolean }) {
   const [ai, setAI] = useState("");
   const [mediaNotice, setMediaNotice] = useState("");
   const [sending, setSending] = useState(false);
-  const { name, tagline, website, ...details } = values;
+  const { name, tagline, website } = values;
   const total = totalFor(plan, ad);
   const missing = [
     !name.trim() && "Product Name",
@@ -95,14 +89,18 @@ export function LaunchForm({ preview }: { preview: boolean }) {
     setAd(false);
     setError("");
   }
-  function bind(field: keyof typeof values) {
+  function change(patch: Partial<LaunchDetails>) {
+    setDetails((previous) => ({ ...previous, ...patch }));
+    setError("");
+  }
+  function bind(field: keyof typeof values | "description" | "video") {
+    const isDetail = field === "description" || field === "video";
     return {
-      value: values[field],
+      value: isDetail ? details[field] : values[field],
       onChange: (
-        e: React.ChangeEvent<
-          HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-        >,
+        e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
       ) => {
+        if (isDetail) return change({ [field]: e.target.value });
         setValues({ ...values, [field]: e.target.value });
         setError("");
       },
@@ -129,9 +127,32 @@ export function LaunchForm({ preview }: { preview: boolean }) {
         mediaNotice: notice,
         ...facts
       } = result;
-      if (typeof facts.category === "string")
-        facts.category = facts.category ? categoryFor(facts.category).name : "";
-      setValues((previous) => ({ ...previous, ...facts }));
+      const text = (value: unknown) =>
+        typeof value === "string" ? value : undefined;
+      setValues((previous) => ({
+        ...previous,
+        name: text(facts.name) ?? previous.name,
+        tagline: text(facts.tagline) ?? previous.tagline,
+      }));
+      const platforms: unknown = facts.platforms;
+      setDetails((previous) => ({
+        ...previous,
+        description: text(facts.description) ?? previous.description,
+        category:
+          facts.category === undefined
+            ? previous.category
+            : text(facts.category)
+              ? categoryFor(facts.category).name
+              : "",
+        // Keep what the maker already chose; fill only what's still empty.
+        pricing: previous.pricing
+          ? previous.pricing
+          : (PRICING_MODELS.find((model) => model === facts.pricing) ?? ""),
+        platforms:
+          previous.platforms.length || !Array.isArray(platforms)
+            ? previous.platforms
+            : PLATFORMS.filter((p) => platforms.includes(p)),
+      }));
       if (mode === "Fill") {
         if (fetchedLogo)
           setLogo((current) => (current.length ? current : [fetchedLogo]));
@@ -154,10 +175,8 @@ export function LaunchForm({ preview }: { preview: boolean }) {
     if (hint) return setError(hint);
     if (!websiteURL.safeParse(website).success)
       return setError("Enter a valid website URL.");
-    if (!detailsSchema.safeParse(details).success)
-      return setError(
-        "Check your social URL and YouTube, Vimeo or Loom video link.",
-      );
+    const problem = detailsError(details);
+    if (problem) return setError(problem);
     if (preview) {
       setError("This is a preview. Sign in to submit a product.");
       return;
@@ -530,37 +549,11 @@ export function LaunchForm({ preview }: { preview: boolean }) {
             <Plus />
             <span>
               <strong>More details</strong>Optional · category, pricing,
-              audience, tech and social
+              platforms, app links and FAQ
             </span>
             <ChevronDown />
           </summary>
-          <section className="lf-fields">
-            {(
-              ["category", "pricing", "audience", "tech", "social"] as const
-            ).map((field) => (
-              <label key={field}>
-                {field === "social"
-                  ? "Social URL"
-                  : field[0]!.toUpperCase() + field.slice(1)}
-                {field === "category" ? (
-                  <select {...bind(field)}>
-                    <option value="">Choose a category</option>
-
-                    {CATEGORY_NAMES.map((name) => (
-                      <option key={name}>{name}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    {...bind(field)}
-                    maxLength={
-                      field === "pricing" ? 40 : field === "social" ? 500 : 160
-                    }
-                  />
-                )}
-              </label>
-            ))}
-          </section>
+          <LaunchDetailsFields details={details} change={change} />
         </details>
         <div className="lf-sticky">
           {error && <p role="alert">{error}</p>}

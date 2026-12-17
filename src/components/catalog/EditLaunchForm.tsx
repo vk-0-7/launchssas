@@ -3,21 +3,11 @@
 import { ArrowRight, Globe, SquarePlay } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { detailsSchema } from "~/lib/launch";
-import { CATEGORY_NAMES } from "~/config/categories";
+import { detailsError, type LaunchDetails } from "~/lib/launch";
+import { LaunchDetailsFields } from "./LaunchDetailsFields";
 import { LaunchMedia } from "./LaunchMedia";
 import { LaunchShell } from "./LaunchShell";
 import "~/styles/launch-form.css";
-
-type Details = {
-  description: string;
-  category: string;
-  pricing: string;
-  audience: string;
-  tech: string;
-  social: string;
-  video: string;
-};
 
 export function EditLaunchForm({
   launch,
@@ -29,29 +19,33 @@ export function EditLaunchForm({
     website: string;
     logo: string;
     gallery: string[];
-    details: Details;
+    details: LaunchDetails;
   };
 }) {
   const [values, setValues] = useState({
     name: launch.name,
     tagline: launch.tagline,
-    ...launch.details,
   });
+  const [details, setDetails] = useState<LaunchDetails>(launch.details);
   const [logo, setLogo] = useState<string[]>([launch.logo]);
   const [gallery, setGallery] = useState<string[]>(launch.gallery);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
-  const { name, tagline, ...details } = values;
+  const { name, tagline } = values;
 
-  function bind(field: keyof typeof values) {
+  function change(patch: Partial<LaunchDetails>) {
+    setDetails((previous) => ({ ...previous, ...patch }));
+    setError("");
+  }
+  function bind(field: keyof typeof values | "description" | "video") {
+    const isDetail = field === "description" || field === "video";
     return {
-      value: values[field],
+      value: isDetail ? details[field] : values[field],
       onChange: (
-        e: React.ChangeEvent<
-          HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-        >,
+        e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
       ) => {
+        if (isDetail) return change({ [field]: e.target.value });
         setValues({ ...values, [field]: e.target.value });
         setError("");
       },
@@ -62,10 +56,8 @@ export function EditLaunchForm({
     if (busy || saving) return;
     if (!name.trim() || !tagline.trim() || !logo.length)
       return setError("Add a name, tagline and logo.");
-    if (!detailsSchema.safeParse(details).success)
-      return setError(
-        "Check your social URL and YouTube, Vimeo or Loom video link.",
-      );
+    const problem = detailsError(details);
+    if (problem) return setError(problem);
     setSaving(true);
     setError("");
     try {
@@ -167,33 +159,7 @@ export function EditLaunchForm({
         <div className="lf-heading gray">
           <h2>More details</h2>
         </div>
-        <section className="lf-fields">
-          {(["category", "pricing", "audience", "tech", "social"] as const).map(
-            (field) => (
-              <label key={field}>
-                {field === "social"
-                  ? "Social URL"
-                  : field[0]!.toUpperCase() + field.slice(1)}
-                {field === "category" ? (
-                  <select {...bind(field)}>
-                    <option value="">Choose a category</option>
-
-                    {CATEGORY_NAMES.map((name) => (
-                      <option key={name}>{name}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    {...bind(field)}
-                    maxLength={
-                      field === "pricing" ? 40 : field === "social" ? 500 : 160
-                    }
-                  />
-                )}
-              </label>
-            ),
-          )}
-        </section>
+        <LaunchDetailsFields details={details} change={change} />
         <div className="lf-sticky">
           {error && <p role="alert">{error}</p>}
           <div>
