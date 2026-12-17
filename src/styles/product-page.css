@@ -422,11 +422,6 @@
   padding: 4px;
   color: var(--muted);
 }
-.row-comments {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
 
 .product-tool {
   display: grid;

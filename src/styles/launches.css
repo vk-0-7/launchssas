@@ -534,6 +534,12 @@ body:has(.launch-page) .bg-page {
 .row-copy > div svg:first-child {
   margin: 0;
 }
+.row-comments {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
 .row-copy .rated,
 .previous button svg:first-child {
   color: #ff8b00;
