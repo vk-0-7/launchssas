@@ -26,6 +26,11 @@ ${link("Blog", "/blog", "launch stories about products on the board, and launch 
 ## Free SEO tools
 ${SEO_TOOLS.map((tool) => link(tool.name, `/tools/${tool.slug}`, tool.summary)).join("\n")}
 
+## About
+${link("About", "/about", "what the site is and how a launch works")}
+${link("FAQ", "/faq", "launching, ranking, backlinks, directory submissions and payments")}
+${link("Changelog", "/changelog", "what changed recently")}
+
 ## Legal
 ${link("Terms of Service", "/terms-and-conditions", "terms")}
 ${link("Privacy Policy", "/privacy-policy", "how data is handled")}
