@@ -7,6 +7,7 @@ import type {
   DirectoryRequestPayload,
   LaunchStatusPayload,
 } from "~/server/email-notifications";
+import { cancelBundledOrder } from "~/server/directory/orders";
 import { deleteComment } from "~/server/engagement";
 import { isUniqueViolation, lockWebsite } from "~/server/publish";
 
@@ -185,7 +186,7 @@ export async function refundLaunch(adminId: string, id: string, note: string) {
       paymentId: true,
       refundId: true,
       issue: true,
-      total: true,
+      checkoutId: true,
     },
   });
   if (!launch) return fail("Launch not found.");
@@ -206,12 +207,13 @@ export async function refundLaunch(adminId: string, id: string, note: string) {
   try {
     const refund = await dodo().refunds.create({
       payment_id: launch.paymentId,
-      reason: note || "Launch could not be listed on ListMySaaS.",
+      reason: note || "Launch could not be listed on GetLaunched.",
     });
     await db.productLaunch.update({
       where: { id },
       data: { issue: REFUNDED, refundId: refund.refund_id },
     });
+    await stopBundledOrder(launch.checkoutId);
     await log(
       db,
       adminId,
@@ -234,6 +236,15 @@ export async function refundLaunch(adminId: string, id: string, note: string) {
   }
 }
 
+/** The money is already back, so a failure here must not undo the refund. */
+async function stopBundledOrder(checkoutId: string | null) {
+  try {
+    await cancelBundledOrder(checkoutId);
+  } catch (error) {
+    console.error("Refunded launch's directory order is still open.", error);
+  }
+}
+
 /** Records a refund made outside the app, e.g. in the Dodo dashboard. */
 export async function markRefunded(adminId: string, id: string, note: string) {
   const { count } = await db.productLaunch.updateMany({
@@ -250,6 +261,11 @@ export async function markRefunded(adminId: string, id: string, note: string) {
     return fail(
       "Only launches that aren’t live and aren’t refunded can be marked refunded.",
     );
+  const launch = await db.productLaunch.findUnique({
+    where: { id },
+    select: { checkoutId: true },
+  });
+  await stopBundledOrder(launch?.checkoutId ?? null);
   await log(db, adminId, "launch.mark_refunded", id, note);
   await notifyMaker(db, id, { event: "refunded", note }, `refund:${id}`);
   return ok("Marked as refunded. The maker was emailed.");

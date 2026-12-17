@@ -96,7 +96,7 @@ function layout({
 <tr><td align="center" style="padding:28px 12px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
     <tr><td style="padding:0 4px 18px;">
-      <a href="${escapeHtml(links.siteUrl)}" style="text-decoration:none;font-family:${FONT};font-size:17px;font-weight:700;color:${INK};"><img src="${escapeHtml(links.logoUrl)}" width="28" height="28" alt="" style="vertical-align:middle;border-radius:7px;margin-right:8px;">ListMySaaS</a>
+      <a href="${escapeHtml(links.siteUrl)}" style="text-decoration:none;font-family:${FONT};font-size:17px;font-weight:700;color:${INK};"><img src="${escapeHtml(links.logoUrl)}" width="28" height="28" alt="" style="vertical-align:middle;border-radius:7px;margin-right:8px;">GetLaunched</a>
     </td></tr>
     <tr><td style="background:#ffffff;border:1px solid ${LINE};border-radius:18px;padding:32px 30px;font-family:${FONT};">
       <h1 style="margin:0 0 18px;font-size:24px;line-height:30px;font-weight:750;color:${INK};letter-spacing:-0.4px;">${heading}</h1>
@@ -180,7 +180,7 @@ const MILESTONE_COPY: Record<number, [title: string, line: string]> = {
   ],
   50: [
     "reached 50 upvotes 🚀",
-    "Fifty upvotes puts you among the most supported launches on ListMySaaS.",
+    "Fifty upvotes puts you among the most supported launches on GetLaunched.",
   ],
   100: [
     "crossed 100 upvotes 💯",
@@ -192,7 +192,7 @@ const MILESTONE_COPY: Record<number, [title: string, line: string]> = {
   ],
   1000: [
     "reached 1,000 upvotes 👑",
-    "One thousand upvotes. Your launch is one of the most loved on ListMySaaS.",
+    "One thousand upvotes. Your launch is one of the most loved on GetLaunched.",
   ],
 };
 
@@ -212,8 +212,8 @@ export function milestoneEmail({
   const share = shareLinks(
     product,
     count === 1
-      ? `I just launched ${product.name} on ListMySaaS. I'd love your upvote!`
-      : `${product.name} just reached ${count.toLocaleString("en-US")} upvotes on ListMySaaS. Thank you! 🙏`,
+      ? `I just launched ${product.name} on GetLaunched. I'd love your upvote!`
+      : `${product.name} just reached ${count.toLocaleString("en-US")} upvotes on GetLaunched. Thank you! 🙏`,
   );
   const subject = oneLine(`${product.name} ${title}`);
   const html = layout({
@@ -258,8 +258,8 @@ export function rankEmail({
   const share = shareLinks(
     product,
     top
-      ? `${product.name} is the #1 product of the week on ListMySaaS! 🥇`
-      : `${product.name} is in the top 3 on ListMySaaS this week. Help us reach #1!`,
+      ? `${product.name} is the #1 product of the week on GetLaunched! 🥇`
+      : `${product.name} is in the top 3 on GetLaunched this week. Help us reach #1!`,
   );
   const subject = oneLine(`${product.name} ${headline}`);
   const html = layout({
@@ -287,16 +287,16 @@ function noteBlock(note: string) {
 
 const LAUNCH_STATUS_COPY = {
   hidden: {
-    subject: (name: string) => `${name} was taken down from ListMySaaS`,
+    subject: (name: string) => `${name} was taken down from GetLaunched`,
     lines: [
-      "We’ve taken your launch off ListMySaaS, so its page and homepage listing aren’t visible right now. Your upvotes and comments are kept.",
+      "We’ve taken your launch off GetLaunched, so its page and homepage listing aren’t visible right now. Your upvotes and comments are kept.",
       "If you think this is a mistake, reply to this email and tell us what changed.",
     ],
     note: "Reason",
     cta: "Open your dashboard",
   },
   restored: {
-    subject: (name: string) => `${name} is back on ListMySaaS`,
+    subject: (name: string) => `${name} is back on GetLaunched`,
     lines: ["Your launch is live again, with all of its upvotes and comments."],
     note: "Note from the team",
     cta: "View your launch",
@@ -414,7 +414,7 @@ export function directoryOrderEmail({
   const lines = paid
     ? [
         `Thanks for your order. We’re ready to submit ${productName} to directories.`,
-        "Directories send sign-up links and codes by email, so before we start, choose the email they should use: an address on your domain (like listings@yourdomain.com) forwarded to your private ListMySaaS inbox, or the inbox address itself. It takes two minutes.",
+        "Directories send sign-up links and codes by email, so before we start, choose the email they should use: an address on your domain (like listings@yourdomain.com) forwarded to your private GetLaunched inbox, or the inbox address itself. It takes two minutes.",
       ]
     : [
         `We’ve finished submitting ${productName}.`,
@@ -450,7 +450,7 @@ export function digestEmail({
   launchUrl: string;
 }): RenderedEmail {
   const first = winners[0]!.product.name;
-  const subject = oneLine(`${first} won ${week} on ListMySaaS 🏆`);
+  const subject = oneLine(`${first} won ${week} on GetLaunched 🏆`);
   const rows = winners
     .map(
       ({ rank, product, score }) => `<tr><td style="padding:0 0 12px;">
@@ -528,7 +528,7 @@ export function makerReportEmail({
   const total = (key: "views" | "clicks" | "votes") =>
     lines.reduce((sum, line) => sum + line[key], 0);
   const subject = oneLine(
-    `Your ${week} on ListMySaaS: ${plural(total("views"), "view")}, ${plural(total("clicks"), "click")}`,
+    `Your ${week} on GetLaunched: ${plural(total("views"), "view")}, ${plural(total("clicks"), "click")}`,
   );
   const stat = (label: string, value: number, note = "") =>
     `<td width="25%" valign="top" style="padding:10px 8px;background:#f8f9fb;border-radius:10px;">
@@ -560,7 +560,7 @@ export function makerReportEmail({
     .join("");
   const intro = `Here’s how your launch${lines.length === 1 ? "" : "es"} did in ${week}: page views, clicks through to your website, new upvotes and new comments.`;
   const tip =
-    "Tip: share your product page and add the ListMySaaS badge to your site. Most votes come from people you send.";
+    "Tip: share your product page and add the GetLaunched badge to your site. Most votes come from people you send.";
   const html = layout({
     preheader: `${plural(total("views"), "view")}, ${plural(total("clicks"), "click")} and ${plural(total("votes"), "upvote")} last week`,
     heading: `Your launches in ${escapeHtml(week)}`,
@@ -598,7 +598,7 @@ export function coMakerInviteEmail({
     `${inviterName} added you as a maker of ${productName}`,
   );
   const lines = [
-    `${inviterName} launched ${productName} on ListMySaaS and listed you as one of its makers.`,
+    `${inviterName} launched ${productName} on GetLaunched and listed you as one of its makers.`,
     "Accept the invite to show up as a maker on the launch page and on your maker profile. Sign in with this email address to answer.",
     "If you don’t know this product, you can ignore this email or decline the invite.",
   ];

@@ -1,4 +1,4 @@
-// Landing-page content and imagery. All copy here is placeholder for ListMySaaS.
+// Landing-page content and imagery. All copy here is placeholder for GetLaunched.
 
 /** Images used by the hero carousel and the "step 3" results visual. Swap for real screenshots. */
 export const heroImages = [

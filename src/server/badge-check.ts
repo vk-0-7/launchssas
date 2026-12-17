@@ -8,7 +8,7 @@ const DAY_MS = 86_400_000;
 export const RECHECK_MS = 7 * DAY_MS;
 
 /**
- * True when the page links to this launch on ListMySaaS: an <a> pointing at
+ * True when the page links to this launch on GetLaunched: an <a> pointing at
  * /products/<id> on our site (the badge snippet's link). A link marked
  * nofollow doesn't count; the exchange is a followed link both ways.
  */

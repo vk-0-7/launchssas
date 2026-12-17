@@ -8,7 +8,9 @@ import {
   lockWebsite,
   publishWith,
 } from "~/server/publish";
-import { launchSchema, includesAd, totalFor } from "~/lib/launch";
+import { BUNDLE_DIRECTORY_PLAN, LAUNCH_PLANS } from "~/config/pricing";
+import { launchSchema, MIN_DIRECTORY_DESCRIPTION } from "~/lib/launch";
+import { createOrder } from "~/server/directory/orders";
 import { normalizeLaunchImage as normalize } from "~/server/launch-images";
 import { siteKey } from "~/lib/site-key";
 import { bookWeek, parsePickedWeek, PICK_WEEKS } from "~/server/schedule";
@@ -29,12 +31,14 @@ export async function POST(request: Request) {
   const picked = weekInput ? parsePickedWeek(weekInput) : null;
   if (weekInput && picked === null)
     return fail(`Pick this week or one of the next ${PICK_WEEKS} weeks.`);
-  const ad = data.homepageAd && !includesAd(plan);
-  const total = totalFor(plan, ad);
+  const bundle = plan === "Bundle";
+  const total = LAUNCH_PLANS[plan].cents;
   const planIdentifier =
-    process.env[
-      "DODO_LAUNCH_" + plan.toUpperCase() + (ad ? "_AD" : "") + "_ID"
-    ];
+    process.env["DODO_LAUNCH_" + plan.toUpperCase() + "_ID"]?.trim();
+  if (bundle && data.details.description.length < MIN_DIRECTORY_DESCRIPTION)
+    return fail(
+      `Directories need a description of at least ${MIN_DIRECTORY_DESCRIPTION} characters.`,
+    );
   if (
     total &&
     (!planIdentifier ||
@@ -66,7 +70,6 @@ export async function POST(request: Request) {
       const created = await tx.productLaunch.create({
         data: {
           ...data,
-          homepageAd: ad || includesAd(plan),
           userId,
           total,
           scheduledWeek: new Date(week),
@@ -88,18 +91,65 @@ export async function POST(request: Request) {
     );
   if (!total) return Response.json({ url: "/products/" + product.id });
   try {
+    let orderId: string | null = null;
+    if (bundle) {
+      const { details } = data;
+      const order = await createOrder(userId, {
+        plan: BUNDLE_DIRECTORY_PLAN,
+        website,
+        name: data.name,
+        tagline: data.tagline,
+        description: details.description,
+        category: details.category || "Other",
+        logo: data.logo,
+        screenshot: data.gallery[0] ?? "",
+        details: {
+          pricing: (details.price || details.pricing).slice(0, 40),
+          tags: "",
+          twitter: /^https?:\/\/(www\.)?(x|twitter)\.com\//i.test(
+            details.social,
+          )
+            ? details.social
+            : "",
+          makerName: (session.user.name ?? "").trim().slice(0, 80),
+        },
+      });
+      if (!order.ok) {
+        // Release the website so they can launch it with another plan.
+        await db.productLaunch.update({
+          where: { id: product.id },
+          data: { issue: "checkout_failed" },
+        });
+        return order.reason === "bad_image"
+          ? fail("Upload a square logo and valid images.")
+          : fail(
+              "Directory submissions were already ordered for this website. Choose Premium instead.",
+              409,
+            );
+      }
+      orderId = order.id;
+    }
     const checkout = await createDodoCheckout({
       productId: planIdentifier!,
-      priceCents: total * 100,
+      priceCents: total,
       email: session.user.email,
       name: session.user.name || session.user.email,
       returnPath: "/dashboard",
       cancelPath: "/dashboard/product/new",
       metadata: { launch_id: product.id, user_id: session.user.id },
     });
-    await db.productLaunch.update({
-      where: { id: product.id },
-      data: { checkoutId: checkout.session_id },
+    // Saved together: the webhook finds the order through the shared checkout.
+    const checkoutId = checkout.session_id;
+    await db.$transaction(async (tx) => {
+      await tx.productLaunch.update({
+        where: { id: product.id },
+        data: { checkoutId },
+      });
+      if (orderId)
+        await tx.directoryOrder.update({
+          where: { id: orderId },
+          data: { checkoutId },
+        });
     });
     return Response.json({ url: checkout.checkout_url });
   } catch {

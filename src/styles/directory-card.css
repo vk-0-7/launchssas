@@ -1,0 +1,86 @@
+.directory-card {
+  margin-top: 20px;
+  padding: 18px 16px 16px;
+  border-radius: 14px;
+  background: #0d0d0d;
+  box-shadow: 0 10px 24px #0000001f;
+  color: #a6a6a6;
+}
+.directory-card small {
+  display: block;
+  color: #9a9a9a;
+  font: 400 10px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.directory-card h2 {
+  margin-top: 9px;
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.directory-card p {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.directory-card dl {
+  margin-top: 13px;
+  border-top: 1px solid #2b2b2b;
+}
+.directory-card dl div {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid #2b2b2b;
+  font-size: 12px;
+}
+.directory-card dd {
+  color: white;
+  font-weight: 650;
+}
+.directory-card a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  margin-top: 14px;
+  border-radius: 10px;
+  background: white;
+  color: #0d0d0d;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.launch-page .directory-card a:hover {
+  background: #dcdcdc;
+  color: #0d0d0d;
+}
+.directory-card a:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.directory-card a svg {
+  width: 14px;
+  height: 14px;
+}
+/* Phones and tablets: the card sits in the feed, so it gets more room. */
+@media (max-width: 1179px) {
+  .directory-card {
+    margin-top: 0;
+    padding: 22px 20px 20px;
+  }
+  .directory-card h2 {
+    font-size: 18px;
+  }
+  .directory-card :is(p, dl div, a) {
+    font-size: 14px;
+  }
+  .directory-card a {
+    min-height: 44px;
+  }
+}

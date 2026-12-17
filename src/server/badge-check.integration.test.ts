@@ -20,12 +20,12 @@ describe.skipIf(!database)("badge verification", () => {
   const maker = "bd-maker-" + run;
   const id = "bdlaunch" + run;
   const website = `https://${id}.example/`;
-  const linked = `<a href="https://listmysaas.test/products/${id}?ref=badge">badge</a>`;
+  const linked = `<a href="https://getlaunched.test/products/${id}?ref=badge">badge</a>`;
 
   beforeAll(async () => {
     expect(new URL(database!).hostname).toBe("127.0.0.1");
     vi.stubEnv("DATABASE_URL", database);
-    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://listmysaas.test");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://getlaunched.test");
     ({ db } = await import("~/server/db"));
     badge = await import("~/server/badge-check");
     await db.user.create({

@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "~/lib/auth";
+import { LAUNCH_PLAN_IDS } from "~/config/pricing";
 import { LaunchForm } from "~/components/catalog/LaunchForm";
 export const metadata = {
   title: "Add a product",
@@ -9,10 +10,21 @@ export const metadata = {
 export default async function NewProduct({
   searchParams,
 }: {
-  searchParams: Promise<{ preview?: string }>;
+  searchParams: Promise<{ preview?: string; plan?: string }>;
 }) {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session?.user && (await searchParams).preview !== "1")
-    redirect("/sign-in?returnTo=%2Fdashboard%2Fproduct%2Fnew");
-  return <LaunchForm preview={!session?.user} />;
+  const params = await searchParams;
+  // Links use ?plan=free, ?plan=premium or ?plan=bundle.
+  const plan = LAUNCH_PLAN_IDS.find((id) => id.toLowerCase() === params.plan);
+  if (!session?.user && params.preview !== "1")
+    redirect(
+      "/sign-in?returnTo=" +
+        encodeURIComponent(
+          "/dashboard/product/new" +
+            (plan ? "?plan=" + plan.toLowerCase() : ""),
+        ),
+    );
+  return (
+    <LaunchForm preview={!session?.user} initialPlan={plan ?? "Premium"} />
+  );
 }

@@ -5,11 +5,10 @@ export function launchWeek(value: Date | string | number = new Date()) {
   date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
   return date.getTime();
 }
+/** The Monday GetLaunched opened. Weeks are counted from here and never reset. */
+export const FIRST_WEEK = Date.UTC(2026, 11, 14);
 export function weekLabel(value: number) {
-  const thursday = new Date(value + 3 * 86400000);
-  const year = thursday.getUTCFullYear();
-  const first = launchWeek(new Date(Date.UTC(year, 0, 4)));
-  return `Week ${1 + Math.round((value - first) / WEEK_MS)}`;
+  return `Week ${1 + Math.round((value - FIRST_WEEK) / WEEK_MS)}`;
 }
 export function isInLaunchWeek(value: Date | string | null, week: number) {
   return value !== null && launchWeek(value) === week;

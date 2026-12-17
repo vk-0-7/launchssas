@@ -13,7 +13,7 @@ export const revalidate = 3600;
 export const metadata: Metadata = {
   title: "Hall of Fame: Weekly Winners",
   description:
-    "The top 3 products of every launch week on ListMySaaS, from the latest week back.",
+    "The top 3 products of every launch week on GetLaunched, from the latest week back.",
   alternates: { canonical: "/winners" },
 };
 

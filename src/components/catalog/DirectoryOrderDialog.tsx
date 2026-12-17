@@ -2,10 +2,13 @@
 
 import { ArrowRight, Check, Loader2, X } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
-import { DIRECTORY_SERVICE_PRICE } from "~/config/directory-service";
+import {
+  DIRECTORY_PLANS,
+  DIRECTORY_PLAN_IDS,
+  type DirectoryPlan,
+} from "~/config/directory-service";
 import { CATEGORY_NAMES } from "~/config/categories";
 import { LaunchMedia } from "./LaunchMedia";
-import { signInHere } from "./UpvoteButton";
 import "~/styles/launch-form.css";
 
 type Fields = {
@@ -46,18 +49,29 @@ export function DirectoryOrderDialog({
   dialog,
   website,
   setWebsite,
-  count,
+  plan,
+  onPlanChange,
   fetchKey,
   onClosed,
 }: {
   dialog: RefObject<HTMLDialogElement | null>;
   website: string;
   setWebsite: (value: string) => void;
-  count: number;
+  plan: DirectoryPlan;
+  onPlanChange: (plan: DirectoryPlan) => void;
   /** Changes when the page asks for a fetch of `website`. */
   fetchKey: number;
   onClosed: () => void;
 }) {
+  const selectedPlan = DIRECTORY_PLANS[plan];
+  const signIn = () =>
+    "/sign-in?returnTo=" +
+    encodeURIComponent(
+      "/directories?submit=1&plan=" +
+        plan +
+        "&url=" +
+        encodeURIComponent(website),
+    );
   const [step, setStep] = useState<"url" | "details">("url");
   const [fields, setFields] = useState<Fields>(empty);
   const [logo, setLogo] = useState<string[]>([]);
@@ -86,12 +100,7 @@ export function DirectoryOrderDialog({
         body: JSON.stringify({ mode: "Fill", website: url }),
       });
       if (response.status === 401) {
-        window.location.assign(
-          "/sign-in?returnTo=" +
-            encodeURIComponent(
-              "/directories?submit=1&url=" + encodeURIComponent(url),
-            ),
-        );
+        window.location.assign(signIn());
         return;
       }
       const result = (await response.json().catch(() => ({}))) as Partial<
@@ -147,6 +156,7 @@ export function DirectoryOrderDialog({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          plan,
           website,
           name: fields.name,
           tagline: fields.tagline,
@@ -162,7 +172,7 @@ export function DirectoryOrderDialog({
           },
         }),
       });
-      if (response.status === 401) return window.location.assign(signInHere());
+      if (response.status === 401) return window.location.assign(signIn());
       const result = (await response.json().catch(() => ({}))) as {
         url?: string;
         orderId?: string;
@@ -214,11 +224,36 @@ export function DirectoryOrderDialog({
         >
           <X size={20} />
         </button>
-        <h2 id="order-title">Submit to {count}+ directories</h2>
+        <h2 id="order-title">
+          Submit to {selectedPlan.directoryCount} directories
+        </h2>
         <p>
           We fetch your product details, you check them, and our agent submits
-          your product for you. One payment of ${DIRECTORY_SERVICE_PRICE}.
+          your product for you. One payment of ${selectedPlan.price}.
         </p>
+        <fieldset
+          className="order-plan-options"
+          disabled={state !== "idle" || busy}
+        >
+          <legend>Choose your plan</legend>
+          {DIRECTORY_PLAN_IDS.map((id) => (
+            <label key={id}>
+              <input
+                type="radio"
+                name="directory-plan"
+                value={id}
+                checked={plan === id}
+                onChange={() => onPlanChange(id)}
+              />
+              <span>
+                <strong>
+                  {DIRECTORY_PLANS[id].directoryCount} directories
+                </strong>
+                <small>${DIRECTORY_PLANS[id].price} one-time</small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
         {step === "url" ? (
           <form
             onSubmit={(event) => {
@@ -341,8 +376,8 @@ export function DirectoryOrderDialog({
             {notice && <p className="order-notice">{notice}</p>}
             <ul className="order-includes">
               <li>
-                <Check size={14} aria-hidden="true" /> {count}+ directories,
-                free listing on each
+                <Check size={14} aria-hidden="true" />{" "}
+                {selectedPlan.directoryCount} directories, free listing on each
               </li>
               <li>
                 <Check size={14} aria-hidden="true" /> Live status and listing
@@ -364,7 +399,7 @@ export function DirectoryOrderDialog({
             >
               {state === "paying"
                 ? "Opening checkout…"
-                : `Pay $${DIRECTORY_SERVICE_PRICE} and submit`}{" "}
+                : `Pay $${selectedPlan.price} and submit`}{" "}
               <ArrowRight size={16} />
             </button>
           </form>

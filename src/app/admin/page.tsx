@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { Nav } from "~/components/site/Nav";
 import { auth } from "~/lib/auth";
+import { launchPlanName } from "~/config/pricing";
 import {
   adminOverview,
   DIRECTORY_STATUSES,
@@ -367,8 +368,8 @@ async function Launches({
                     <div className="admin-muted">{row.user.email}</div>
                   </td>
                   <td>
-                    {row.plan}
-                    <div className="admin-muted">{money(row.total * 100)}</div>
+                    {launchPlanName(row.plan)}
+                    <div className="admin-muted">{money(row.total)}</div>
                   </td>
                   <td>
                     {launchStatus(row)}
@@ -431,7 +432,7 @@ async function Launches({
                             />
                             <ConfirmSubmit
                               tone="primary"
-                              confirm={`Refund ${money(row.total * 100)} to ${row.user.email} through Dodo? This can’t be undone.`}
+                              confirm={`Refund ${money(row.total)} to ${row.user.email} through Dodo? This can’t be undone.`}
                             >
                               Refund
                             </ConfirmSubmit>

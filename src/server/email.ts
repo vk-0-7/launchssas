@@ -98,11 +98,11 @@ export async function sendSignInEmail({
       Destination: { ToAddresses: [email] },
       Content: {
         Simple: {
-          Subject: { Charset: "UTF-8", Data: "Sign in to ListMySaaS" },
+          Subject: { Charset: "UTF-8", Data: "Sign in to GetLaunched" },
           Body: {
             Text: {
               Charset: "UTF-8",
-              Data: `Sign in to ListMySaaS using this link within 10 minutes:\n\n${url}\n\nIf you didn't request this link, you can ignore this email.`,
+              Data: `Sign in to GetLaunched using this link within 10 minutes:\n\n${url}\n\nIf you didn't request this link, you can ignore this email.`,
             },
           },
         },

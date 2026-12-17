@@ -44,7 +44,7 @@ export function CollectionManager({ initial }: { initial: List[] }) {
   }
 
   return (
-    <div className="mt-8 grid gap-4">
+    <div className="grid gap-4">
       <form
         className="flex gap-2"
         onSubmit={(e) => {

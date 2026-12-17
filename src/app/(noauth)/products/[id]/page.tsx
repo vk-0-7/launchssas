@@ -253,7 +253,7 @@ export default async function ProductPage({
           {product.issue === "refunded"
             ? "This launch won’t go live, and your payment was refunded."
             : product.issue === "removed_by_admin"
-              ? "This launch was taken down by the ListMySaaS team. Contact us if you think this is a mistake."
+              ? "This launch was taken down by the GetLaunched team. Contact us if you think this is a mistake."
               : product.issue === "duplicate_after_payment"
                 ? "This website was listed before your payment cleared, so this launch won’t go live. We’ll refund you."
                 : "It goes public once your payment is confirmed."}

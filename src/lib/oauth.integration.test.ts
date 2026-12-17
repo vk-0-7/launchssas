@@ -213,7 +213,6 @@ it.skipIf(process.env.RUN_AUTH_DATABASE_TESTS !== "1")(
                   video: "https://www.youtube.com/watch?v=test",
                 },
                 plan: "Free",
-                homepageAd: false,
               }),
             });
             expect(submitted.status).toBe(200);

@@ -26,7 +26,7 @@ export function UnsubscribeForm({
         Done. You won’t get {label} anymore. You can turn them back on from your{" "}
         <Link
           className="text-orange-600 underline"
-          href="/dashboard#email-settings"
+          href="/dashboard/settings#email-settings"
         >
           dashboard
         </Link>

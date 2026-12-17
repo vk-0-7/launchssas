@@ -7,11 +7,7 @@ import {
   Sparkles,
   Check,
   ChevronDown,
-  Crown,
-  Megaphone,
-  Mail,
   Plus,
-  X,
   Lock,
 } from "lucide-react";
 import { LaunchShell } from "./LaunchShell";
@@ -21,74 +17,66 @@ import { LaunchDetailsFields } from "./LaunchDetailsFields";
 import { LaunchMedia } from "./LaunchMedia";
 import { LaunchWeekPicker } from "./LaunchWeekPicker";
 import {
-  bundles,
-  paidPlans,
-  includesAd,
-  totalFor,
+  MIN_DIRECTORY_DESCRIPTION,
   websiteURL,
   detailsError,
   emptyDetails,
   type LaunchDetails,
-  type Plan,
 } from "~/lib/launch";
+import { DIRECTORY_PLANS } from "~/config/directory-service";
+import {
+  BUNDLE_DIRECTORY_PLAN,
+  LAUNCH_PLANS,
+  LAUNCH_PLAN_IDS,
+  usd,
+  type LaunchPlan,
+} from "~/config/pricing";
 
 import "~/styles/launch-form.css";
 
-const features = {
-  Premium: [
-    "Gold badge and priority placement",
-    "Launch story with 4+ backlinks",
-    "Newsletter feature",
-    "Skip the free queue",
-  ],
-  Growth: [
-    "Premium badge, priority spot and launch story",
-    "Manual submission to 60+ directories",
-    "Homepage ad for one week",
-  ],
-  Takeover: [
-    "Everything in Premium",
-    "Manual submission to 100+ directories",
-    "Feed banner for one week",
-    "Homepage ad for one week",
-    "Newsletter sponsorship",
-  ],
-};
+const bundledDirectories =
+  DIRECTORY_PLANS[BUNDLE_DIRECTORY_PLAN].directoryCount;
 const comparisons = [
-  ["Launch week", "This week", "This week"],
-  ["Feed position", "Standard", "Priority placement"],
-  ["Verified gold badge", "—", "Included"],
-  ["Product page backlink", "Nofollow", "Dofollow"],
-  ["Newsletter recap", "—", "Featured"],
-  ["Launch story", "—", "4+ backlinks"],
+  ["Launch week", "First free spot", "Any week you pick", "Any week you pick"],
+  ["Feed position", "Standard", "Above free", "Above free"],
+  ["Gold badge", "—", "Included", "Included"],
+  ["Website link", "Dofollow with our badge", "Dofollow", "Dofollow"],
+  ["Directory submissions", "—", "—", `${bundledDirectories} directories`],
 ];
 const initial = { name: "", tagline: "", website: "" };
-export function LaunchForm({ preview }: { preview: boolean }) {
+export function LaunchForm({
+  preview,
+  initialPlan,
+}: {
+  preview: boolean;
+  initialPlan: LaunchPlan;
+}) {
   const [values, setValues] = useState(initial);
   const [details, setDetails] = useState<LaunchDetails>(emptyDetails);
   const [logo, setLogo] = useState<string[]>([]);
   const [gallery, setGallery] = useState<string[]>([]);
-  const [plan, setPlan] = useState<Plan>("Premium");
+  const [plan, setPlan] = useState<LaunchPlan>(initialPlan);
   const [week, setWeek] = useState("");
-  const [ad, setAd] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [ai, setAI] = useState("");
   const [mediaNotice, setMediaNotice] = useState("");
   const [sending, setSending] = useState(false);
   const { name, tagline, website } = values;
-  const total = totalFor(plan, ad);
+  const { name: planName, cents: total } = LAUNCH_PLANS[plan];
   const missing = [
     !name.trim() && "Product Name",
     !tagline.trim() && "Tagline",
     !logo.length && "Logo",
     !website.trim() && "Website URL",
+    plan === "Bundle" &&
+      details.description.trim().length < MIN_DIRECTORY_DESCRIPTION &&
+      `a Description (${MIN_DIRECTORY_DESCRIPTION}+ characters, for the directories)`,
   ].filter(Boolean);
   const hint = missing.length ? "Add " + missing.join(", ") + " first." : "";
-  const pay = total ? "Pay $" + total : "Launch free";
-  function select(next: Plan) {
+  const pay = total ? "Pay " + usd(total) : "Launch free";
+  function select(next: LaunchPlan) {
     setPlan(next);
-    setAd(false);
     setError("");
   }
   function change(patch: Partial<LaunchDetails>) {
@@ -195,7 +183,6 @@ export function LaunchForm({ preview }: { preview: boolean }) {
           website,
           details,
           plan,
-          homepageAd: ad,
           week,
           logo: logo[0],
           gallery,
@@ -232,8 +219,8 @@ export function LaunchForm({ preview }: { preview: boolean }) {
         <div className="lf-title">
           <h1>Launch a product</h1>
           <p>
-            Paste your URL, let AI fill the listing, then launch free or pick a
-            one-time boost.
+            Paste your URL, let AI fill the listing, then launch free or go
+            Premium.
           </p>
         </div>
         <section className="lf-start">
@@ -274,7 +261,7 @@ export function LaunchForm({ preview }: { preview: boolean }) {
             <input
               required
               maxLength={100}
-              placeholder="e.g. ListMySaaS"
+              placeholder="e.g. GetLaunched"
               {...bind("name")}
             />
           </label>
@@ -355,76 +342,50 @@ export function LaunchForm({ preview }: { preview: boolean }) {
           </label>
         </section>
         <div className="lf-heading orange">
-          <h2>Boost this launch</h2>
-          <p>Choose a bundle for more visibility or publish a free listing.</p>
+          <h2>Choose your launch</h2>
+          <p>Launch free, or pay once for more visibility.</p>
         </div>
         <div className="lf-plans">
-          {paidPlans.map((tier, i) => (
-            <button
-              type="button"
-              key={tier}
-              aria-pressed={plan === tier}
-              onClick={() => select(tier)}
-            >
-              <strong>
-                {tier}
-                {plan === tier ? (
-                  <b>Selected</b>
-                ) : i === 1 ? (
-                  <b>Recommended</b>
-                ) : null}
-              </strong>
-              <p>
-                {
-                  [
-                    "Everything a launch needs to stand out.",
-                    "Launch plus backlinks and traffic that last.",
-                    "Every placement in one launch.",
-                  ][i]
-                }
-              </p>
-              <span className="lf-price">
-                ${bundles[tier]} <small>one-time</small>
-              </span>
-              <span className="lf-benefits">
-                {features[tier].map((f) => (
-                  <span key={f}>
-                    <Check />
-                    {f}
-                  </span>
-                ))}
-              </span>
-              <span className="lf-pick">
-                {plan === tier ? "Selected" : "Choose " + tier} <ArrowRight />
-              </span>
-            </button>
-          ))}
+          {LAUNCH_PLAN_IDS.map((id) => {
+            const option = LAUNCH_PLANS[id];
+            return (
+              <button
+                type="button"
+                key={id}
+                aria-pressed={plan === id}
+                onClick={() => select(id)}
+              >
+                <strong>
+                  {option.name}
+                  {plan === id && <b>Selected</b>}
+                </strong>
+                <p>{option.description}</p>
+                <span className="lf-price">
+                  {usd(option.cents)}
+                  {option.cents > 0 && <small> one-time</small>}
+                </span>
+                <span className="lf-benefits">
+                  {option.features.map((feature) => (
+                    <span key={feature}>
+                      <Check />
+                      {feature}
+                    </span>
+                  ))}
+                </span>
+                <span className="lf-pick">
+                  {plan === id ? "Selected" : "Choose"} <ArrowRight />
+                </span>
+              </button>
+            );
+          })}
         </div>
-        <section className="lf-choice">
-          {hint && <p>{hint}</p>}Prefer a standard listing?{" "}
-          <button type="button" onClick={() => select("Free")}>
-            {plan === "Free" ? "Free launch selected" : "Launch free instead"}
-          </button>
-        </section>
-        <button
-          type="button"
-          className="lf-option gold"
-          aria-pressed={plan !== "Free"}
-          onClick={() => select(plan === "Free" ? "Premium" : "Free")}
-        >
-          <Crown />
-          <span>
-            <strong>Premium · $39 once</strong>Priority placement, a gold badge,
-            a dofollow link and a launch story.
-          </span>
-          {plan !== "Free" ? <Check /> : <Plus />}
-        </button>
         <table>
           <thead>
             <tr>
               <th>What you get</th>
               <th>Free</th>
               <th>Premium</th>
+              <th>Premium + {bundledDirectories}</th>
             </tr>
           </thead>
           <tbody>
@@ -437,71 +398,6 @@ export function LaunchForm({ preview }: { preview: boolean }) {
             ))}
           </tbody>
         </table>
-        <details className="green">
-          <summary className="lf-option">
-            <Megaphone />
-            <span>
-              <strong>Homepage ads</strong>Feature your product on the homepage
-              from $19/week.
-            </span>
-            <ChevronDown />
-          </summary>
-          <label>
-            <input
-              type="checkbox"
-              checked={includesAd(plan) || ad}
-              disabled={includesAd(plan)}
-              onChange={(e) => setAd(e.target.checked)}
-            />{" "}
-            One week of homepage placement{" "}
-            {includesAd(plan) ? "· Included in " + plan : "· $19"}
-          </label>
-        </details>
-        <details>
-          <summary className="lf-option">
-            <Globe />
-            <span>
-              <strong>Directory submission</strong>Get your product listed in up
-              to 100+ directories.
-            </span>
-            <ChevronDown />
-          </summary>
-          <label>
-            Directory package
-            <select
-              value={includesAd(plan) ? plan : ""}
-              onChange={(e) => select((e.target.value || "Premium") as Plan)}
-            >
-              <option value="">No directory submission</option>
-              <option value="Growth">
-                Growth · 60+ directories · $217 total
-              </option>
-              <option value="Takeover">
-                Takeover · 100+ directories · $335 total
-              </option>
-            </select>
-          </label>
-        </details>
-        <details className="purple">
-          <summary className="lf-option">
-            <Mail />
-            <span>
-              <strong>Newsletter</strong>Reach founders with a newsletter
-              feature or sponsorship.
-            </span>
-            <ChevronDown />
-          </summary>
-          <label>
-            <input
-              type="checkbox"
-              checked={plan === "Takeover"}
-              onChange={(e) =>
-                select(e.target.checked ? "Takeover" : "Premium")
-              }
-            />{" "}
-            Newsletter sponsorship · Takeover bundle ($335 total)
-          </label>
-        </details>
         <div className="lf-heading gray">
           <h2>When to launch</h2>
         </div>
@@ -516,33 +412,11 @@ export function LaunchForm({ preview }: { preview: boolean }) {
         <section className="lf-total">
           <div>
             <Check />
-            {plan}
-            <strong>${bundles[plan]}</strong>
-            {plan !== "Free" && (
-              <button
-                type="button"
-                aria-label="Remove plan"
-                onClick={() => select("Free")}
-              >
-                <X />
-              </button>
-            )}
+            {planName}
+            <strong>{usd(total)}</strong>
           </div>
-          {ad && (
-            <div>
-              <Check />
-              Homepage ad<strong>$19</strong>
-              <button
-                type="button"
-                aria-label="Remove ad"
-                onClick={() => setAd(false)}
-              >
-                <X />
-              </button>
-            </div>
-          )}
           <div>
-            Total<strong>${total}</strong>
+            Total<strong>{usd(total)}</strong>
           </div>
           <button disabled={buttonDisabled}>
             {total ? pay + " and launch" : pay}
@@ -570,8 +444,8 @@ export function LaunchForm({ preview }: { preview: boolean }) {
           {error && <p role="alert">{error}</p>}
           <div>
             <strong>
-              {plan}
-              {ad ? " + ad" : ""} · ${total}
+              {planName}
+              {total > 0 && " · " + usd(total)}
             </strong>
             {total > 0 ? " one-time" : ""}
             <small>
@@ -580,7 +454,7 @@ export function LaunchForm({ preview }: { preview: boolean }) {
                   Preview · Sign in to publish
                 </a>
               ) : total ? (
-                "One payment for everything selected. No subscription."
+                "One payment. No subscription."
               ) : (
                 "Standard listing · No payment required"
               )}

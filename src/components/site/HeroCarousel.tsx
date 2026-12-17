@@ -147,10 +147,10 @@ export function HeroCarousel({ images }: { images: string[] }) {
                     </span>
                   </div>
                   <div className="lms-carousel-tiktok-meta">
-                    <strong>@listmysaas</strong>
+                    <strong>@getlaunched</strong>
                     <p>Listed on 100+ directories from one product URL.</p>
                     <span>
-                      <Music2 /> ListMySaaS
+                      <Music2 /> GetLaunched
                     </span>
                   </div>
                 </div>

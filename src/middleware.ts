@@ -6,7 +6,7 @@ const INTERNAL_PREFIXES = ["/api", "/admin", "/dashboard", "/sign-in", "/sign-up
 const FIRST_TOUCH_COOKIE = "lms_first_touch";
 const CASE_SENSITIVE_IDS = new Set(["makers"]);
 
-/** Host from NEXT_PUBLIC_APP_URL (e.g. www.listmysaas.com); apex/www twins redirect to it. */
+/** Host from NEXT_PUBLIC_APP_URL (e.g. www.getlaunched.online); apex/www twins redirect to it. */
 function canonicalHostname() {
   const configured = process.env.NEXT_PUBLIC_APP_URL;
   if (!configured) return null;

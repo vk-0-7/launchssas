@@ -7,7 +7,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Better Auth tables. Add ListMySaaS product models below.
+// Better Auth tables. Add GetLaunched product models below.
 
 model User {
   id              String              @id @default(cuid())
@@ -28,6 +28,7 @@ model User {
   notifications   Notification[]      @relation("NotificationRecipient")
   emails          EmailNotification[]
   emailPreference EmailPreference?
+  makerProfile    MakerProfile?
   adminActions    AdminAction[]
   reports         ProductReport[]
   actions         Notification[]      @relation("NotificationActor")
@@ -153,6 +154,7 @@ model ProductLaunch {
   badgeVerifiedAt DateTime?
   /// When the badge was last looked for (by the maker or the weekly check).
   badgeCheckedAt  DateTime?
+  /// What the launch costs, in US cents.
   total           Int
   checkoutId      String?          @unique
   eventId         String?          @unique
@@ -383,33 +385,34 @@ model SubmissionSite {
 
 /// A paid "submit my product to directories" order.
 model DirectoryOrder {
-  id          String          @id @default(cuid())
-  userId      String
-  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  website     String
+  id             String          @id @default(cuid())
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  website        String
   /// Generated from website like ProductLaunch.siteKey. One paid order per key.
-  siteKey     String          @default(dbgenerated())
-  name        String
-  tagline     String
-  description String
-  category    String
+  siteKey        String          @default(dbgenerated())
+  name           String
+  tagline        String
+  description    String
+  category       String
   /// WebP data URLs, as for launches.
-  logo        String
-  screenshot  String?
+  logo           String
+  screenshot     String?
   /// pricing, tags, twitter, makerName.
-  details     Json
+  details        Json
   /// "pending_payment" | "paid" | "refunded"
-  status      String          @default("pending_payment")
+  status         String          @default("pending_payment")
   /// e.g. "duplicate_after_payment" when someone else's order won the URL.
-  issue       String?
-  priceCents  Int
-  checkoutId  String?         @unique
-  paymentId   String?
-  paidAt      DateTime?
-  completedAt DateTime?
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-  tasks       DirectoryTask[]
+  issue          String?
+  directoryLimit Int             @default(100)
+  priceCents     Int
+  checkoutId     String?         @unique
+  paymentId      String?
+  paidAt         DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  tasks          DirectoryTask[]
 
   @@index([userId, createdAt])
   @@index([siteKey])
@@ -611,4 +614,21 @@ model ProductCoMaker {
   @@index([email])
   @@index([userId])
   @@map("lms_product_co_maker")
+}
+
+/// What a person adds to their public maker page. Their name is on User.
+model MakerProfile {
+  userId    String   @id
+  bio       String   @default("")
+  website   String   @default("")
+  x         String   @default("")
+  github    String   @default("")
+  linkedin  String   @default("")
+  /// An uploaded photo as a WebP data URL, served by /api/makers/<id>/avatar.
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("lms_maker_profile")
 }

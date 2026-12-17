@@ -38,7 +38,7 @@ const GUIDES = [
 
 /**
  * Step after payment: where directories should email. Either forward an
- * address on the customer's domain to their ListMySaaS inbox, or use the
+ * address on the customer's domain to their GetLaunched inbox, or use the
  * inbox address directly.
  */
 export function ListingEmailSetup({ initial }: { initial: InboxState }) {
@@ -157,7 +157,7 @@ export function ListingEmailSetup({ initial }: { initial: InboxState }) {
           />
           <span>
             <strong className="text-[#232323]">
-              Use the ListMySaaS inbox address
+              Use the GetLaunched inbox address
             </strong>
             <span className="block text-sm text-[#5b6272]">
               Nothing to set up. Directory accounts are created with the inbox

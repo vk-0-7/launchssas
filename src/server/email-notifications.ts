@@ -282,7 +282,7 @@ function optionalLinks(
   return {
     siteUrl: absoluteUrl("/"),
     logoUrl: absoluteUrl("/email/logo.png"),
-    settingsUrl: absoluteUrl("/dashboard#email-settings"),
+    settingsUrl: absoluteUrl("/dashboard/settings#email-settings"),
     unsubscribeUrl: absoluteUrl(
       `/unsubscribe?${unsubscribeQuery(userId, scope)}`,
     ),
@@ -306,7 +306,7 @@ async function render(row: OutboxRow): Promise<RenderedEmail | string> {
     const { event, note } = row.payload as LaunchStatusPayload;
     return launchStatusEmail({
       product: emailProduct(row.product),
-      links: serviceLinks(`you launched ${row.product.name} on ListMySaaS`),
+      links: serviceLinks(`you launched ${row.product.name} on GetLaunched`),
       event,
       note: note ?? "",
       dashboardUrl: absoluteUrl("/dashboard"),
@@ -316,7 +316,7 @@ async function render(row: OutboxRow): Promise<RenderedEmail | string> {
     const payload = row.payload as DirectoryRequestPayload;
     return directoryRequestEmail({
       links: serviceLinks(
-        `you asked ListMySaaS to list ${payload.productName} on directories`,
+        `you asked GetLaunched to list ${payload.productName} on directories`,
       ),
       ...payload,
       note: payload.note ?? "",
@@ -327,7 +327,7 @@ async function render(row: OutboxRow): Promise<RenderedEmail | string> {
     const payload = row.payload as DirectoryOrderPayload;
     return directoryOrderEmail({
       links: serviceLinks(
-        `you ordered directory submissions for ${payload.productName} on ListMySaaS`,
+        `you ordered directory submissions for ${payload.productName} on GetLaunched`,
       ),
       ...payload,
       orderUrl: absoluteUrl(`/dashboard/directories/${payload.orderId}`),
@@ -382,7 +382,7 @@ async function render(row: OutboxRow): Promise<RenderedEmail | string> {
       links: optionalLinks(
         row.userId,
         scope,
-        "you have a ListMySaaS account",
+        "you have a GetLaunched account",
         "the weekly winners email",
       ),
       week: weekLabel(week),
@@ -410,7 +410,7 @@ async function render(row: OutboxRow): Promise<RenderedEmail | string> {
       links: optionalLinks(
         row.userId,
         scope,
-        "you launched on ListMySaaS",
+        "you launched on GetLaunched",
         "the weekly launch report",
       ),
       week: weekLabel(week),
@@ -420,7 +420,7 @@ async function render(row: OutboxRow): Promise<RenderedEmail | string> {
   }
   if (!row.product?.published) return "product_unpublished";
   const product = emailProduct(row.product);
-  const launched = `you launched ${row.product.name} on ListMySaaS`;
+  const launched = `you launched ${row.product.name} on GetLaunched`;
   if (row.kind === "comment") {
     const { commentId, reply } = row.payload as CommentPayload;
     const comment = await db.productComment.findUnique({

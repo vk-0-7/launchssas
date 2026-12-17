@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
+import { LAUNCH_PLANS, LAUNCH_PLAN_IDS, usd } from "~/config/pricing";
 import {
   websiteURL,
   detailsSchema,
   detailsError,
   launchSchema,
-  totalFor,
 } from "./launch";
 describe("launch editor", () => {
   it("accepts bare domains and rejects unsafe URLs", () => {
@@ -27,12 +27,14 @@ describe("launch editor", () => {
         .success,
     ).toBe(false);
   });
-  it("charges once for included ads", () => {
-    expect(totalFor("Free", false)).toBe(0);
-    expect(totalFor("Free", true)).toBe(19);
-    expect(totalFor("Premium", true)).toBe(58);
-    expect(totalFor("Growth", true)).toBe(217);
-    expect(totalFor("Takeover", true)).toBe(335);
+  it("sells only a free, a $4.99 and a $99 launch", () => {
+    expect(
+      LAUNCH_PLAN_IDS.map((id) => [id, usd(LAUNCH_PLANS[id].cents)]),
+    ).toEqual([
+      ["Free", "$0"],
+      ["Premium", "$4.99"],
+      ["Bundle", "$99"],
+    ]);
   });
   it("checks fields before saving", () => {
     const valid = {
@@ -43,7 +45,6 @@ describe("launch editor", () => {
       details: {},
       gallery: [],
       plan: "Free",
-      homepageAd: false,
     };
     expect(launchSchema.safeParse(valid).success).toBe(true);
     for (const invalid of [
@@ -51,6 +52,7 @@ describe("launch editor", () => {
       { tagline: "a".repeat(81) },
       { gallery: Array(7).fill(valid.logo) },
       { logo: "" },
+      { plan: "Takeover" },
       { details: { description: "a".repeat(2001) } },
     ])
       expect(launchSchema.safeParse({ ...valid, ...invalid }).success).toBe(

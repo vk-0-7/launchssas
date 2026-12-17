@@ -7,7 +7,7 @@ import type * as Notifications from "~/server/email-notifications";
 const database = process.env.LAUNCH_TEST_DATABASE;
 const sendEmail = vi.fn();
 vi.mock("~/server/email", () => ({
-  notificationSender: () => "ListMySaaS <hello@listmysaas.com>",
+  notificationSender: () => "GetLaunched <hello@getlaunched.online>",
   sendEmail,
 }));
 
@@ -48,7 +48,7 @@ describe.skipIf(!database)("notification emails", () => {
   beforeAll(async () => {
     expect(new URL(database!).hostname).toBe("127.0.0.1");
     vi.stubEnv("DATABASE_URL", database);
-    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://listmysaas.test");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://getlaunched.test");
     ({ db } = await import("~/server/db"));
     engagement = await import("~/server/engagement");
     notifications = await import("~/server/email-notifications");
@@ -180,13 +180,13 @@ describe.skipIf(!database)("notification emails", () => {
     expect(comment.to).toBe(maker + "@example.com");
     expect(comment.html).toContain("Love &lt;b&gt;this&lt;/b&gt;");
     expect(comment.html).toContain(
-      "https://listmysaas.test/api/products/" + productId + "/logo",
+      "https://getlaunched.test/api/products/" + productId + "/logo",
     );
     const unsubscribe = comment.headers.find(
       (h) => h.Name === "List-Unsubscribe",
     )!.Value;
     expect(unsubscribe).toMatch(
-      /^<https:\/\/listmysaas\.test\/api\/email\/unsubscribe\?u=.+&s=comments&t=.+>$/,
+      /^<https:\/\/getlaunched\.test\/api\/email\/unsubscribe\?u=.+&s=comments&t=.+>$/,
     );
     expect(comment.headers).toContainEqual({
       Name: "List-Unsubscribe-Post",
@@ -400,7 +400,7 @@ describe.skipIf(!database)("notification emails", () => {
     for (let i = 0; i < 40; i++)
       if (!(await notifications.deliverPendingEmails(50)).length) break;
     const digest = sent().find((email) => email.subject.includes("won"))!;
-    expect(digest.subject).toBe(`Digest 0 ${run} won Week 1 on ListMySaaS 🏆`);
+    expect(digest.subject).toBe(`Digest 0 ${run} won Week 212 on GetLaunched 🏆`);
     expect(digest.html).toContain(`Digest 1 ${run}`);
     expect(digest.html).toContain("?week=2030-12-30");
     expect(

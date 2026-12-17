@@ -54,35 +54,25 @@ export function EmailSettings({ initial }: { initial: Preferences }) {
   }
 
   return (
-    <section id="email-settings" className="mt-12 border-t pt-8">
-      <h2 className="text-xl font-bold text-[#232323]">Email notifications</h2>
-      <div className="mt-4 grid gap-3">
+    <section id="email-settings" className="acct-card">
+      <h2>Email notifications</h2>
+      <div className="acct-options">
         {OPTIONS.map((option) => (
-          <label
-            key={option.key}
-            className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#e6e8ee] bg-white p-4"
-          >
+          <label key={option.key}>
             <input
               type="checkbox"
-              className="mt-1 h-4 w-4 accent-orange-600"
               checked={preferences[option.key]}
               onChange={() => toggle(option.key)}
             />
             <span>
-              <span className="block font-semibold text-[#232323]">
-                {option.title}
-              </span>
-              <span className="block text-sm text-[#5b6272]">
-                {option.detail}
-              </span>
+              <span className="acct-option-title">{option.title}</span>
+              <span>{option.detail}</span>
             </span>
           </label>
         ))}
       </div>
       {error && (
-        <p className="mt-3 text-sm text-red-600" role="alert">
-          Couldn’t save that change. Please try again.
-        </p>
+        <p role="alert">Couldn’t save that change. Please try again.</p>
       )}
     </section>
   );

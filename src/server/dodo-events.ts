@@ -36,6 +36,7 @@ export async function handleDodoEvent(event: unknown, eventId: string) {
       select: {
         id: true,
         userId: true,
+        plan: true,
         siteKey: true,
         checkoutId: true,
         published: true,
@@ -46,12 +47,26 @@ export async function handleDodoEvent(event: unknown, eventId: string) {
     if (!launch.checkoutId)
       throw new Error("Launch checkout is not saved yet.");
     if (launch.checkoutId !== payment.checkout_session_id) return;
-    if (launch.published || launch.issue === "duplicate_after_payment") return;
-    try {
-      await publish(launch.id, eventId, payment.payment_id);
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-      await flagDuplicate(launch.id, launch.siteKey, payment.payment_id);
+    if (launch.issue === "duplicate_after_payment") return;
+    if (!launch.published) {
+      try {
+        await publish(launch.id, eventId, payment.payment_id);
+      } catch (error) {
+        if (!isUniqueViolation(error)) throw error;
+        await flagDuplicate(launch.id, launch.siteKey, payment.payment_id);
+        return;
+      }
+    }
+    // Premium + directories: the order shares the launch's checkout. Runs on
+    // redeliveries too, in case an earlier one published but stopped here;
+    // markOrderPaid does nothing for an order that is already paid.
+    if (launch.plan === "Bundle") {
+      const order = await db.directoryOrder.findUnique({
+        where: { checkoutId: launch.checkoutId },
+        select: { id: true },
+      });
+      if (!order) throw new Error("Bundled directory order not found.");
+      await markOrderPaid(order.id, payment.payment_id);
     }
     return;
   }

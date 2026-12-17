@@ -31,9 +31,6 @@ export const env = createEnv({
   client: {
     NEXT_PUBLIC_APP_URL: optionalUrl,
     NEXT_PUBLIC_CONTACT_EMAIL: z.string().optional(),
-    NEXT_PUBLIC_EARLY_ACCESS_OFFER_ENABLED: z
-      .enum(["true", "false"])
-      .default("false"),
     NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: z.string().optional(),
     NEXT_PUBLIC_POSTHOG_HOST: optionalUrl,
   },
@@ -55,8 +52,6 @@ export const env = createEnv({
     DODO_PAYMENTS_WEBHOOK_KEY: process.env.DODO_PAYMENTS_WEBHOOK_KEY,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     NEXT_PUBLIC_CONTACT_EMAIL: process.env.NEXT_PUBLIC_CONTACT_EMAIL,
-    NEXT_PUBLIC_EARLY_ACCESS_OFFER_ENABLED:
-      process.env.NEXT_PUBLIC_EARLY_ACCESS_OFFER_ENABLED,
     NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN:
       process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN,
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,

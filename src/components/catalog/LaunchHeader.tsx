@@ -5,9 +5,7 @@ import {
   RiAddLine,
   RiUser3Line,
   RiDashboardLine,
-  RiBox3Line,
   RiBarChartBoxLine,
-  RiFireLine,
   RiSettings3Line,
   RiLogoutBoxRLine,
   RiLoginBoxLine,
@@ -18,7 +16,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { authClient } from "~/lib/auth-client";
 import { NotificationBell } from "./NotificationBell";
 
-export function LaunchHeader({ home = false }: { home?: boolean }) {
+export function LaunchHeader() {
   const { data: session } = authClient.useSession();
   const [notifications, setNotifications] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -77,7 +75,6 @@ export function LaunchHeader({ home = false }: { home?: boolean }) {
     };
   }, [notifications]);
   const accountName = session?.user?.name?.trim();
-  const Brand = home ? "h1" : "div";
   const action = (
     <>
       <RiAddLine /> New Launch
@@ -85,12 +82,12 @@ export function LaunchHeader({ home = false }: { home?: boolean }) {
   );
   return (
     <header className="launch-header">
-      <Brand className="launch-brand">
+      <div className="launch-brand">
         <Link href="/">
           <Image src="/launches/mark.svg" alt="" width={34} height={34} />
-          ListMySaaS
+          GetLaunched
         </Link>
-      </Brand>
+      </div>
       <Link
         className="new-launch"
         href={
@@ -143,11 +140,11 @@ export function LaunchHeader({ home = false }: { home?: boolean }) {
                 Dashboard
               </Link>
               <Link
-                href="/dashboard?view=products"
+                href="/dashboard/analytics"
                 onClick={() => setAccountOpen(false)}
               >
-                <RiBox3Line />
-                Products
+                <RiBarChartBoxLine />
+                Analytics
               </Link>
               <Link
                 href="/dashboard/collections"
@@ -160,20 +157,20 @@ export function LaunchHeader({ home = false }: { home?: boolean }) {
                 <RiMegaphoneLine />
                 Your ads
               </Link>
-              {(
-                [
-                  ["Analytics", RiBarChartBoxLine],
-                  ["Streaks", RiFireLine],
-                  ["Profile", RiUser3Line],
-                  ["Settings", RiSettings3Line],
-                ] as const
-              ).map(([label, Icon]) => (
-                <button type="button" disabled key={label}>
-                  <Icon />
-                  {label}
-                  <small>Coming soon</small>
-                </button>
-              ))}
+              <Link
+                href="/dashboard/profile"
+                onClick={() => setAccountOpen(false)}
+              >
+                <RiUser3Line />
+                Profile
+              </Link>
+              <Link
+                href="/dashboard/settings"
+                onClick={() => setAccountOpen(false)}
+              >
+                <RiSettings3Line />
+                Settings
+              </Link>
             </nav>
             <div className="account-menu-footer">
               {session?.user ? (

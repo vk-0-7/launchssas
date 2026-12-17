@@ -13,14 +13,14 @@ const product = {
   id: "p1",
   name: 'Task<Pilot> & "Co"',
   tagline: "Plans <b>your</b> week",
-  url: "https://listmysaas.com/products/p1",
-  logoUrl: "https://listmysaas.com/api/products/p1/logo",
+  url: "https://getlaunched.online/products/p1",
+  logoUrl: "https://getlaunched.online/api/products/p1/logo",
 };
 const links = {
-  siteUrl: "https://listmysaas.com/",
-  logoUrl: "https://listmysaas.com/email/logo.png",
-  settingsUrl: "https://listmysaas.com/dashboard#email-settings",
-  unsubscribeUrl: "https://listmysaas.com/unsubscribe?u=1&s=comments&t=x",
+  siteUrl: "https://getlaunched.online/",
+  logoUrl: "https://getlaunched.online/email/logo.png",
+  settingsUrl: "https://getlaunched.online/dashboard/settings#email-settings",
+  unsubscribeUrl: "https://getlaunched.online/unsubscribe?u=1&s=comments&t=x",
   reason: "you launched it",
   unsubscribeLabel: "comment emails",
 };
@@ -44,7 +44,7 @@ it("escapes everything people can write", () => {
   expect(email.html).toContain("Task&lt;Pilot&gt; &amp; &quot;Co&quot;");
   // Links in attributes keep their query strings intact.
   expect(email.html).toContain(
-    'href="https://listmysaas.com/unsubscribe?u=1&amp;s=comments&amp;t=x"',
+    'href="https://getlaunched.online/unsubscribe?u=1&amp;s=comments&amp;t=x"',
   );
 });
 
@@ -100,7 +100,7 @@ it("asks for the listing email after payment and summarises when done", () => {
     links: service,
     event: "paid",
     productName: "Acme <b>",
-    orderUrl: "https://listmysaas.com/dashboard/directories/o1",
+    orderUrl: "https://getlaunched.online/dashboard/directories/o1",
   });
   expect(paid.subject).toBe(
     "One step left: set up the listing email for Acme <b>",
@@ -108,7 +108,7 @@ it("asks for the listing email after payment and summarises when done", () => {
   expect(paid.html).toContain("Acme &lt;b&gt;");
   expect(paid.html).not.toContain("Unsubscribe");
   expect(paid.text).toContain(
-    "Set up the listing email: https://listmysaas.com/dashboard/directories/o1",
+    "Set up the listing email: https://getlaunched.online/dashboard/directories/o1",
   );
   const done = directoryOrderEmail({
     links: service,
@@ -117,7 +117,7 @@ it("asks for the listing email after payment and summarises when done", () => {
     live: 1,
     review: 12,
     failed: 3,
-    orderUrl: "https://listmysaas.com/dashboard/directories/o1",
+    orderUrl: "https://getlaunched.online/dashboard/directories/o1",
   });
   expect(done.text).toContain(
     "1 listing is live, 12 are waiting for the directory’s review and 3 couldn’t be listed",
@@ -136,7 +136,7 @@ it("writes the maker report with totals and every launch", () => {
   const email = makerReportEmail({
     links: { ...links, unsubscribeLabel: "the weekly launch report" },
     week: "Week 50, 2026",
-    dashboardUrl: "https://listmysaas.com/dashboard",
+    dashboardUrl: "https://getlaunched.online/dashboard",
     lines: [
       {
         product,
@@ -159,7 +159,7 @@ it("writes the maker report with totals and every launch", () => {
     ],
   });
   expect(email.subject).toBe(
-    "Your Week 50, 2026 on ListMySaaS: 1,234 views, 5 clicks",
+    "Your Week 50, 2026 on GetLaunched: 1,234 views, 5 clicks",
   );
   expect(email.html).toContain("Task&lt;Pilot&gt;");
   expect(email.html).not.toContain("<b>your</b>");
@@ -167,6 +167,6 @@ it("writes the maker report with totals and every launch", () => {
   expect(email.text).toContain(
     "1,200 views (+20%), 1 click, 7 new upvotes, 2 new comments. 40 upvotes in total.",
   );
-  expect(email.text).toContain("Second (https://listmysaas.com/products/p1)");
+  expect(email.text).toContain("Second (https://getlaunched.online/products/p1)");
   expect(email.text).toContain("Open your dashboard");
 });

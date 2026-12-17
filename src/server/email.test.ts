@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   client: vi.fn(),
   allow: vi.fn(() => Promise.resolve(true)),
   env: {
-    AUTH_EMAIL_FROM: "ListMySaaS <login@example.com>" as string | undefined,
+    AUTH_EMAIL_FROM: "GetLaunched <login@example.com>" as string | undefined,
     AWS_REGION: undefined as string | undefined,
     SES_OUTBOUND_REGION: undefined as string | undefined,
     SES_CONFIGURATION_SET: undefined as string | undefined,
@@ -28,7 +28,7 @@ vi.mock("@aws-sdk/client-sesv2", async (original) => ({
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
-  mocks.env.AUTH_EMAIL_FROM = "ListMySaaS <login@example.com>";
+  mocks.env.AUTH_EMAIL_FROM = "GetLaunched <login@example.com>";
   mocks.env.AWS_REGION = undefined;
   mocks.env.SES_OUTBOUND_REGION = undefined;
   mocks.env.SES_CONFIGURATION_SET = undefined;
@@ -73,7 +73,7 @@ describe("Amazon SES magic links", () => {
       Destination: { ToAddresses: [message.email] },
       Content: {
         Simple: {
-          Subject: { Charset: "UTF-8", Data: "Sign in to ListMySaaS" },
+          Subject: { Charset: "UTF-8", Data: "Sign in to GetLaunched" },
           Body: {
             Text: {
               Charset: "UTF-8",
@@ -109,7 +109,7 @@ describe("Amazon SES magic links", () => {
   });
 
   it.each([
-    "ListMySaaS <login@your-verified-domain.com>",
+    "GetLaunched <login@your-verified-domain.com>",
     "not-an-email-address",
   ])(
     "does not attempt delivery with a placeholder or invalid sender %s",

@@ -82,11 +82,6 @@
     font-weight: 700;
     color: var(--orange);
   }
-  .home-mobile .directory-launch-cta {
-    min-height: 44px;
-    font-size: 12.5px;
-    border-radius: 14px;
-  }
 
   .home-mobile-winners {
     margin-top: 6px;

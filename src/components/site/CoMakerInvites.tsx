@@ -44,61 +44,58 @@ export function CoMakerInvites({ initial }: { initial: Invite[] }) {
   }
 
   return (
-    <section id="invites" className="mt-10" aria-labelledby="invites-title">
-      <h2 id="invites-title" className="text-lg font-bold text-[#232323]">
-        Launches you made with others
-      </h2>
-      <ul className="mt-3 grid gap-3">
+    <section id="invites" className="acct-card" aria-labelledby="invites-title">
+      <h2 id="invites-title">Launches you made with others</h2>
+      <ul className="acct-list">
         {invites.map((invite) => (
-          <li
-            key={invite.id}
-            className="flex flex-wrap items-center gap-3 rounded-xl border border-[#e3e5ea] bg-white px-4 py-3"
-          >
-            <span className="min-w-0 flex-1 text-sm text-[#5b6272]">
-              <Link
-                className="font-semibold text-[#232323]"
-                href={`/products/${invite.productId}`}
-              >
-                {invite.productName}
-              </Link>{" "}
-              {invite.accepted
-                ? `· with ${invite.ownerName}`
-                : `· ${invite.ownerName} invited you as a co-maker`}
-            </span>
+          <li key={invite.id}>
+            <div>
+              <strong>
+                <Link href={`/products/${invite.productId}`}>
+                  {invite.productName}
+                </Link>
+                {invite.accepted && <span>Co-maker</span>}
+              </strong>
+              <small>
+                {invite.accepted
+                  ? `With ${invite.ownerName}`
+                  : `${invite.ownerName} invited you as a co-maker`}
+              </small>
+            </div>
             {invite.accepted ? (
               <button
                 type="button"
-                className="text-sm text-[#8a91a0] hover:text-red-700"
+                className="acct-button"
                 disabled={busy === invite.id}
                 onClick={() => void answer(invite, false)}
               >
                 Leave
               </button>
             ) : (
-              <span className="flex gap-2">
+              <>
                 <button
                   type="button"
-                  className="rounded-lg bg-orange-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
-                  disabled={busy === invite.id}
-                  onClick={() => void answer(invite, true)}
-                >
-                  Accept
-                </button>
-                <button
-                  type="button"
-                  className="rounded-lg border border-[#d9dbe2] px-3 py-1.5 text-sm text-[#232323] disabled:opacity-50"
+                  className="acct-button"
                   disabled={busy === invite.id}
                   onClick={() => void answer(invite, false)}
                 >
                   Decline
                 </button>
-              </span>
+                <button
+                  type="button"
+                  className="acct-primary"
+                  disabled={busy === invite.id}
+                  onClick={() => void answer(invite, true)}
+                >
+                  Accept
+                </button>
+              </>
             )}
           </li>
         ))}
       </ul>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-red-700">
+        <p role="alert" className="acct-error">
           {error}
         </p>
       )}

@@ -33,7 +33,7 @@ export default function PrivacyPolicy() {
       </p>
       <h2>5. Your choices</h2>
       <p>
-        You may ask to access, correct, or delete your personal information. Contact us using the address below.
+        You can edit your profile and delete your account at any time from your dashboard settings. Deleting your account removes your profile, launches, comments, reviews, and votes from our site. Payment records are kept by our payment provider. You may also ask to access, correct, or delete your personal information using the address below.
       </p>
       <h2>6. Contact</h2>
       <p>

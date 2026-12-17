@@ -1,4 +1,4 @@
-# ListMySaaS
+# GetLaunched
 
 Get your SaaS listed on 100+ directories and launch platforms from one product URL.
 
@@ -27,7 +27,7 @@ For the port 3042 preview, set `NEXT_PUBLIC_APP_URL=http://localhost:3042`, regi
 
 ### Amazon SES email sign-in
 
-Magic links use the same SES v2 SDK and region selection as `email-workspace/lib/email-provider.ts`. Set `AUTH_EMAIL_FROM` to an SES-verified sender, for example `ListMySaaS <login@your-verified-domain.com>`. Set `SES_OUTBOUND_REGION` to the sender's SES region. The fallback is `AWS_REGION`, then `ap-south-1`.
+Magic links use the same SES v2 SDK and region selection as `email-workspace/lib/email-provider.ts`. Set `AUTH_EMAIL_FROM` to an SES-verified sender, for example `GetLaunched <login@your-verified-domain.com>`. Set `SES_OUTBOUND_REGION` to the sender's SES region. The fallback is `AWS_REGION`, then `ap-south-1`.
 
 The AWS SDK resolves credentials through its standard provider chain. Use an IAM role on supported hosting, a local AWS profile, or `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. Temporary credentials also require `AWS_SESSION_TOKEN`. The identity needs `ses:SendEmail` permission for the chosen SES sender. Keep credentials in `.env.local` or the hosting environment.
 
@@ -39,7 +39,7 @@ To check the database portion of sign-in, run `RUN_AUTH_DATABASE_TESTS=1 node --
 
 ## Product and directory catalog
 
-The launch board (`/`) and directory explorer (`/directories`) read the catalog in PostgreSQL. To add the catalog and submission request tables to an existing database and seed the sample products from `src/config/catalog.ts` and the real directories from `src/config/directories.ts`, run the following with your database settings in `.env.local`.
+The launch board (`/`) and directory explorer (`/directories`) read the catalog in PostgreSQL. To add the catalog and submission request tables to an existing database and seed the real directories from `src/config/directories.ts`, run the following with your database settings in `.env.local`.
 
 ```bash
 pnpm exec prisma generate
@@ -47,22 +47,22 @@ node --env-file=.env.local node_modules/prisma/build/index.js db execute --schem
 node --env-file=.env.local --import tsx scripts/seed-catalog.ts
 ```
 
-The seed command can be rerun. It skips existing products, removes sample directories, and overwrites each listed directory with the values in the config. The public pages show the same catalog if the database is empty or unavailable. Directory ratings are Ahrefs Domain Ratings checked on 16 December 2026, and logos are in `public/directory-logos`. Pricing, link types and ratings change, so recheck them periodically. Paid directory submissions are handled by the worker described in [Directory submissions](#directory-submissions).
+The seed command can be rerun. It never adds products, removes sample directories, and overwrites each listed directory with the values in the config. The directory page shows the same catalog if the database is empty or unavailable. Directory ratings are Ahrefs Domain Ratings checked on 16 December 2026, and logos are in `public/directory-logos`. Pricing, link types and ratings change, so recheck them periodically. Paid directory submissions are handled by the worker described in [Directory submissions](#directory-submissions).
 
 ## Dodo Payments checkout
 
 All hosted checkouts use the official `dodopayments` SDK. Set `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_ENVIRONMENT=test_mode` (or `live_mode`), and `DODO_PAYMENTS_WEBHOOK_KEY`. Use credentials and product IDs from the same Dodo environment.
 
-For `/pricing`, configure `DODO_STARTER_MONTHLY_PRODUCT_ID` ($39/month), `DODO_STARTER_YEARLY_PRODUCT_ID` ($348/year), `DODO_GROWTH_MONTHLY_PRODUCT_ID` ($79/month), and `DODO_GROWTH_YEARLY_PRODUCT_ID` ($708/year). Each interval needs its own recurring Dodo product. Server-side checkout checks the configured USD amount, product type, billing frequency and absence of a trial before creating a session. Discounts are disabled in checkout.
+Everything for sale is on `/pricing`: launches (free, $4.99, $99 with 300 directories), directory submissions ($49, $99) and sidebar ads ($4.99/week). Prices live in `src/config/pricing.ts`, `src/config/directory-service.ts` and `src/lib/ads.ts`. Server-side checkout checks the configured USD amount, product type, billing frequency and absence of a trial before creating a session. Discounts are disabled in checkout.
 
 Register one Dodo webhook at `/api/billing/webhook` for `payment.succeeded` and all `subscription.*` events. Set the endpoint's signing secret as `DODO_PAYMENTS_WEBHOOK_KEY`. Existing `/api/launch/webhook` and `/api/ads/webhook` paths are aliases to the same handler. Use one endpoint to avoid duplicate deliveries. The SDK verifies Standard Webhooks signatures before processing. Checkout redirects grant no access. Use [Dodo's webhook documentation](https://docs.dodopayments.com/developer-resources/webhooks) and dashboard test-mode payments to validate credentials before live use.
 
 ## Directory submissions
 
-A paid service that submits a product to every directory in `src/config/submission-sites.json` (626 sites; 567 handled by the agent, 14 by a person, 45 off because they're paid-only, need a backlink badge, have no form or are offline).
+A paid service offering 100 submissions for $49 or 300 submissions for $99, selected from `src/config/submission-sites.json` (626 sites; 567 handled by the agent, 14 by a person, 45 off because they're paid-only, need a backlink badge, have no form or are offline).
 
-1. On `/directories` the customer pastes their URL. The form fetches the name, tagline, description, logo and screenshot (same AI extraction as launches), they check them and pay **$49** once through Dodo. One paid order per website.
-2. The Dodo webhook marks the order paid and creates one task per directory. They land on `/dashboard/directories/<order>`, which shows every directory with its status (In progress, In review, Live with the listing link, Couldn't list with a plain reason).
+1. On `/directories` the customer pastes their URL. The form fetches the name, tagline, description, logo and screenshot (same AI extraction as launches), they choose **100 directories for $49** or **300 directories for $99**, check the details and pay once through Dodo. One paid order per website.
+2. The Dodo webhook marks the order paid and creates tasks up to the purchased package limit. They land on `/dashboard/directories/<order>`, which shows every directory with its status (In progress, In review, Live with the listing link, Couldn't list with a plain reason).
 3. Before the agent starts, the customer sets a **listing email**: either their company address (e.g. `listings@theirdomain.com`) forwarding to their private inbox address `<token>@INBOUND_EMAIL_DOMAIN`, or that inbox address directly. A test email with a code confirms the forwarding works. Directories that want a company email get the forwarded address; magic links and OTPs reach our inbox.
 4. The worker (`pnpm worker`) picks up tasks. For each directory a browser agent (Playwright + OpenAI function calling) opens the site, signs up with the listing email and a generated password (stored encrypted), fills the form, uploads the logo and screenshot, reads the verification mail and submits. Links in the listing carry `utm_source=<directory>&utm_medium=directory&utm_campaign=launch`.
 5. Every 6 hours for 30 days the worker checks submitted listings and marks them live when the page links the product. When every task is finished the customer gets an email with the totals.
@@ -73,9 +73,9 @@ A paid service that submits a product to every directory in `src/config/submissi
 
 ### Setup
 
-1. **Dodo:** create a one-time USD $49 product and set `DODO_DIRECTORY_SUBMISSION_ID`. Payments come through the existing `/api/billing/webhook`.
+1. **Dodo:** create one-time USD products for $49 / 100 directories (`DODO_DIRECTORY_100_PRODUCT_ID`) and $99 / 300 directories (`DODO_DIRECTORY_300_PRODUCT_ID`). The legacy `DODO_DIRECTORY_SUBMISSION_ID` is accepted only for the $49 package. Payments come through the existing `/api/billing/webhook`.
 2. **SES receiving** (in a region that supports it, e.g. `us-east-1`, `us-west-2` or `eu-west-1`):
-   - Verify a subdomain such as `inbox.listmysaas.com` in SES and add its MX record: `10 inbound-smtp.<region>.amazonaws.com`.
+   - Verify a subdomain such as `inbox.getlaunched.online` in SES and add its MX record: `10 inbound-smtp.<region>.amazonaws.com`.
    - Create an SNS topic and a receipt rule set (make it active) with a rule for that domain whose action is **Publish to Amazon SNS topic** with encoding **Base64**. Turn on spam and virus scanning.
    - Subscribe `https://<your app>/api/email/inbound` to the topic over HTTPS. The endpoint verifies SNS signatures and confirms the subscription itself.
    - Set `INBOUND_EMAIL_DOMAIN` and `SES_INBOUND_TOPIC_ARN` on the web app.
@@ -84,8 +84,8 @@ A paid service that submits a product to every directory in `src/config/submissi
 4. **Worker:** run it on any always-on server with the web app's environment plus `OPENAI_API_KEY` (and optionally `OPENAI_AGENT_MODEL`, `WORKER_CONCURRENCY`):
 
    ```bash
-   docker build -f worker.Dockerfile -t listmysaas-worker .
-   docker run -d --restart unless-stopped --env-file .env.production listmysaas-worker
+   docker build -f worker.Dockerfile -t getlaunched-worker .
+   docker run -d --restart unless-stopped --env-file .env.production getlaunched-worker
    ```
 
    Without Docker, `pnpm install && pnpm exec playwright-core install --with-deps chromium && pnpm worker`. On start it syncs the site list into `lms_submission_site` (admin overrides are kept). Stop it with SIGTERM; it finishes the tasks in hand, and any task cut off is requeued after 20 minutes.
@@ -100,7 +100,7 @@ pnpm typecheck && pnpm test && pnpm lint && pnpm build
 
 ## Admin
 
-`/admin` is for the team running ListMySaaS. Set `ADMIN_EMAILS` to a comma-separated list of emails; anyone signed in with one of them (and a verified email, which Google and magic-link sign-in both give) sees an **Admin** button on their dashboard. Signed-out visitors are sent to sign in, and everyone else gets a 404. Every admin action checks this again on the server and is written to the `lms_admin_action` audit log shown on the overview.
+`/admin` is for the team running GetLaunched. Set `ADMIN_EMAILS` to a comma-separated list of emails; anyone signed in with one of them (and a verified email, which Google and magic-link sign-in both give) sees an **Admin** button on their dashboard. Signed-out visitors are sent to sign in, and everyone else gets a 404. Every admin action checks this again on the server and is written to the `lms_admin_action` audit log shown on the overview.
 
 - **Overview:** what needs attention (refunds, new directory requests, failed emails) and site activity, plus a button that removes the sample products the homepage shows before real launches exist.
 - **Launches:** search and filter all launches. **Hide** takes a live launch off the site (its page 404s and it leaves the homepage and rankings) but keeps its votes, comments and launch week, and **Restore** puts it back unless the same website has gone live since. The maker sees a "taken down" notice on their preview and gets an email with the reason you typed.
@@ -133,15 +133,12 @@ With the app running, `RUN_AUTH_DATABASE_TESTS=1 RUN_AUTH_HTTP_TESTS=1 RUN_PRODU
 
 Configure the one-time USD Dodo products below in the same environment as the server key. Checkout uses the provider plan prices, so verify that each configured ID matches its displayed amount before enabling checkout.
 
-| Environment variable      | USD | Includes                          |
-| ------------------------- | --: | --------------------------------- |
-| DODO_LAUNCH_PREMIUM_ID    |  39 | Premium                           |
-| DODO_LAUNCH_GROWTH_ID     | 217 | Growth including homepage ad      |
-| DODO_LAUNCH_TAKEOVER_ID   | 335 | Takeover including homepage ad    |
-| DODO_LAUNCH_FREE_AD_ID    |  19 | Standard listing with homepage ad |
-| DODO_LAUNCH_PREMIUM_AD_ID |  58 | Premium with homepage ad          |
+| Environment variable   |  USD | Includes                 |
+| ---------------------- | ---: | ------------------------ |
+| DODO_LAUNCH_PREMIUM_ID | 4.99 | Premium                  |
+| DODO_LAUNCH_BUNDLE_ID  |   99 | Premium, 300 directories |
 
-Successful `payment.succeeded` events publish matching paid launches. The handler retrieves the current payment and checks the saved checkout and owner before publication. Ads bundled with product launches, launch stories, directory submissions and newsletter placements require manual fulfillment.
+Successful `payment.succeeded` events publish matching paid launches. The handler retrieves the current payment and checks the saved checkout and owner before publication. The $99 launch also creates a directory order with the same checkout ID; the same payment event queues its 300 submissions, and refunding the launch stops the ones not yet submitted. `total` on a launch is in US cents.
 
 For the optional publication test set `LAUNCH_TEST_DATABASE` to a local test database on 127.0.0.1 with both tables installed, then run `pnpm check`. This test uses simulated authentication, inserts a temporary product and removes it afterward.
 
@@ -176,7 +173,7 @@ Every Monday the daily cron (`/api/cron/daily`, scheduled in `vercel.json` for 0
 ### Maker tools
 
 - **Edit after launch:** the maker can change the name, tagline, description, logo, screenshots and details from **Edit** on the product page or dashboard (`/dashboard/product/<id>/edit`). The website can't change, and refunded launches can't be edited. Changes update the homepage listing right away.
-- **Badge:** the product page shows its maker an embed code for a "Featured on ListMySaaS" badge (`/api/products/<id>/badge`, SVG, light or `?theme=dark`). It shows the live upvote count, and "#1/#2/#3 Product of the Week" once the launch finishes a week in the top 3. The badge links back with `?ref=badge`.
+- **Badge:** the product page shows its maker an embed code for a "Featured on GetLaunched" badge (`/api/products/<id>/badge`, SVG, light or `?theme=dark`). It shows the live upvote count, and "#1/#2/#3 Product of the Week" once the launch finishes a week in the top 3. The badge links back with `?ref=badge`.
 - **Stats:** page views and website clicks per day, in `lms_product_stat`, shown only to the maker on the product page (last 14 days) and as totals on the dashboard. Each browser counts once a day for views and once a session for clicks, the maker's own visits don't count, and bots, link previews and requests from other sites are ignored. The **Visit website** link still goes straight to the website (no redirect), so `nofollow` rules for free launches are unchanged.
 - **Maker profiles:** `/makers/<id>` lists a maker's live launches with their name, photo and total upvotes, and is linked from "Launched by" on product pages. Only makers with at least one live launch have a profile, and emails are never shown.
 

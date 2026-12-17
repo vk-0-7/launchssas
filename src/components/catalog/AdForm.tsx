@@ -253,7 +253,7 @@ export function AdForm({
               </label>
             ))}
           </div>
-          <p className="ad-note">
+          <p className="spot-note">
             Your ad rotates with other advertisers in the selected sidebar.
           </p>
           <div
@@ -272,7 +272,7 @@ export function AdForm({
             </span>
           </div>
         </section>
-        <section className="ad-summary">
+        <section className="spot-summary">
           <div>
             <strong>{AD_PRICE_LABEL}</strong>
             <span>USD · Renews automatically every week</span>

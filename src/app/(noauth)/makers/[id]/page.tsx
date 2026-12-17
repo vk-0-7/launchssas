@@ -9,6 +9,7 @@ import { LaunchFooter } from "~/components/catalog/LaunchFooter";
 import { auth } from "~/lib/auth";
 import { followState } from "~/server/follows";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
+import { PROFILE_LINKS } from "~/lib/maker-profile";
 import { displayName } from "~/lib/display-name";
 import { launchWeek, weekLabel } from "~/lib/launch-week";
 import { loadMaker } from "~/server/makers";
@@ -33,8 +34,10 @@ export async function generateMetadata({
   const name = displayName(maker.name, "Maker");
   const names = maker.launches.map((launch) => launch.name);
   return {
-    title: `${name} on ListMySaaS`,
-    description: `Products launched by ${name}: ${names.slice(0, 5).join(", ")}.`,
+    title: `${name} on GetLaunched`,
+    description: maker.makerProfile?.bio.length
+      ? maker.makerProfile.bio
+      : `Products launched by ${name}: ${names.slice(0, 5).join(", ")}.`,
     alternates: { canonical: `/makers/${maker.id}` },
   };
 }
@@ -50,6 +53,7 @@ export default async function MakerPage({
   const viewerId = session?.user?.id;
   const follow = await followState(maker.id, viewerId);
   const name = displayName(maker.name, "Maker");
+  const links = PROFILE_LINKS.filter((link) => maker.makerProfile?.[link.key]);
   const upvotes = maker.launches.reduce((sum, launch) => sum + launch.score, 0);
   return (
     <LaunchShell className="product-page">
@@ -78,6 +82,30 @@ export default async function MakerPage({
               {upvotes.toLocaleString("en-US")}{" "}
               {upvotes === 1 ? "upvote" : "upvotes"}
             </p>
+            {maker.makerProfile?.bio && (
+              <p className="maker-bio">{maker.makerProfile.bio}</p>
+            )}
+            {links.length > 0 && (
+              <p className="maker-links">
+                {links.map((link) => (
+                  <a
+                    key={link.key}
+                    href={maker.makerProfile![link.key]}
+                    target="_blank"
+                    rel="nofollow ugc noopener"
+                  >
+                    {link.label}
+                  </a>
+                ))}
+              </p>
+            )}
+            {viewerId === maker.id && (
+              <p>
+                <Link className="maker-edit" href="/dashboard/profile">
+                  Edit your profile
+                </Link>
+              </p>
+            )}
             {viewerId !== maker.id && (
               <FollowButton
                 makerId={maker.id}

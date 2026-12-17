@@ -33,7 +33,7 @@ export async function generateMetadata({
     title: `${list.name}, a list by ${by}`,
     description:
       list.description ||
-      `${list.rows.length} SaaS products collected by ${by} on ListMySaaS.`,
+      `${list.rows.length} SaaS products collected by ${by} on GetLaunched.`,
     alternates: { canonical: `/collections/${list.id}` },
   };
 }

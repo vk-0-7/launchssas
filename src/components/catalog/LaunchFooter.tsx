@@ -8,7 +8,7 @@ import {
   RiTwitterXLine,
 } from "react-icons/ri";
 import { siteConfig } from "~/config/site";
-import { launchWeek, WEEK_MS, weekLabel } from "~/lib/launch-week";
+import { FIRST_WEEK, launchWeek, WEEK_MS, weekLabel } from "~/lib/launch-week";
 
 type FooterLink = readonly [label: string, href: string];
 
@@ -16,8 +16,8 @@ const contact: FooterLink[] = siteConfig.email
   ? [["Contact", "mailto:" + siteConfig.email]]
   : [];
 
-/** "Ask AI about ListMySaaS": opens each assistant with the question typed in. */
-const AI_QUESTION = `What is ListMySaaS (${siteConfig.domain}) and how does it help SaaS founders launch their product and get listed on directories?`;
+/** "Ask AI about GetLaunched": opens each assistant with the question typed in. */
+const AI_QUESTION = `What is GetLaunched (${siteConfig.domain}) and how does it help SaaS founders launch their product and get listed on directories?`;
 const askAI: FooterLink[] = [
   ["ChatGPT", "https://chatgpt.com/?q="],
   ["Claude", "https://claude.ai/new?q="],
@@ -25,12 +25,14 @@ const askAI: FooterLink[] = [
   ["Grok", "https://grok.com/?q="],
 ].map(([label, base]) => [label!, base + encodeURIComponent(AI_QUESTION)]);
 
-function sections(lastWeek: string): Record<string, FooterLink[]> {
+function sections(lastWeek: string | null): Record<string, FooterLink[]> {
   // Only pages that exist in this app.
   return {
     Launch: [
       ["This week’s launches", "/"],
-      ["Last week’s winners", "/?week=" + lastWeek],
+      ...(lastWeek
+        ? ([["Last week’s winners", "/?week=" + lastWeek]] as FooterLink[])
+        : []),
       ["Upcoming", "/upcoming"],
       ["Hall of Fame", "/winners"],
       ["Top 100", "/top"],
@@ -83,7 +85,10 @@ export function LaunchFooter() {
     1,
     Math.ceil((week + WEEK_MS - Date.now()) / 86_400_000),
   );
-  const lastWeek = new Date(week - WEEK_MS).toISOString().slice(0, 10);
+  const lastWeek =
+    week > FIRST_WEEK
+      ? new Date(week - WEEK_MS).toISOString().slice(0, 10)
+      : null;
   return (
     <>
       {/* TODO: Add the featured-on badge carousel when the badges are ready. */}
@@ -93,7 +98,7 @@ export function LaunchFooter() {
           <div>
             <Link className="footer-brand" href="/">
               <Image src="/launches/mark.svg" width={32} height={32} alt="" />
-              ListMySaaS
+              GetLaunched
             </Link>
             <p>The Product Hunt alternative. Get found on Google and AI.</p>
             <p className="footer-week" suppressHydrationWarning>
@@ -130,7 +135,7 @@ export function LaunchFooter() {
           ))}
         </nav>
         <div className="footer-legal">
-          <span>© {new Date().getFullYear()} ListMySaaS</span>
+          <span>© {new Date().getFullYear()} GetLaunched</span>
           <Link href="/terms-and-conditions">Terms of Service</Link>
           <Link href="/privacy-policy">Privacy Policy</Link>
           <a className="footer-top" href="#">

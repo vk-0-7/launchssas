@@ -14,7 +14,7 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   title: "Upcoming SaaS Launches",
   description:
-    "Products booked to launch on ListMySaaS in the coming weeks. See what's launching next.",
+    "Products booked to launch on GetLaunched in the coming weeks. See what's launching next.",
   alternates: { canonical: "/upcoming" },
 };
 

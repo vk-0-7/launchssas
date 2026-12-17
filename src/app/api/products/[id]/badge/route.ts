@@ -2,7 +2,7 @@ import { badgeSvg, finalWeekRank } from "~/server/badge";
 import { db } from "~/server/db";
 
 /**
- * The embeddable "Featured on ListMySaaS" badge for a live launch:
+ * The embeddable "Featured on GetLaunched" badge for a live launch:
  * /api/products/<id>/badge?theme=light|dark
  */
 export async function GET(
