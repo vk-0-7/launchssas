@@ -222,15 +222,3 @@
     font-size: 20px;
   }
 }
-
-/* Every page with side rails: below the desktop breakpoint the rails would
-   stack under the footer, so they're hidden and RailExtras stands in. */
-@media (max-width: 1179px) {
-  .with-rails > .left-rail,
-  .with-rails > .right-rail {
-    display: none;
-  }
-  .rail-extras {
-    padding: 20px 8px 8px;
-  }
-}

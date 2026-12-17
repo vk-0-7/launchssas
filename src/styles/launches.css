@@ -187,6 +187,39 @@ body:has(.launch-page) .bg-page {
   height: 32px;
   color: var(--copy);
 }
+/* Hidden until we know who's signed in, so the icon and Log in don't swap. */
+.launch-header .account:disabled {
+  visibility: hidden;
+}
+.header-login {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  box-shadow: 0 1px 2px #0001;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@media (max-width: 380px) {
+  .launch-header .header-login {
+    padding: 0 9px;
+  }
+  .launch-header:has(.header-login) .launch-brand a {
+    gap: 5px;
+    font-size: 13px;
+  }
+  .launch-header:has(.header-login) .new-launch svg {
+    display: none;
+  }
+}
+.header-login:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
 .account svg {
   font-size: 19px;
 }
@@ -1033,4 +1066,8 @@ body:has(.launch-page) .bg-page {
   .with-rails::before,.with-rails::after{content:"";position:absolute;top:72px;bottom:0;border-left:1px dashed #d1d7e2;pointer-events:none;}
   .with-rails::before{left:244px;}
   .with-rails::after{right:244px;}
+  /* Pages other than home have no side columns, so the content is centered. */
+  .launch-page.no-ads{grid-template-columns:minmax(0,1fr);}
+  .no-ads>.weekly-feed{width:100%;max-width:816px;justify-self:center;}
+  .no-ads::before,.no-ads::after{display:none;}
 }

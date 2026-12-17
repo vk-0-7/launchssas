@@ -88,7 +88,7 @@ export function HomeMobileExtras({
 }
 
 /** Ad spots and the directory button, shown in place of the side rails. */
-export function AdSpots() {
+function AdSpots() {
   const ads = useActiveAds();
   const open = SLOTS.map((slot, index) => ({ slot, spot: index + 1 })).filter(
     ({ slot }) => !ads.some((ad) => ad.slot === slot),
@@ -126,15 +126,6 @@ export function AdSpots() {
 
       <DirectoryCard />
     </>
-  );
-}
-
-/** Below the desktop breakpoint on pages other than the home page. */
-export function RailExtras() {
-  return (
-    <div className="home-mobile rail-extras">
-      <AdSpots />
-    </div>
   );
 }
 

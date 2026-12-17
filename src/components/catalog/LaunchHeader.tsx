@@ -8,7 +8,6 @@ import {
   RiBarChartBoxLine,
   RiSettings3Line,
   RiLogoutBoxRLine,
-  RiLoginBoxLine,
   RiMegaphoneLine,
   RiBookmarkLine,
 } from "react-icons/ri";
@@ -17,7 +16,7 @@ import { authClient } from "~/lib/auth-client";
 import { NotificationBell } from "./NotificationBell";
 
 export function LaunchHeader() {
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [notifications, setNotifications] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -109,71 +108,79 @@ export function LaunchHeader() {
           onNavigate={() => setNotifications(false)}
         />
       </div>
-      <div className="header-account" ref={accountPanel}>
-        <button
-          type="button"
-          className="account"
-          ref={accountButton}
-          aria-label="Account menu"
-          aria-expanded={accountOpen}
-          aria-controls={accountId}
-          onClick={() => {
-            setNotifications(false);
-            setAccountOpen(!accountOpen);
-          }}
-        >
-          <RiUser3Line />
-        </button>
-        {accountOpen && (
-          <div className="account-dropdown" id={accountId}>
-            <div className="account-summary">
-              <strong>
-                {accountName?.length ? accountName : "Your workspace"}
-              </strong>
-              <span>
-                {session?.user?.email ?? "Manage your products and account"}
-              </span>
-            </div>
-            <nav aria-label="Your workspace">
-              <Link href="/dashboard" onClick={() => setAccountOpen(false)}>
-                <RiDashboardLine />
-                Dashboard
-              </Link>
-              <Link
-                href="/dashboard/analytics"
-                onClick={() => setAccountOpen(false)}
-              >
-                <RiBarChartBoxLine />
-                Analytics
-              </Link>
-              <Link
-                href="/dashboard/collections"
-                onClick={() => setAccountOpen(false)}
-              >
-                <RiBookmarkLine />
-                Saved & lists
-              </Link>
-              <Link href="/dashboard/ads" onClick={() => setAccountOpen(false)}>
-                <RiMegaphoneLine />
-                Your ads
-              </Link>
-              <Link
-                href="/dashboard/profile"
-                onClick={() => setAccountOpen(false)}
-              >
-                <RiUser3Line />
-                Profile
-              </Link>
-              <Link
-                href="/dashboard/settings"
-                onClick={() => setAccountOpen(false)}
-              >
-                <RiSettings3Line />
-                Settings
-              </Link>
-            </nav>
-            <div className="account-menu-footer">
-              {session?.user ? (
+      {!isPending && !session?.user ? (
+        <Link className="header-login" href="/sign-in?returnTo=%2Fdashboard">
+          Log in
+        </Link>
+      ) : (
+        <div className="header-account" ref={accountPanel}>
+          <button
+            type="button"
+            className="account"
+            ref={accountButton}
+            aria-label="Account menu"
+            disabled={isPending}
+            aria-expanded={accountOpen}
+            aria-controls={accountId}
+            onClick={() => {
+              setNotifications(false);
+              setAccountOpen(!accountOpen);
+            }}
+          >
+            <RiUser3Line />
+          </button>
+          {accountOpen && (
+            <div className="account-dropdown" id={accountId}>
+              <div className="account-summary">
+                <strong>
+                  {accountName?.length ? accountName : "Your workspace"}
+                </strong>
+                <span>
+                  {session?.user?.email ?? "Manage your products and account"}
+                </span>
+              </div>
+              <nav aria-label="Your workspace">
+                <Link href="/dashboard" onClick={() => setAccountOpen(false)}>
+                  <RiDashboardLine />
+                  Dashboard
+                </Link>
+                <Link
+                  href="/dashboard/analytics"
+                  onClick={() => setAccountOpen(false)}
+                >
+                  <RiBarChartBoxLine />
+                  Analytics
+                </Link>
+                <Link
+                  href="/dashboard/collections"
+                  onClick={() => setAccountOpen(false)}
+                >
+                  <RiBookmarkLine />
+                  Saved & lists
+                </Link>
+                <Link
+                  href="/dashboard/ads"
+                  onClick={() => setAccountOpen(false)}
+                >
+                  <RiMegaphoneLine />
+                  Your ads
+                </Link>
+                <Link
+                  href="/dashboard/profile"
+                  onClick={() => setAccountOpen(false)}
+                >
+                  <RiUser3Line />
+                  Profile
+                </Link>
+                <Link
+                  href="/dashboard/settings"
+                  onClick={() => setAccountOpen(false)}
+                >
+                  <RiSettings3Line />
+                  Settings
+                </Link>
+              </nav>
+              <div className="account-menu-footer">
                 <button
                   type="button"
                   disabled={signingOut}
@@ -182,17 +189,12 @@ export function LaunchHeader() {
                   <RiLogoutBoxRLine />
                   {signingOut ? "Signing out…" : "Sign out"}
                 </button>
-              ) : (
-                <Link href="/sign-in?returnTo=%2Fdashboard">
-                  <RiLoginBoxLine />
-                  Sign in
-                </Link>
-              )}
-              {accountError && <p role="alert">{accountError}</p>}
+                {accountError && <p role="alert">{accountError}</p>}
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </header>
   );
 }
