@@ -3,7 +3,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RiChat3Line, RiVerifiedBadgeFill } from "react-icons/ri";
+import { headers } from "next/headers";
+import { FollowButton } from "~/components/catalog/FollowButton";
 import { LaunchFooter } from "~/components/catalog/LaunchFooter";
+import { auth } from "~/lib/auth";
+import { followState } from "~/server/follows";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { displayName } from "~/lib/display-name";
 import { launchWeek, weekLabel } from "~/lib/launch-week";
@@ -42,6 +46,9 @@ export default async function MakerPage({
 }) {
   const maker = await loadMaker((await params).id);
   if (!maker) notFound();
+  const session = await auth.api.getSession({ headers: await headers() });
+  const viewerId = session?.user?.id;
+  const follow = await followState(maker.id, viewerId);
   const name = displayName(maker.name, "Maker");
   const upvotes = maker.launches.reduce((sum, launch) => sum + launch.score, 0);
   return (
@@ -71,6 +78,14 @@ export default async function MakerPage({
               {upvotes.toLocaleString("en-US")}{" "}
               {upvotes === 1 ? "upvote" : "upvotes"}
             </p>
+            {viewerId !== maker.id && (
+              <FollowButton
+                makerId={maker.id}
+                signedIn={!!viewerId}
+                following={follow.following}
+                followers={follow.followers}
+              />
+            )}
           </div>
         </div>
         <section className="product-tool" aria-labelledby="launches-title">

@@ -12,6 +12,7 @@ import {
   RiLogoutBoxRLine,
   RiLoginBoxLine,
   RiMegaphoneLine,
+  RiBookmarkLine,
 } from "react-icons/ri";
 import { useEffect, useId, useRef, useState } from "react";
 import { authClient } from "~/lib/auth-client";
@@ -147,6 +148,13 @@ export function LaunchHeader({ home = false }: { home?: boolean }) {
               >
                 <RiBox3Line />
                 Products
+              </Link>
+              <Link
+                href="/dashboard/collections"
+                onClick={() => setAccountOpen(false)}
+              >
+                <RiBookmarkLine />
+                Saved & lists
               </Link>
               <Link href="/dashboard/ads" onClick={() => setAccountOpen(false)}>
                 <RiMegaphoneLine />

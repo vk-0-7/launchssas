@@ -22,6 +22,9 @@ model User {
   votes           ProductVote[]
   comments        ProductComment[]
   reviews         ProductReview[]
+  collections     Collection[]
+  following       MakerFollow[]       @relation("Follower")
+  followers       MakerFollow[]       @relation("FollowedMaker")
   notifications   Notification[]      @relation("NotificationRecipient")
   emails          EmailNotification[]
   emailPreference EmailPreference?
@@ -166,11 +169,12 @@ model ProductLaunch {
 
   notifications Notification[]
 
-  emails  EmailNotification[]
-  reports ProductReport[]
-  stats   ProductStat[]
-  deal    ProductDeal?
-  reviews ProductReview[]
+  emails    EmailNotification[]
+  reports   ProductReport[]
+  stats     ProductStat[]
+  deal      ProductDeal?
+  reviews   ProductReview[]
+  collected CollectionItem[]
 
   @@index([userId, createdAt])
   @@index([website, createdAt])
@@ -240,7 +244,7 @@ model Notification {
   actorId   String
   productId String
   commentId String?
-  /// "upvote" | "comment" | "reply" | "review"
+  /// "upvote" | "comment" | "reply" | "review" | "launch" (a followed maker launched)
   type      String
   /// Stops duplicates, e.g. "upvote:<product>:<actor>".
   dedupeKey String?         @unique
@@ -540,4 +544,48 @@ model ProductReview {
   @@unique([productId, userId])
   @@index([productId, createdAt])
   @@map("lms_product_review")
+}
+
+/// A person's list of products. Everyone has a private "Saved" list (made on
+/// first save); other lists can be public and shared at /collections/<id>.
+model Collection {
+  id          String           @id @default(cuid())
+  userId      String
+  name        String
+  description String           @default("")
+  /// The list the Save button adds to. One per person.
+  isDefault   Boolean          @default(false)
+  public      Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items       CollectionItem[]
+
+  @@index([userId, createdAt])
+  @@map("lms_collection")
+}
+
+model CollectionItem {
+  collectionId String
+  productId    String
+  addedAt      DateTime      @default(now())
+  collection   Collection    @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  product      ProductLaunch @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([collectionId, productId])
+  @@index([productId])
+  @@map("lms_collection_item")
+}
+
+/// Someone follows a maker to hear about their next launches.
+model MakerFollow {
+  followerId String
+  makerId    String
+  createdAt  DateTime @default(now())
+  follower   User     @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  maker      User     @relation("FollowedMaker", fields: [makerId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, makerId])
+  @@index([makerId])
+  @@map("lms_maker_follow")
 }

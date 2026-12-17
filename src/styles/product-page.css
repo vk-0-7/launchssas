@@ -1437,3 +1437,161 @@
 .review-list > li > .review-action {
   justify-self: start;
 }
+
+/* Save button with its list menu, and following makers. */
+.product-actions > .product-save-group {
+  position: relative;
+  padding: 0;
+  gap: 0;
+}
+.product-save,
+.product-save-more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  background: white;
+  border: 1px solid var(--line);
+  color: #323b4e;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.product-save-group .product-save {
+  padding: 0 14px;
+  border-radius: 12px 0 0 12px;
+}
+.product-actions > a.product-save {
+  background: white;
+  border: 1px solid var(--line);
+  color: #323b4e;
+}
+.product-save svg {
+  font-size: 17px;
+}
+.product-save[aria-pressed="true"] svg {
+  color: var(--orange);
+}
+.product-save-more {
+  padding: 0 8px;
+  border-left: 0;
+  border-radius: 0 12px 12px 0;
+}
+.save-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  width: 250px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 12px 32px #0f172a1f;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.save-menu ul {
+  display: grid;
+  gap: 2px;
+  max-height: 220px;
+  overflow: auto;
+}
+.save-menu label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.save-menu label:hover {
+  background: #f5f6f8;
+}
+.save-menu label span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.save-menu label svg {
+  color: #8a91a0;
+}
+.save-menu input[type="checkbox"] {
+  accent-color: var(--orange);
+}
+.save-menu form {
+  display: flex;
+  gap: 6px;
+}
+.save-menu form input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+.save-menu form button {
+  padding: 0 10px;
+  border-radius: 8px;
+  background: #141927;
+  color: white;
+}
+.save-menu form button:disabled {
+  opacity: 0.4;
+}
+.save-menu > a {
+  font-size: 12.5px;
+  color: #5b6272;
+  text-decoration: underline;
+}
+.save-error {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: max-content;
+  font-size: 12px;
+  color: #c2261a;
+}
+.maker-follow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+.follow-button {
+  padding: 7px 16px;
+  border-radius: 10px;
+  background: var(--orange);
+  color: white;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.launch-page .follow-button:hover:not(:disabled) {
+  background: #bf4105;
+  color: white;
+}
+.follow-button.on {
+  background: white;
+  border: 1px solid var(--line);
+  color: #141927;
+}
+.launch-page .follow-button.on:hover:not(:disabled) {
+  background: #f5f6f8;
+  color: #141927;
+}
+.maker-follow small {
+  font-size: 13px;
+  color: #5b6272;
+}
+@media (max-width: 640px) {
+  .save-menu {
+    right: auto;
+    left: 0;
+  }
+}

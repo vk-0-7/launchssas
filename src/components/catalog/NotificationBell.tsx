@@ -25,6 +25,7 @@ function describe(item: PublicNotification) {
   if (item.type === "reply")
     return [who, "replied to you on", item.product.name];
   if (item.type === "review") return [who, "reviewed", item.product.name];
+  if (item.type === "launch") return [who, "launched", item.product.name];
   return [who, "commented on", item.product.name];
 }
 

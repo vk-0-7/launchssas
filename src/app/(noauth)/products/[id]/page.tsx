@@ -21,6 +21,7 @@ import { LaunchFooter } from "~/components/catalog/LaunchFooter";
 import { LaunchList } from "~/components/catalog/LaunchList";
 import { DealEditor, DealOffer } from "~/components/catalog/ProductDeal";
 import { ProductReviews } from "~/components/catalog/ProductReviews";
+import { SaveButton } from "~/components/catalog/SaveButton";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { ViewTracker, VisitLink } from "~/components/catalog/LaunchTracking";
 import { MakerStats } from "~/components/catalog/MakerStats";
@@ -92,49 +93,67 @@ export default async function ProductPage({
 
   const details = readDetails(product.details);
   const category = details.category ? categoryFor(details.category) : null;
-  const [listing, maker, comments, vote, similar, deal, ownDeal, reviews] =
-    await Promise.all([
-      db.catalogListing.findUnique({
-        where: { slug: product.id },
-        select: { score: true, launchedAt: true, kind: true },
-      }),
-      db.user.findUnique({
-        where: { id: product.userId },
-        select: { name: true },
-      }),
-      db.productComment.findMany({
-        where: { productId: product.id },
-        orderBy: { createdAt: "asc" },
-        take: 500,
-        select: {
-          id: true,
-          body: true,
-          createdAt: true,
-          parentId: true,
-          user: { select: { id: true, name: true, image: true } },
-        },
-      }),
-      viewerId
-        ? db.productVote.findUnique({
-            where: {
-              productId_userId: { productId: product.id, userId: viewerId },
-            },
-            select: { userId: true },
-          })
-        : null,
-      category && product.published
-        ? similarRows(product.id, category.slug).catch(() => [])
-        : [],
-      product.published && !product.issue ? activeDeal(product.id) : null,
-      // The maker edits their deal even after it ends.
-      isMaker && !product.issue
-        ? db.productDeal.findUnique({
-            where: { productId: product.id },
-            select: { title: true, code: true, url: true, endsAt: true },
-          })
-        : null,
-      product.published ? productReviews(product.id).catch(() => null) : null,
-    ]);
+  const [
+    listing,
+    maker,
+    comments,
+    vote,
+    similar,
+    deal,
+    ownDeal,
+    reviews,
+    saved,
+  ] = await Promise.all([
+    db.catalogListing.findUnique({
+      where: { slug: product.id },
+      select: { score: true, launchedAt: true, kind: true },
+    }),
+    db.user.findUnique({
+      where: { id: product.userId },
+      select: { name: true },
+    }),
+    db.productComment.findMany({
+      where: { productId: product.id },
+      orderBy: { createdAt: "asc" },
+      take: 500,
+      select: {
+        id: true,
+        body: true,
+        createdAt: true,
+        parentId: true,
+        user: { select: { id: true, name: true, image: true } },
+      },
+    }),
+    viewerId
+      ? db.productVote.findUnique({
+          where: {
+            productId_userId: { productId: product.id, userId: viewerId },
+          },
+          select: { userId: true },
+        })
+      : null,
+    category && product.published
+      ? similarRows(product.id, category.slug).catch(() => [])
+      : [],
+    product.published && !product.issue ? activeDeal(product.id) : null,
+    // The maker edits their deal even after it ends.
+    isMaker && !product.issue
+      ? db.productDeal.findUnique({
+          where: { productId: product.id },
+          select: { title: true, code: true, url: true, endsAt: true },
+        })
+      : null,
+    product.published ? productReviews(product.id).catch(() => null) : null,
+    viewerId
+      ? db.collectionItem.findFirst({
+          where: {
+            productId: product.id,
+            collection: { userId: viewerId, isDefault: true },
+          },
+          select: { productId: true },
+        })
+      : null,
+  ]);
   const asDeal = (d: typeof deal) =>
     d && { ...d, endsAt: d.endsAt?.toISOString() ?? null };
   const stats =
@@ -307,6 +326,13 @@ export default async function ProductPage({
               label="Upvote"
             />
           ) : null}
+          {product.published && (
+            <SaveButton
+              productId={product.id}
+              signedIn={!!viewerId}
+              saved={!!saved}
+            />
+          )}
           <ShareButton title={product.name} text={product.tagline} />
           {isMaker && product.issue !== "refunded" && (
             <Link

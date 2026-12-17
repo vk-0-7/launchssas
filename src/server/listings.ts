@@ -32,7 +32,7 @@ const select = {
 
 type Listing = Prisma.CatalogListingGetPayload<{ select: typeof select }>;
 
-const toRow = (listing: Listing): LaunchRow => ({
+export const toRow = (listing: Listing): LaunchRow => ({
   id: listing.slug,
   name: listing.name,
   tagline: listing.description,
