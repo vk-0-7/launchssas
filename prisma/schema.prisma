@@ -159,6 +159,7 @@ model ProductLaunch {
   emails  EmailNotification[]
   reports ProductReport[]
   stats   ProductStat[]
+  deal    ProductDeal?
 
   @@index([userId, createdAt])
   @@index([website, createdAt])
@@ -489,4 +490,19 @@ model RateLimit {
   windowStart DateTime
 
   @@map("lms_rate_limit")
+}
+
+/// One launch offer per product, set by its maker and shown on /deals.
+model ProductDeal {
+  productId String        @id
+  product   ProductLaunch @relation(fields: [productId], references: [id], onDelete: Cascade)
+  title     String
+  code      String?
+  url       String?
+  endsAt    DateTime?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([endsAt])
+  @@map("lms_product_deal")
 }

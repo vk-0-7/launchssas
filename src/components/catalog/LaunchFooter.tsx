@@ -33,6 +33,7 @@ function sections(lastWeek: string): Record<string, FooterLink[]> {
       ["Last week’s winners", "/?week=" + lastWeek],
       ["Hall of Fame", "/winners"],
       ["Top 100", "/top"],
+      ["Deals", "/deals"],
       ["All products", "/?view=products"],
       ["Categories", "/categories"],
       ["Launch your product", "/dashboard/product/new"],
