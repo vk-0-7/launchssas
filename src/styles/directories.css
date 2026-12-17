@@ -1025,3 +1025,152 @@
 .order-plan-options strong{font-size:12px;}
 .order-dialog .order-plan-options small{display:block;margin:3px 0 0;font-size:11px;}
 @media(max-width:400px){.order-plan-options{grid-template-columns:1fr;}}
+
+/* Directory list pages: /directories/free, /directories/top, ... */
+.directory-crumbs {
+  margin-bottom: 14px;
+  color: var(--copy);
+  font-size: 13px;
+}
+.directory-crumbs a {
+  color: var(--ink);
+  font-weight: 600;
+}
+.directory-list-page h1 {
+  font-size: 34px;
+  font-weight: 720;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.directory-list-page .directory-heading p {
+  max-width: 70ch;
+  line-height: 1.55;
+}
+.directory-list-page .directory-categories :is(a, span[aria-current]) {
+  display: flex;
+  align-items: center;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  color: #323b4e;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.directory-list-page .directory-categories span[aria-current] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: white;
+}
+.launch-page .directory-list-page .directory-cell-name h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 9px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.directory-list-page .directory-cell-name h2 a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.directory-list-page .directory-cell-name h2 svg {
+  color: var(--muted);
+}
+.directory-list-page .directory-cell-name h2 span {
+  color: var(--copy);
+  font-size: 12px;
+  font-weight: 450;
+  letter-spacing: 0;
+}
+.directory-rank {
+  flex: none;
+  width: 22px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.directory-list-page tr:nth-child(-n + 3) .directory-rank {
+  color: var(--orange);
+}
+.directory-cell-action a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+  box-shadow: 0 1px 2px #1419270d;
+  color: #323b4e;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.launch-page .directory-cell-action a:hover {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: white;
+}
+.directory-list-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-top: 32px;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: white;
+}
+.directory-list-cta h2 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.directory-list-cta p {
+  max-width: 56ch;
+  margin-top: 6px;
+  color: #c9cfdb;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.directory-list-cta a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: white;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+}
+@media (max-width: 700px) {
+  .directory-list-page h1 {
+    font-size: 26px;
+  }
+  .directory-list-page .directory-categories :is(a, span) {
+    flex: none;
+  }
+  .directory-list-cta {
+    padding: 20px;
+  }
+}
+.directory-list-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  color: var(--copy);
+  font-size: 13px;
+}
+.directory-list-links a {
+  color: var(--accent-text);
+  font-weight: 600;
+}

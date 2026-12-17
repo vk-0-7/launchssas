@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { exclusive } from "~/test/exclusive";
 import sharp from "sharp";
 import { randomUUID } from "node:crypto";
 import type { db as Db } from "~/server/db";
@@ -33,6 +34,7 @@ const database = process.env.LAUNCH_TEST_DATABASE;
 const users = ["claim-test-a", "claim-test-b"];
 
 describe.skipIf(!database)("launch website claims", () => {
+  let release: (() => Promise<void>) | undefined;
   let db: typeof Db;
   let POST: typeof LaunchPost;
   let handleDodoEvent: typeof HandleDodoEvent;
@@ -75,6 +77,8 @@ describe.skipIf(!database)("launch website claims", () => {
     vi.stubEnv("DODO_PAYMENTS_WEBHOOK_KEY", "test-webhook-key");
     vi.stubEnv("DODO_LAUNCH_PREMIUM_ID", "prod_premium");
     vi.stubEnv("DODO_LAUNCH_BUNDLE_ID", "prod_bundle");
+    // Both this file and the other one use the submission site list.
+    release = await exclusive("submission-sites");
     ({ db } = await import("~/server/db"));
     ({ POST } = await import("~/app/api/launch/route"));
     ({ handleDodoEvent } = await import("~/server/dodo-events"));
@@ -90,6 +94,7 @@ describe.skipIf(!database)("launch website claims", () => {
     await db.productLaunch.deleteMany({ where: { userId: { in: users } } });
     await db.user.deleteMany({ where: { id: { in: users } } });
     vi.unstubAllEnvs();
+    await release?.();
   });
 
   it("lets only one of two simultaneous free launches through", async () => {

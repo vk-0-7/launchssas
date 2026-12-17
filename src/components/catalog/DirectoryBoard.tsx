@@ -12,7 +12,9 @@ import {
   X,
 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { ListingIcon } from "./CatalogFrame";
+import { availableLists } from "~/config/directory-lists";
 
 import { RiArrowDownLine, RiArrowRightLine } from "react-icons/ri";
 import { LaunchHeader } from "./LaunchHeader";
@@ -105,6 +107,7 @@ export function DirectoryBoard({
       sort === "name" ? a.name.localeCompare(b.name) : b.score - a.score,
     );
 
+  const lists = availableLists(listings);
   const freeCount = listings.filter((listing) =>
     listing.pricing?.startsWith("Free"),
   ).length;
@@ -396,6 +399,16 @@ export function DirectoryBoard({
             verification or a top ranking. Checked December 2026. Directories
             can change their terms.
           </p>
+          {lists.length > 0 && (
+            <nav className="directory-list-links" aria-label="Directory lists">
+              <span>Lists:</span>
+              {lists.map((list) => (
+                <Link key={list.slug} href={`/directories/${list.slug}`}>
+                  {list.label}
+                </Link>
+              ))}
+            </nav>
+          )}
         </section>
         <DirectoryGuide onStart={startPlan} />
         <DirectoryCta

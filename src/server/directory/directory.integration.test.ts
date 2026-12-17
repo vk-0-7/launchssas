@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { exclusive } from "~/test/exclusive";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import type { db as Db } from "~/server/db";
@@ -6,6 +7,7 @@ import type { db as Db } from "~/server/db";
 const database = process.env.LAUNCH_TEST_DATABASE;
 
 describe.skipIf(!database)("directory submission service", () => {
+  let release: (() => Promise<void>) | undefined;
   let db: typeof Db;
   const run = randomUUID().slice(0, 8);
   const buyer = "dir-buyer-" + run;
@@ -26,6 +28,8 @@ describe.skipIf(!database)("directory submission service", () => {
     vi.stubEnv("DATABASE_URL", database);
     vi.stubEnv("INBOUND_EMAIL_DOMAIN", "inbox.test.example");
     vi.stubEnv("AUTH_SECRET", "a-test-secret-that-is-long-enough-123");
+    // Both this file and the other one use the submission site list.
+    release = await exclusive("submission-sites");
     ({ db } = await import("~/server/db"));
     // Keep the bundled list out of this test: only these sites exist here.
     await db.directoryTask.deleteMany({});
@@ -69,6 +73,7 @@ describe.skipIf(!database)("directory submission service", () => {
     await db.submissionSite.deleteMany({ where: { domain: { in: sites } } });
     await db.user.deleteMany({ where: { id: { in: users } } });
     await db.$disconnect();
+    await release?.();
   });
 
   const input = () => ({

@@ -1,5 +1,7 @@
 import { type MetadataRoute } from "next";
 import { CATEGORIES } from "~/config/categories";
+import { directoryCatalog } from "~/config/directories";
+import { availableLists } from "~/config/directory-lists";
 import { siteConfig } from "~/config/site";
 import { db } from "~/server/db";
 
@@ -8,6 +10,10 @@ export const revalidate = 3600;
 const pages = [
   { path: "", priority: 1 },
   { path: "/directories", priority: 0.9 },
+  ...availableLists(directoryCatalog).map((list) => ({
+    path: `/directories/${list.slug}`,
+    priority: 0.7,
+  })),
   { path: "/categories", priority: 0.8 },
   { path: "/top", priority: 0.7 },
   { path: "/deals", priority: 0.6 },
