@@ -63,19 +63,31 @@ const PRIORITY = new Map(
 );
 
 /**
- * Sites an order is submitted to, best first: everything that isn't switched
- * off, in the bundled list's order. That list starts with directories that
- * have accepted a product before, open forms ahead of ones needing an account.
+ * Sites an order is submitted to, best first: those the agent handles on its
+ * own, in the bundled list's order (directories that accepted a product
+ * before, open forms ahead of ones needing an account). The list learns:
+ * a directory that has failed more often than it worked goes to the back,
+ * so new orders get the ones that work.
  */
 export async function orderSites() {
   if (!(await db.submissionSite.count())) await syncSubmissionSites();
   const rows = await db.submissionSite.findMany({
-    where: { mode: { not: "off" } },
-    select: { domain: true, mode: true, reason: true },
+    where: { mode: "auto" },
+    select: {
+      domain: true,
+      mode: true,
+      reason: true,
+      successes: true,
+      failures: true,
+    },
     orderBy: { domain: "asc" },
   });
   const rank = (domain: string) => PRIORITY.get(domain) ?? SITE_CONFIG.length;
-  return rows.sort((a, b) => rank(a.domain) - rank(b.domain));
+  const behind = (site: (typeof rows)[number]) =>
+    Math.max(0, site.failures - site.successes);
+  return rows.sort(
+    (a, b) => behind(a) - behind(b) || rank(a.domain) - rank(b.domain),
+  );
 }
 
 /** Same count as orderSites, from the bundled list (for the sales page). */

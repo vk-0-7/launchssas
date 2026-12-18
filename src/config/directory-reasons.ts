@@ -2,15 +2,12 @@
 export const DIRECTORY_REASONS: Record<string, string> = {
   email_needed:
     "Needs your email: connect it and forward its mail, then we submit this one",
-  human_check:
-    "The directory uses a human check, so our team finishes this one by hand",
-  human_review: "Our team submits this directory by hand",
-  oauth_only:
-    "The directory only allows Google or GitHub sign-in, so our team finishes this one by hand",
-  phone_required:
-    "The directory asks for a phone number, so our team finishes this one by hand",
-  agent_failed: "Our team is finishing this one by hand",
-  manual: "Our team submits this directory by hand",
+  human_check: "The directory uses a human check our browser cannot pass",
+  human_review: "The directory needs a person to submit",
+  oauth_only: "The directory only allows Google or GitHub sign-in",
+  phone_required: "The directory asks for a phone number",
+  agent_failed: "We couldn’t get through the directory’s form",
+  manual: "The directory needs a person to submit",
   paid_only: "Only paid listings are offered",
   badge_required: "The directory lists you only with its badge on your site",
   no_form: "No public way to submit a product",

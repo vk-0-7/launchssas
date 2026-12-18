@@ -1106,6 +1106,7 @@ const TASK_LABELS: Record<string, string> = {
   submitted: "In review",
   live: "Live",
   failed: "Couldn’t list",
+  replaced: "Swapped for another",
 };
 
 async function Submissions({

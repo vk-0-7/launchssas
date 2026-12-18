@@ -116,7 +116,6 @@ describe.skipIf(!database)("directory submission service", () => {
     expect(tasks.map((t) => [t.siteDomain, t.status])).toEqual([
       [sites[0], "queued"],
       [sites[1], "queued"],
-      [sites[2], "needs_manual"],
     ]);
 
     // The rival paid too, after the website was already taken.
@@ -144,11 +143,11 @@ describe.skipIf(!database)("directory submission service", () => {
     });
     const [mine] = await listOrders(buyer);
     expect(mine!.summary).toEqual({
-      progress: 3,
+      progress: 2,
       review: 0,
       live: 0,
       failed: 0,
-      total: 3,
+      total: 2,
     });
   });
 
@@ -285,19 +284,53 @@ describe.skipIf(!database)("directory submission service", () => {
     );
     expect(await queue.claimTask()).toBeNull();
 
-    // Out of attempts → a person takes over.
-    await queue.recordResult(byDomain[sites[1]!]!, 3, {
+    // A CAPTCHA: the directory is swapped for the next one the order doesn't
+    // have yet (the "manual" site, now automatic) and counted as a failure.
+    await db.submissionSite.update({
+      where: { domain: sites[2] },
+      data: { mode: "auto" },
+    });
+    await queue.recordResult(byDomain[sites[1]!]!, 1, {
+      outcome: { kind: "give_up", reason: "human_check", note: "" },
+      log: [],
+      proof: null,
+    });
+    expect(
+      await db.directoryTask.findUniqueOrThrow({
+        where: { id: byDomain[sites[1]!]! },
+      }),
+    ).toMatchObject({ status: "replaced", reason: "human_check" });
+    expect(
+      await db.submissionSite.findUniqueOrThrow({
+        where: { domain: sites[1] },
+      }),
+    ).toMatchObject({ mode: "auto", failures: 1 });
+    // Failing more than working puts it behind the others for new orders.
+    const { orderSites } = await import("./sites");
+    expect((await orderSites()).map((site) => site.domain)).toEqual([
+      sites[0],
+      sites[2],
+      sites[1],
+    ]);
+    const { loadOrder } = await import("./orders");
+    const view = (await loadOrder(orderId, buyer))!;
+    expect(view.tasks.map((t) => [t.siteDomain, t.status]).sort()).toEqual([
+      [sites[0], "submitted"],
+      [sites[2], "queued"],
+    ]);
+
+    // Out of attempts with nothing left to swap in: it shows as couldn't list.
+    const replacement = view.tasks.find((t) => t.siteDomain === sites[2])!;
+    await queue.recordResult(replacement.id, 3, {
       outcome: { kind: "give_up", reason: "other", note: "" },
       log: [],
       proof: null,
     });
     expect(
-      (
-        await db.directoryTask.findUniqueOrThrow({
-          where: { id: byDomain[sites[1]!]! },
-        })
-      ).status,
-    ).toBe("needs_manual");
+      await db.directoryTask.findUniqueOrThrow({
+        where: { id: replacement.id },
+      }),
+    ).toMatchObject({ status: "failed", reason: "agent_failed" });
 
     // The listing goes live once its page links the product.
     const fetcher = vi.fn(() =>
@@ -314,30 +347,19 @@ describe.skipIf(!database)("directory submission service", () => {
       ).status,
     ).toBe("live");
 
-    // Switching the manual site off ends its task; the order is still open
-    // until the needs_manual task is handled.
-    await db.submissionSite.update({
-      where: { domain: sites[2] },
-      data: { mode: "off", reason: "offline" },
-    });
-    expect(await queue.sweep()).toMatchObject({ off: 1 });
+    // Every directory has ended, so the order finished and emailed totals.
+    const { completeOrderIfDone } = await import("./orders");
     expect(
       (await db.directoryOrder.findUniqueOrThrow({ where: { id: orderId } }))
         .completedAt,
-    ).toBeNull();
-    await db.directoryTask.updateMany({
-      where: { orderId, status: "needs_manual" },
-      data: { status: "submitted" },
-    });
-    const { completeOrderIfDone } = await import("./orders");
-    expect(await completeOrderIfDone(db, orderId)).toBe(true);
+    ).not.toBeNull();
     expect(await completeOrderIfDone(db, orderId)).toBe(false);
     const done = await db.emailNotification.findUniqueOrThrow({
       where: { dedupeKey: `directory-order:${orderId}:done` },
     });
     expect(done.payload).toMatchObject({
       event: "done",
-      live: 1,
+      live: 0,
       review: 1,
       failed: 1,
     });

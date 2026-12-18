@@ -4,19 +4,25 @@ import {
   inboundDomain,
   inboxAddress,
 } from "~/server/directory/inbox";
-import { completeOrderIfDone } from "~/server/directory/orders";
+import { completeOrderIfDone, replaceTask } from "~/server/directory/orders";
 import type { AgentResult } from "./agent";
 
 const MINUTE = 60 * 1000;
 export const MAX_ATTEMPTS = 3;
-/** Reasons that are about the site, not this product. */
-const SITE_REASONS = new Set([
+/**
+ * Reasons the directory won't list this product now: it's swapped for the
+ * next directory in the order and moves toward the back of the list.
+ */
+const SWAP_REASONS = new Set([
   "paid_only",
   "badge_required",
   "no_form",
   "offline",
+  "declined",
+  "human_check",
+  "oauth_only",
+  "phone_required",
 ]);
-const MANUAL_REASONS = new Set(["human_check", "oauth_only", "phone_required"]);
 
 /**
  * Claims the next runnable task: paid order, an automatic site, and no other
@@ -83,7 +89,8 @@ export async function recordResult(
     select: { orderId: true, siteDomain: true },
   });
   let data: Parameters<typeof db.directoryTask.update>[0]["data"];
-  let site: "success" | "failure" | null = null;
+  let worked = false;
+  let replace: string | null = null;
   if (
     outcome.kind === "submitted" ||
     outcome.kind === "live" ||
@@ -100,15 +107,10 @@ export async function recordResult(
       submittedAt: now,
       liveAt: live ? now : null,
     };
-    site = "success";
-  } else if (outcome.kind === "give_up" && MANUAL_REASONS.has(outcome.reason)) {
-    data = { status: "needs_manual", reason: outcome.reason };
-  } else if (
-    outcome.kind === "give_up" &&
-    (SITE_REASONS.has(outcome.reason) || outcome.reason === "declined")
-  ) {
+    worked = true;
+  } else if (outcome.kind === "give_up" && SWAP_REASONS.has(outcome.reason)) {
     data = { status: "failed", reason: outcome.reason };
-    if (SITE_REASONS.has(outcome.reason)) site = "failure";
+    replace = outcome.reason;
   } else if (outcome.kind === "give_up" && outcome.reason === "email_needed") {
     // Waits in the queue until the customer connects their email.
     data = { status: "queued", reason: "email_needed" };
@@ -127,7 +129,8 @@ export async function recordResult(
       reason: outcome.kind === "give_up" ? outcome.reason : "error",
     };
   } else {
-    data = { status: "needs_manual", reason: "agent_failed" };
+    data = { status: "failed", reason: "agent_failed" };
+    replace = "agent_failed";
   }
   await db.directoryTask.update({
     where: { id: taskId },
@@ -143,25 +146,31 @@ export async function recordResult(
       ].slice(-80),
     },
   });
-  if (site === "success")
+  if (worked)
     await db.submissionSite.update({
       where: { domain: task.siteDomain },
       data: { successes: { increment: 1 } },
     });
-  if (site === "failure") {
-    const updated = await db.submissionSite.update({
-      where: { domain: task.siteDomain },
+  if (replace) await replaceDirectory(taskId, task.siteDomain, replace);
+  await completeOrderIfDone(db, task.orderId);
+}
+
+/**
+ * Swaps a directory the agent couldn't list for the next one in the order,
+ * and counts the failure so the directory moves toward the back of the list.
+ */
+async function replaceDirectory(
+  taskId: string,
+  domain: string,
+  reason: string,
+  failed = true,
+) {
+  if (failed)
+    await db.submissionSite.updateMany({
+      where: { domain },
       data: { failures: { increment: 1 } },
     });
-    // Three products in a row couldn't be listed there for site reasons:
-    // stop sending new work to it until an admin looks.
-    if (updated.failures >= 3 && !updated.successes && !updated.modeOverride)
-      await db.submissionSite.update({
-        where: { domain: task.siteDomain },
-        data: { mode: "off", reason: data.reason as string },
-      });
-  }
-  await completeOrderIfDone(db, task.orderId);
+  await replaceTask(taskId, reason);
 }
 
 /**
@@ -170,31 +179,43 @@ export async function recordResult(
  */
 export async function sweep(now = new Date()) {
   const staleBefore = new Date(now.getTime() - 20 * MINUTE);
-  // A task that keeps killing the worker goes to a person, not round again.
-  await db.directoryTask.updateMany({
+  // A task that keeps killing the worker is swapped for another directory.
+  for (const task of await db.directoryTask.findMany({
     where: {
       status: "running",
       claimedAt: { lt: staleBefore },
       attempts: { gte: MAX_ATTEMPTS },
     },
-    data: { status: "needs_manual", reason: "agent_failed", claimedAt: null },
-  });
+    select: { id: true, siteDomain: true },
+  }))
+    await replaceDirectory(task.id, task.siteDomain, "agent_failed");
   const stale = await db.directoryTask.updateMany({
     where: { status: "running", claimedAt: { lt: staleBefore } },
     data: { status: "queued", claimedAt: null },
   });
-  const manual = await db.$executeRaw`
-    UPDATE "lms_directory_task" t SET "status" = 'needs_manual', "reason" = COALESCE(s."reason", 'manual'), "updatedAt" = (now() AT TIME ZONE 'utc')
-    FROM "lms_submission_site" s
-    WHERE s."domain" = t."siteDomain" AND s."mode" = 'manual' AND t."status" = 'queued'`;
-  const off = await db.$queryRaw<{ orderId: string }[]>`
-    UPDATE "lms_directory_task" t SET "status" = 'skipped', "reason" = COALESCE(s."reason", 'skipped'), "updatedAt" = (now() AT TIME ZONE 'utc')
-    FROM "lms_submission_site" s
-    WHERE s."domain" = t."siteDomain" AND s."mode" = 'off' AND t."status" IN ('queued', 'needs_manual')
-    RETURNING t."orderId"`;
-  for (const orderId of new Set(off.map((row) => row.orderId)))
+  // Nothing waits for a person: directories that would (older tasks, or a
+  // site an admin moved to manual or off) are swapped for new ones.
+  const swap = await db.$queryRaw<
+    {
+      id: string;
+      siteDomain: string;
+      orderId: string;
+      reason: string;
+      manual: boolean;
+    }[]
+  >`
+    SELECT t."id", t."siteDomain", t."orderId", t."status" = 'needs_manual' AS "manual",
+      COALESCE(CASE WHEN t."status" = 'needs_manual' THEN t."reason" END, s."reason", 'manual') AS "reason"
+    FROM "lms_directory_task" t
+    JOIN "lms_submission_site" s ON s."domain" = t."siteDomain"
+    WHERE t."status" = 'needs_manual'
+      OR (t."status" = 'queued' AND s."mode" <> 'auto')`;
+  for (const task of swap)
+    // An admin switching a site off isn't the site failing.
+    await replaceDirectory(task.id, task.siteDomain, task.reason, task.manual);
+  for (const orderId of new Set(swap.map((row) => row.orderId)))
     await completeOrderIfDone(db, orderId);
-  return { stale: stale.count, manual, off: off.length };
+  return { stale: stale.count, replaced: swap.length };
 }
 
 /**

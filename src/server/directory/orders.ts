@@ -129,9 +129,6 @@ export async function markOrderPaid(
         data: sites.slice(0, order.directoryLimit).map((site) => ({
           orderId,
           siteDomain: site.domain,
-          ...(site.mode === "manual"
-            ? { status: "needs_manual", reason: site.reason ?? "manual" }
-            : {}),
         })),
         skipDuplicates: true,
       });
@@ -170,6 +167,60 @@ export async function cancelBundledOrder(checkoutId: string | null) {
   });
 }
 
+/**
+ * A directory swapped out of an order (it needed a person). Kept for the
+ * admins and so it isn't picked again, but customers never see it.
+ */
+export const REPLACED = "replaced";
+
+/**
+ * Takes a directory the agent can't finish out of its order and adds the
+ * best directory the order doesn't have yet, so the customer still gets the
+ * number they paid for. Returns the new directory, or null when there is
+ * none left (or the order is no longer running), in which case the task
+ * shows as couldn't list.
+ */
+export async function replaceTask(taskId: string, reason: string) {
+  const sites = await orderSites();
+  return db.$transaction(async (tx) => {
+    const task = await tx.directoryTask.findUnique({
+      where: { id: taskId },
+      select: {
+        orderId: true,
+        status: true,
+        order: { select: { status: true } },
+      },
+    });
+    if (!task || task.status === REPLACED) return null;
+    const used = new Set(
+      (
+        await tx.directoryTask.findMany({
+          where: { orderId: task.orderId },
+          select: { siteDomain: true },
+        })
+      ).map((row) => row.siteDomain),
+    );
+    const next =
+      task.order.status === "paid"
+        ? sites.find((site) => !used.has(site.domain))
+        : undefined;
+    await tx.directoryTask.update({
+      where: { id: taskId },
+      data: {
+        status: next ? REPLACED : "failed",
+        reason,
+        claimedAt: null,
+        note: next ? `Replaced by ${next.domain}` : null,
+      },
+    });
+    if (!next) return null;
+    await tx.directoryTask.create({
+      data: { orderId: task.orderId, siteDomain: next.domain },
+    });
+    return next.domain;
+  });
+}
+
 /** Customer-facing groups for task statuses. */
 export const TASK_GROUPS = {
   queued: "progress",
@@ -205,7 +256,10 @@ export async function listOrders(userId: string) {
   });
   const counts = await db.directoryTask.groupBy({
     by: ["orderId", "status"],
-    where: { orderId: { in: orders.map((order) => order.id) } },
+    where: {
+      orderId: { in: orders.map((order) => order.id) },
+      status: { not: REPLACED },
+    },
     _count: { _all: true },
   });
   return orders.map((order) => {
@@ -225,6 +279,7 @@ export async function loadOrder(id: string, userId: string) {
     where: { id, userId },
     include: {
       tasks: {
+        where: { status: { not: REPLACED } },
         select: {
           id: true,
           siteDomain: true,
@@ -327,7 +382,7 @@ export async function completeOrderIfDone(
   });
   const counts = await tx.directoryTask.groupBy({
     by: ["status"],
-    where: { orderId },
+    where: { orderId, status: { not: REPLACED } },
     _count: { _all: true },
   });
   const total = (group: string) =>

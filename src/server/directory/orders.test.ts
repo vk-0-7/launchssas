@@ -49,7 +49,7 @@ beforeEach(() => {
   mocks.sites.mockResolvedValue(
     Array.from({ length: 350 }, (_, i) => ({
       domain: `site-${i}.example`,
-      mode: i % 10 === 0 ? "manual" : "auto",
+      mode: "auto",
     })),
   );
 });
@@ -83,7 +83,8 @@ it.each([100, 300])(
     expect(new Set(data.map((task) => task.siteDomain)).size).toBe(
       directoryLimit,
     );
-    expect(data[0]!.status).toBe("needs_manual");
+    // Every directory starts queued for the agent; none wait for a person.
+    expect(data.every((task) => !task.status)).toBe(true);
     mocks.findOrder.mockResolvedValue({
       status: "paid",
       issue: null,
