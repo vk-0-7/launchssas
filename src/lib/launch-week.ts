@@ -13,3 +13,5 @@ export function weekLabel(value: number) {
 export function isInLaunchWeek(value: Date | string | null, week: number) {
   return value !== null && launchWeek(value) === week;
 }
+/** How many weeks past the current one the home board lets people browse. */
+export const FUTURE_WEEKS = 9;

@@ -1,8 +1,13 @@
-import { FIRST_WEEK, launchWeek } from "~/lib/launch-week";
+import {
+  FIRST_WEEK,
+  FUTURE_WEEKS,
+  launchWeek,
+  WEEK_MS,
+} from "~/lib/launch-week";
 import type { Metadata } from "next";
 
 import { ProductBoard } from "~/components/catalog/ProductBoard";
-import { loadCatalog } from "~/server/catalog";
+import { loadCatalog, loadUpcoming } from "~/server/catalog";
 
 export const metadata: Metadata = {
   title: "Discover and Launch SaaS Products",
@@ -18,6 +23,7 @@ export default async function HomePage({
 }) {
   const { view, week, q } = await searchParams;
   const latestWeek = launchWeek();
+  const lastWeek = latestWeek + FUTURE_WEEKS * WEEK_MS;
   const requested =
     typeof week === "string" && /^\d{4}-\d{2}-\d{2}$/.test(week)
       ? launchWeek(week)
@@ -26,18 +32,19 @@ export default async function HomePage({
     latestWeek,
     catalog: view === "products",
     week:
-      requested >= FIRST_WEEK && requested <= latestWeek
-        ? requested
-        : latestWeek,
+      requested >= FIRST_WEEK && requested <= lastWeek ? requested : latestWeek,
     query: typeof q === "string" ? q : "",
   };
+  // Promotes launches whose week has started before upcoming ones are read.
   const listings = await loadCatalog("product");
+  const upcoming = await loadUpcoming(lastWeek + WEEK_MS);
 
   return (
     <ProductBoard
       key={JSON.stringify(initial)}
       initial={initial}
       listings={listings}
+      upcoming={upcoming}
     />
   );
 }

@@ -25,3 +25,22 @@ export async function loadCatalog(kind: "product" | "directory") {
   }
   return defaultCatalog.filter((listing) => listing.kind === kind);
 }
+
+/**
+ * Launches booked for the coming weeks shown on the home board, before
+ * `until` (exclusive). They're listed but can't be upvoted yet.
+ */
+export async function loadUpcoming(until: number) {
+  try {
+    const listings = await db.catalogListing.findMany({
+      where: { kind: "upcoming-product", launchedAt: { lt: new Date(until) } },
+      orderBy: [{ featured: "desc" }, { name: "asc" }],
+    });
+    return listings.map((listing) => ({
+      ...listing,
+      category: categoryFor(listing.category).name,
+    }));
+  } catch {
+    return [];
+  }
+}
