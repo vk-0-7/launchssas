@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { RiArrowRightUpLine, RiCloseLine, RiTrophyLine } from "react-icons/ri";
 import { AD_PRICE_CENTS, type AdSlot, type PublicAd } from "~/lib/ads";
 import { AdArtwork } from "./AdArtwork";
+import { trackAdClick, useAdView } from "./AdSpace";
 import { DirectoryCard } from "./DirectoryCard";
 import { Rank, useActiveAds } from "./LaunchShell";
 
@@ -87,6 +88,28 @@ export function HomeMobileExtras({
   );
 }
 
+/** One paid ad in the list; counts its views and clicks like the rails do. */
+function SpotAd({ ad }: { ad: PublicAd }) {
+  const ref = useAdView(ad.id);
+  return (
+    <a
+      ref={ref}
+      className="spot-row"
+      href={ad.website}
+      target="_blank"
+      rel="sponsored nofollow noopener noreferrer"
+      onClick={() => trackAdClick(ad.id)}
+    >
+      <AdArtwork logo={ad.logo} name={ad.name} />
+      <span className="spot-copy">
+        <strong>{ad.name}</strong>
+        <span>{ad.tagline}</span>
+      </span>
+      <RiArrowRightUpLine aria-hidden="true" />
+    </a>
+  );
+}
+
 /** Ad spots and the directory button, shown in place of the side rails. */
 function AdSpots() {
   const ads = useActiveAds();
@@ -95,33 +118,33 @@ function AdSpots() {
   );
   return (
     <>
-      <section className="home-mobile-spots" aria-label="Sponsored">
-        {ads.map((ad) => (
-          <a
-            key={ad.id}
-            className="spot-row"
-            href={ad.website}
-            target="_blank"
-            rel="sponsored nofollow noopener noreferrer"
-          >
-            <AdArtwork logo={ad.logo} name={ad.name} />
-            <strong>{ad.name}</strong>
-            <small>Sponsored</small>
-          </a>
-        ))}
-        {open.map(({ slot, spot }) => (
-          <Link
-            key={slot}
-            className="spot-row spot-open"
-            href={"/dashboard/ads/new?slot=" + slot}
-            aria-label={`Ad spot ${spot} is open. Advertise for ${PRICE} a week`}
-          >
-            <strong>Spot {spot} is open</strong>
-            <span>
-              <b>{PRICE}</b> a week
-            </span>
+      <section className="home-mobile-spots" aria-labelledby="spots-title">
+        <header>
+          <h2 id="spots-title">Sponsored</h2>
+          <Link href={"/dashboard/ads/new?slot=" + (open[0]?.slot ?? "left")}>
+            Advertise here
           </Link>
+        </header>
+        {ads.map((ad) => (
+          <SpotAd key={ad.id} ad={ad} />
         ))}
+        {open.length > 0 && (
+          <div className="spot-open-grid">
+            {open.map(({ slot, spot }) => (
+              <Link
+                key={slot}
+                className="spot-open"
+                href={"/dashboard/ads/new?slot=" + slot}
+                aria-label={`Ad spot ${spot} is open. Advertise for ${PRICE} a week`}
+              >
+                <strong>Spot {spot} open</strong>
+                <span>
+                  <b>{PRICE}</b>/week
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
       </section>
 
       <DirectoryCard />
@@ -142,9 +165,10 @@ function StickyAd({ ads }: { ads: PublicAd[] }) {
     return () => clearInterval(timer);
   }, [ads.length]);
   const ad = ads[index % ads.length];
+  const ref = useAdView<HTMLElement>(dismissed ? undefined : ad?.id);
   if (dismissed || !ad) return null;
   return (
-    <aside className="sticky-ad" aria-label="Sponsored">
+    <aside ref={ref} className="sticky-ad" aria-label="Sponsored">
       <AdArtwork logo={ad.logo} name={ad.name} />
       <div>
         <p>
@@ -156,6 +180,7 @@ function StickyAd({ ads }: { ads: PublicAd[] }) {
       <a
         className="sticky-ad-visit"
         href={ad.website}
+        onClick={() => trackAdClick(ad.id)}
         target="_blank"
         rel="sponsored nofollow noopener noreferrer"
       >

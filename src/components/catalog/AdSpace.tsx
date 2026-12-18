@@ -9,12 +9,19 @@ import { beacon, firstThisSession, firstToday } from "./LaunchTracking";
 const track = (id: string, event: "view" | "click") =>
   beacon(`/api/ads/${id}/track?event=${event}`);
 
+/** Counts a click on an ad, once per visitor per session. */
+export function trackAdClick(id: string) {
+  if (firstThisSession(`lms-ad-click:${id}`)) track(id, "click");
+}
+
 /**
  * Counts a view once the ad is at least half on screen, once per browser per
  * day. A hidden sidebar (small screens) never counts.
  */
-function useAdView(id: string | undefined) {
-  const ref = useRef<HTMLAnchorElement>(null);
+export function useAdView<T extends Element = HTMLAnchorElement>(
+  id: string | undefined,
+) {
+  const ref = useRef<T>(null);
   useEffect(() => {
     const element = ref.current;
     if (!id || !element || typeof IntersectionObserver === "undefined") return;
@@ -44,9 +51,7 @@ export function AdSpace({ slot, ads }: { slot: AdSlot; ads: PublicAd[] }) {
     return (
       <a
         ref={ref}
-        onClick={() => {
-          if (firstThisSession(`lms-ad-click:${ad.id}`)) track(ad.id, "click");
-        }}
+        onClick={() => trackAdClick(ad.id)}
         className={`rail-card sidebar-ad paid-sidebar-ad ${ad.previewImage ? "with-preview-image" : ""}`}
         href={ad.website}
         target="_blank"

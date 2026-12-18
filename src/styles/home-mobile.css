@@ -10,12 +10,14 @@
   }
   .home-mobile {
     display: grid;
-    gap: 12px;
-    padding: 8px 8px 4px;
+    gap: 22px;
+    /* Clear space under the launch list before the extras start. */
+    margin-top: 6px;
+    padding: 26px 12px 8px;
   }
   .launch-page .home-mobile-week {
     justify-self: start;
-    margin: 6px 0 10px;
+    margin: -8px 0 0 4px;
     padding: 2px 0;
     font-size: 13px;
     font-weight: 550;
@@ -28,16 +30,47 @@
     display: grid;
     gap: 10px;
   }
+  /* Undo the feed's own header style (height, divider, margins). */
+  .weekly-feed .home-mobile-spots header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: auto;
+    margin: 0;
+    padding: 0 4px;
+    border: 0;
+  }
+  .home-mobile-spots h2 {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .launch-page .home-mobile-spots header a {
+    font-size: 12.5px;
+    font-weight: 550;
+    color: var(--orange);
+  }
   .spot-row {
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: 58px;
+    min-height: 62px;
     padding: 10px 14px;
     background: white;
     border: 1px solid var(--line);
     border-radius: 14px;
     box-shadow: 0 1px 2px #1319270a;
+  }
+  .launch-page .spot-row:hover {
+    color: inherit;
+    border-color: #d9dde5;
+  }
+  .spot-copy {
+    display: grid;
+    flex: 1;
+    min-width: 0;
   }
   .spot-row strong {
     font-size: 14.5px;
@@ -48,7 +81,18 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .spot-row small,
+  .spot-copy > span {
+    overflow: hidden;
+    font-size: 12px;
+    color: var(--copy);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .spot-row > svg {
+    flex: none;
+    font-size: 17px;
+    color: var(--muted);
+  }
   .sticky-ad small {
     margin-left: auto;
     font-size: 11.5px;
@@ -63,28 +107,39 @@
     border-radius: 9px;
     font-size: 16px;
   }
+  .spot-open-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+  }
   .spot-open {
-    justify-content: space-between;
+    display: grid;
+    gap: 3px;
+    padding: 12px 14px;
     background: #fdf6ee;
-    border-color: #f2d6bb;
+    border: 1px dashed #efc9a5;
+    border-radius: 14px;
   }
   .launch-page .spot-open:hover {
     background: #fcefe2;
     color: inherit;
   }
+  .spot-open strong {
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
   .spot-open span {
-    flex: none;
     font-size: 11.5px;
     color: var(--copy);
   }
   .spot-open b {
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 700;
     color: var(--orange);
   }
 
   .home-mobile-winners {
-    margin-top: 6px;
     background: white;
     border: 1px solid var(--line);
     border-radius: 16px;
