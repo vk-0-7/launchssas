@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 
 import { DirectoryBoard } from "~/components/catalog/DirectoryBoard";
 import { loadCatalog } from "~/server/catalog";
+import { SITE_CONFIG } from "~/server/directory/sites";
 
 export const metadata: Metadata = {
   title: "Startup Directory Explorer",
@@ -41,6 +42,9 @@ export default async function DirectoriesPage({
         typeof params.url === "string" ? params.url.slice(0, 500) : ""
       }
       initialPlan={plan}
+      submissionSites={SITE_CONFIG.filter((site) => site.mode !== "off").map(
+        (site) => [site.name, site.domain, site.access === "account"],
+      )}
     />
   );
 }

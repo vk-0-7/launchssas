@@ -22,6 +22,7 @@ import { LaunchFooter } from "./LaunchFooter";
 import { DirectoryGuide, ExampleReport } from "./DirectoryGuide";
 import { DirectoryCta } from "./DirectoryPromise";
 import { DirectoryWhy } from "./DirectoryWhy";
+import { DirectoryFullList, type SubmissionSiteRow } from "./DirectoryFullList";
 import { DirectoryOrderDialog } from "./DirectoryOrderDialog";
 import {
   DIRECTORY_PLANS,
@@ -29,6 +30,7 @@ import {
 } from "~/config/directory-service";
 import "~/styles/launches.css";
 import "~/styles/directories.css";
+import "~/styles/directory-full.css";
 
 function Segments({
   label,
@@ -62,8 +64,10 @@ export function DirectoryBoard({
   initialOpen,
   initialUrl,
   initialPlan,
+  submissionSites,
 }: {
   listings: CatalogListing[];
+  submissionSites: SubmissionSiteRow[];
   initialOpen: boolean;
   initialUrl: string;
   initialPlan: DirectoryPlan;
@@ -165,6 +169,7 @@ export function DirectoryBoard({
         <LaunchHeader />
         <nav className="directory-jump" aria-label="On this page">
           <a href="#directory-list">Catalog</a>
+          <a href="#all-directories">Full list</a>
           <a href="#how">How it works</a>
           <a href="#plans">Plans</a>
           <a href="#faq">FAQ</a>
@@ -410,6 +415,7 @@ export function DirectoryBoard({
             </nav>
           )}
         </section>
+        <DirectoryFullList sites={submissionSites} />
         <DirectoryGuide onStart={startPlan} />
         <DirectoryCta
           listings={listings}

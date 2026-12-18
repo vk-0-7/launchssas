@@ -1,0 +1,117 @@
+/* All submission directories: a list that scrolls inside its own box. */
+.directory-full .directory-panel {
+  margin-top: 24px;
+}
+.directory-full-scroll {
+  max-height: 460px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #cdd3dd transparent;
+  scrollbar-width: thin;
+}
+.directory-full-scroll:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
+}
+.directory-full-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.directory-full-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: #fafbfc;
+  color: var(--copy);
+  font-size: 12px;
+  font-weight: 500;
+}
+.directory-full-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid #eef0f4;
+  vertical-align: middle;
+}
+.directory-full-table :is(th, td):first-child {
+  width: 56px;
+  padding-left: 20px;
+}
+.directory-full-table :is(th, td):last-child {
+  padding-right: 20px;
+}
+.directory-full-table tbody tr:hover {
+  background: #fafbfc;
+}
+.directory-full-position {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.directory-full-table strong {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.directory-full-table a {
+  color: var(--copy);
+  font-size: 12px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.directory-full-table a:hover {
+  color: var(--orange);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.directory-full-tag,
+.directory-full-plan {
+  display: inline-block;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--copy);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.directory-full-plan[data-plan="both"] {
+  border-color: #ffd2b0;
+  background: #ffe8d3;
+  color: #a43c03;
+}
+.directory-full-plan[data-plan="growth"] {
+  border-color: #ffe3cc;
+  background: #fff6ee;
+  color: #a43c03;
+}
+.directory-full-plan[data-plan="reserve"] {
+  border-style: dashed;
+}
+.directory-full-empty {
+  padding: 32px 20px;
+  color: var(--copy);
+  text-align: center;
+}
+
+@media (max-width: 700px) {
+  .directory-full-scroll {
+    max-height: 420px;
+  }
+  /* Submission type is the least useful column on a phone. */
+  .directory-full-table :is(th, td):nth-child(3) {
+    display: none;
+  }
+  .directory-full-table td,
+  .directory-full-table th {
+    padding: 10px 8px;
+  }
+  .directory-full-table :is(th, td):first-child {
+    width: 40px;
+    padding-left: 14px;
+  }
+  .directory-full-table :is(th, td):last-child {
+    padding-right: 14px;
+  }
+}
