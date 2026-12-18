@@ -324,6 +324,25 @@ describe.skipIf(!run)("submission agent in a browser", () => {
     expect(result.log.join("\n")).not.toContain("listings@acme.example");
   }, 60_000);
 
+  it("still shows the model the form after it fills a field", async () => {
+    const d = await deps();
+    const seen: string[] = [];
+    const model = scriptedModel([
+      () => ["goto", { url: base + "/signup" }],
+      (v) => ["fill", { id: idOf(v, /input:email/), text: "{{email}}" }],
+      () => ["give_up", { reason: "other", note: "" }],
+    ]);
+    await runAgent(d, {
+      step: (input, tools) => {
+        seen.push(JSON.stringify(input));
+        return model.step(input, tools);
+      },
+    });
+    await d.context.close();
+    expect(seen[2]).toContain("Filled.");
+    expect(seen[2]).toContain("Create account");
+  }, 60_000);
+
   it("makes no account until the customer connects an email", async () => {
     const before = accounts.size;
     const d = { ...(await deps()), emailConnected: false };

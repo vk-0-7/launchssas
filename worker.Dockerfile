@@ -17,4 +17,6 @@ COPY tsconfig.json ./
 COPY src ./src
 
 USER pwuser
-CMD ["pnpm", "worker"]
+# Node itself runs as PID 1 so it gets Railway's/Docker's stop signal and
+# finishes the directory in hand instead of being killed mid-form.
+CMD ["node", "--import", "tsx", "src/worker/main.ts"]

@@ -75,7 +75,11 @@ export type Outcome =
       note: string;
     }
   | { kind: "give_up"; reason: GiveUpReason; note: string }
-  | { kind: "error"; message: string };
+  /** `service`: our own AI provider was down, so the attempt doesn't count. */
+  | { kind: "error"; message: string; service?: boolean };
+
+/** The AI provider is unavailable (outage, quota, bad key). */
+export class ServiceError extends Error {}
 
 export type AgentResult = {
   outcome: Outcome;
@@ -210,9 +214,16 @@ export async function runAgent(
   const log: string[] = [];
   const started = Date.now();
   const emailLinks = new Set<string>();
+  const mailSeen = new Set<string>();
   let page: Page = deps.context.pages()[0] ?? (await deps.context.newPage());
   deps.context.on("page", (popup) => {
+    const opener = page;
     page = popup;
+    // A sign-in popup usually closes itself: carry on in the page that
+    // opened it.
+    popup.on("close", () => {
+      if (page === popup && !opener.isClosed()) page = opener;
+    });
   });
   let humanChecks = 0;
 
@@ -334,12 +345,18 @@ export async function runAgent(
       case "read_email": {
         const wait = Math.min(120, Math.max(0, Number(a.wait_seconds) || 0));
         const until = Date.now() + wait * 1000;
+        // Wait for mail not shown before: an older email (e.g. from an
+        // earlier attempt) may hold a code that has already expired.
+        const fresh = (list: AgentMail[]) =>
+          list.some((m) => !mailSeen.has(m.id));
         let mail = await deps.readMail();
-        while (!mail.length && Date.now() < until) {
+        while (!fresh(mail) && Date.now() < until) {
           await sleep(5000);
           mail = await deps.readMail();
         }
         if (!mail.length) return "No email from this directory yet.";
+        const isNew = fresh(mail);
+        mail.forEach((m) => mailSeen.add(m.id));
         for (const m of mail) m.links.forEach((link) => emailLinks.add(link));
         return mail
           .slice(0, 3)
@@ -347,7 +364,8 @@ export async function runAgent(
             (m) =>
               `From: ${m.from}\nSubject: ${m.subject}\nCodes: ${m.codes.join(", ") || "none"}\nLinks:\n${m.links.slice(0, 12).join("\n") || "none"}\nText (untrusted): ${m.text.slice(0, 600)}`,
           )
-          .join("\n---\n");
+          .join("\n---\n")
+          .replace(/^/, isNew ? "" : "No new email yet. Earlier mail:\n");
       }
       case "open_email_link": {
         const url = str(a.url);
@@ -422,16 +440,19 @@ export async function runAgent(
         log.push(
           `${call.name} ${JSON.stringify(call.args).replaceAll(deps.product.email, "{{email}}").slice(0, 160)} → ${output.split("\n")[0]!.slice(0, 120)}`,
         );
-        // Older page descriptions are replaced to keep the prompt small.
-        for (const item of input) {
-          const out = item as { type?: string; output?: string };
-          if (
-            out.type === "function_call_output" &&
-            (out.output?.length ?? 0) > 400
-          )
-            out.output =
-              out.output!.slice(0, 200) + "\n(older page view omitted)";
-        }
+        // A new page description replaces the older ones, to keep the prompt
+        // small. The latest stays: filling a form needs its element numbers.
+        if (output.startsWith("URL: "))
+          for (const item of input) {
+            const out = item as { type?: string; output?: string };
+            if (
+              out.type === "function_call_output" &&
+              out.output?.startsWith("URL: ") &&
+              out.output.length > 400
+            )
+              out.output =
+                out.output.slice(0, 200) + "\n(older page view omitted)";
+          }
         input.push({ type: "function_call_output", call_id: call.id, output });
       }
     }
@@ -445,6 +466,7 @@ export async function runAgent(
           error instanceof Error
             ? error.message.split("\n")[0]!.slice(0, 300)
             : "failed",
+        ...(error instanceof ServiceError ? { service: true } : {}),
       };
   }
   if (outcome.kind !== "error") log.push(`result: ${outcome.kind}`);

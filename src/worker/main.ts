@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { chromium, type Browser } from "playwright-core";
 import sharp from "sharp";
 import { db } from "~/server/db";
+import { notificationSender } from "~/server/email";
 import { deliverPendingEmails } from "~/server/email-notifications";
 import { directoryMail } from "~/server/directory/inbox";
 import { newPassword, open, seal } from "~/server/directory/secret-box";
@@ -24,7 +25,10 @@ import {
   sweep,
 } from "./queue";
 
-const concurrency = Math.max(1, Number(process.env.WORKER_CONCURRENCY ?? 2));
+const concurrency = Math.max(
+  1,
+  Math.floor(Number(process.env.WORKER_CONCURRENCY ?? 2)) || 1,
+);
 let stopping = false;
 
 async function pngFile(
@@ -107,17 +111,46 @@ export async function runTask(browser: Browser, taskId: string) {
           "gpt-6-luna",
       }),
     );
-    await recordResult(taskId, task.attempts, result);
+    // A database blip here must not send the directory round again: that
+    // would submit the product twice.
+    for (let tries = 1; ; tries++) {
+      try {
+        await recordResult(taskId, task.attempts, result);
+        break;
+      } catch (error) {
+        if (tries >= 5) throw error;
+        await new Promise((r) => setTimeout(r, 3000 * tries));
+      }
+    }
     console.log(
-      `${site.domain} for ${order.id}: ${result.outcome.kind}${"reason" in result.outcome ? " " + result.outcome.reason : ""}`,
+      `${site.domain} for ${order.id}: ${result.outcome.kind}${"reason" in result.outcome ? " " + result.outcome.reason : "message" in result.outcome ? " " + result.outcome.message : ""}`,
     );
+    return result.outcome.kind === "error" && !!result.outcome.service;
   } finally {
     await context.close().catch(() => undefined);
     await rm(dir, { recursive: true, force: true });
   }
 }
 
-async function slot(browser: Browser) {
+let browser: Promise<Browser> | null = null;
+
+/** The shared browser, started again if it crashed (e.g. out of memory). */
+async function sharedBrowser(): Promise<Browser> {
+  const seen = browser;
+  const current = await seen?.catch(() => null);
+  if (current?.isConnected()) return current;
+  // Only the first slot to notice starts a new one; the others wait for it.
+  if (browser === seen)
+    browser = chromium.launch({
+      headless: true,
+      ...(process.env.CHROMIUM_PATH
+        ? { executablePath: process.env.CHROMIUM_PATH }
+        : {}),
+    });
+  return browser!;
+}
+
+async function slot() {
   while (!stopping) {
     const taskId = await claimTask().catch((error: unknown) => {
       console.error("Claim failed:", error);
@@ -127,21 +160,28 @@ async function slot(browser: Browser) {
       await new Promise((r) => setTimeout(r, 15000));
       continue;
     }
-    await runTask(browser, taskId).catch(async (error: unknown) => {
-      console.error(`Task ${taskId} crashed:`, error);
-      const task = await db.directoryTask.findUnique({
-        where: { id: taskId },
-        select: { attempts: true },
-      });
-      await recordResult(taskId, task?.attempts ?? 99, {
-        outcome: {
-          kind: "error",
-          message: error instanceof Error ? error.message : "crashed",
-        },
-        log: [],
-        proof: null,
-      }).catch(() => undefined);
-    });
+    const outage = await (async () =>
+      runTask(await sharedBrowser(), taskId))().catch(
+      async (error: unknown) => {
+        console.error(`Task ${taskId} crashed:`, error);
+        const task = await db.directoryTask
+          .findUnique({ where: { id: taskId }, select: { attempts: true } })
+          .catch(() => null);
+        await recordResult(taskId, task?.attempts ?? 99, {
+          outcome: {
+            kind: "error",
+            message: error instanceof Error ? error.message : "crashed",
+          },
+          log: [],
+          proof: null,
+        }).catch(() => undefined);
+        return false;
+      },
+    );
+    if (outage && !stopping) {
+      console.error("OpenAI is unavailable. Check the key and credit.");
+      await new Promise((r) => setTimeout(r, 60000));
+    }
   }
 }
 
@@ -154,23 +194,46 @@ async function housekeeping() {
       console.error("Live check failed:", error),
     );
     // Order emails (e.g. "submissions finished") go out now, not at the
-    // web app's daily cron.
-    await deliverPendingEmails().catch((error: unknown) =>
-      console.error("Email delivery failed:", error),
-    );
+    // web app's daily cron. Without a sender they would be marked skipped
+    // for good, so leave them to the web app.
+    if (notificationSender())
+      await deliverPendingEmails().catch((error: unknown) =>
+        console.error("Email delivery failed:", error),
+      );
     await new Promise((r) => setTimeout(r, 60000));
   }
 }
 
+/** Settings the worker runs without, but not well: say so in the logs. */
+function checkSettings() {
+  const missing = (names: string[], effect: string) => {
+    const unset = names.filter((name) => !process.env[name]?.trim());
+    if (unset.length) console.warn(`Not set: ${unset.join(", ")}. ${effect}`);
+  };
+  missing(
+    ["INBOUND_EMAIL_DOMAIN"],
+    "Directories wait until each customer connects an email.",
+  );
+  missing(
+    ["NEXT_PUBLIC_APP_URL"],
+    "Links in order emails would point to localhost.",
+  );
+  if (!notificationSender())
+    console.warn(
+      "Not set: AUTH_EMAIL_FROM (or NOTIFY_EMAIL_FROM). Order emails are left to the web app.",
+    );
+  else
+    missing(
+      ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"],
+      "Order emails can't be sent.",
+    );
+}
+
 async function main() {
   if (!process.env.OPENAI_API_KEY) throw new Error("Set OPENAI_API_KEY.");
+  checkSettings();
   console.log(`Synced ${await syncSubmissionSites()} directories.`);
-  const browser = await chromium.launch({
-    headless: true,
-    ...(process.env.CHROMIUM_PATH
-      ? { executablePath: process.env.CHROMIUM_PATH }
-      : {}),
-  });
+  await sharedBrowser();
   const stop = () => {
     stopping = true;
     console.log("Stopping after the current tasks…");
@@ -179,9 +242,9 @@ async function main() {
   process.on("SIGINT", stop);
   await Promise.all([
     housekeeping(),
-    ...Array.from({ length: concurrency }, () => slot(browser)),
+    ...Array.from({ length: concurrency }, () => slot()),
   ]);
-  await browser.close();
+  await (await sharedBrowser()).close();
   await db.$disconnect();
 }
 

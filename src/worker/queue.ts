@@ -43,7 +43,7 @@ export async function claimTask() {
           SELECT 1 FROM "lms_directory_task" r
           WHERE r."siteDomain" = t2."siteDomain" AND r."status" = 'running'
         )
-      ORDER BY o."paidAt", t2."createdAt"
+      ORDER BY o."paidAt", t2."createdAt", t2."id"
       FOR UPDATE OF t2 SKIP LOCKED
       LIMIT 1
     )
@@ -110,6 +110,13 @@ export async function recordResult(
   } else if (outcome.kind === "give_up" && outcome.reason === "email_needed") {
     // Waits in the queue until the customer connects their email.
     data = { status: "queued", reason: "email_needed" };
+  } else if (outcome.kind === "error" && outcome.service) {
+    // Our AI provider was down: try again later without using up an attempt.
+    data = {
+      status: "queued",
+      runAfter: new Date(now.getTime() + 10 * MINUTE),
+      attempts: Math.max(0, attempts - 1),
+    };
   } else if (attempts < MAX_ATTEMPTS) {
     // Errors, "other" and a verification email that hasn't arrived: retry.
     data = {

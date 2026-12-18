@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AgentModel, ModelTurn } from "./agent";
+import { ServiceError, type AgentModel, type ModelTurn } from "./agent";
 
 const responseSchema = z.object({
   status: z.string(),
@@ -47,6 +47,9 @@ export function openAIModel({
           await new Promise((r) => setTimeout(r, 4000 * (attempt + 1)));
           continue;
         }
+        // A bad key or a missing model fails every task, not just this one.
+        if ([401, 403, 404].includes(response.status))
+          throw new ServiceError(`OpenAI ${response.status}`);
         if (!response.ok) throw new Error(`OpenAI ${response.status}`);
         const body = responseSchema.parse(await response.json());
         const calls = body.output
@@ -88,7 +91,7 @@ export function openAIModel({
           });
         return { calls, items, text };
       }
-      throw new Error(lastError || "OpenAI did not respond.");
+      throw new ServiceError(lastError || "OpenAI did not respond.");
     },
   };
 }
