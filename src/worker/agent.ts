@@ -196,6 +196,8 @@ const str = (value: unknown) =>
       ? String(value)
       : "";
 
+const NAME_HELPER = "globalThis.__name = globalThis.__name || ((fn) => fn);";
+
 const CARD_FIELD = /card|cvc|cvv|expir|iban|cc-/i;
 
 class Stop extends Error {
@@ -215,6 +217,9 @@ export async function runAgent(
   const started = Date.now();
   const emailLinks = new Set<string>();
   const mailSeen = new Set<string>();
+  // The worker runs through tsx, which wraps named functions in a __name()
+  // helper. Code we run inside the page keeps that call, so give the page one.
+  await deps.context.addInitScript(NAME_HELPER);
   let page: Page = deps.context.pages()[0] ?? (await deps.context.newPage());
   deps.context.on("page", (popup) => {
     const opener = page;
