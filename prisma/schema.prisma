@@ -247,10 +247,25 @@ model AdBooking {
   subscriptionId   String?   @unique
   paidUntil        DateTime?
   createdAt        DateTime  @default(now())
+  /// Last time the advertiser changed the ad after paying.
+  editedAt         DateTime?
+  stats            AdStat[]
 
   @@index([userId, createdAt])
   @@index([status, paidUntil])
   @@map("lms_ad_booking")
+}
+
+/// Daily times an ad was seen and clicked.
+model AdStat {
+  adId   String
+  day    DateTime  @db.Date
+  views  Int       @default(0)
+  clicks Int       @default(0)
+  ad     AdBooking @relation(fields: [adId], references: [id], onDelete: Cascade)
+
+  @@id([adId, day])
+  @@map("lms_ad_stat")
 }
 
 model Notification {

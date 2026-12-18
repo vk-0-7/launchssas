@@ -30,3 +30,5 @@ export type PublicAd = {
   previewImage: string | null;
   slot: AdSlot;
 };
+/** Editing a paid ad: the same fields, no new renewal consent. */
+export const adEditInput = adInput.omit({ renewalConsent: true });

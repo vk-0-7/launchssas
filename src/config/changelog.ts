@@ -16,6 +16,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     items: [
       "Relaunch your product 30 days after its last launch, with a note on what’s new. The relaunch gets its own week and page, and the team carries over.",
       "A clear refund policy for launches, directory submissions and ads.",
+      "Advertisers see how many people saw and clicked their ad, and can edit it any time without paying again.",
     ],
   },
   {

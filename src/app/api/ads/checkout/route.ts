@@ -1,8 +1,8 @@
-import sharp from "sharp";
 import { auth } from "~/lib/auth";
 import { adInput, AD_PRICE_CENTS } from "~/lib/ads";
 import { db } from "~/server/db";
 import { env } from "~/env";
+import { adImages, AdImageError } from "~/server/ads";
 import { createDodoCheckout } from "~/server/dodo";
 export async function POST(req: Request) {
   const user = (await auth.api.getSession({ headers: req.headers }))?.user;
@@ -34,53 +34,19 @@ export async function POST(req: Request) {
       },
       { status: 503 },
     );
-  let logo: string | null = null;
-  let previewImage: string | null = null;
-  if (input.data.logo) {
-    try {
-      logo =
-        "data:image/webp;base64," +
-        (
-          await sharp(Buffer.from(input.data.logo.split(",")[1]!, "base64"), {
-            limitInputPixels: 1600 * 1600,
-          })
-            .resize(256, 256, { fit: "contain" })
-            .webp()
-            .toBuffer()
-        ).toString("base64");
-    } catch {
-      return Response.json(
-        { error: "Upload a valid product logo." },
-        { status: 400 },
-      );
-    }
-  }
-  if (input.data.previewImage) {
-    try {
-      previewImage =
-        "data:image/webp;base64," +
-        (
-          await sharp(
-            Buffer.from(input.data.previewImage.split(",")[1]!, "base64"),
-            { limitInputPixels: 1600 * 1600 },
-          )
-            .resize(1400, 1000, { fit: "inside", withoutEnlargement: true })
-            .webp()
-            .toBuffer()
-        ).toString("base64");
-    } catch {
-      return Response.json(
-        { error: "Upload a valid preview image." },
-        { status: 400 },
-      );
-    }
+  let images: Awaited<ReturnType<typeof adImages>>;
+  try {
+    images = await adImages(input.data);
+  } catch (error) {
+    if (error instanceof AdImageError)
+      return Response.json({ error: error.message }, { status: 400 });
+    throw error;
   }
   const { renewalConsent: _consent, ...data } = input.data;
   const booking = await db.adBooking.create({
     data: {
       ...data,
-      logo,
-      previewImage,
+      ...images,
       userId: user.id,
       planIdentifier,
       priceCents: AD_PRICE_CENTS,

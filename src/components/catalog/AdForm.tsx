@@ -8,22 +8,39 @@ import { AD_PRICE_LABEL, type AdSlot } from "~/lib/ads";
 import { websiteURL } from "~/lib/launch";
 import "~/styles/launch-form.css";
 import "~/styles/ads.css";
+/** An ad being edited: what's saved now. */
+export type EditableAd = {
+  id: string;
+  website: string;
+  name: string;
+  tagline: string;
+  description: string;
+  logo: string | null;
+  previewImage: string | null;
+  slot: AdSlot;
+};
+
 export function AdForm({
   initialSlot,
   preview = false,
+  ad,
 }: {
   initialSlot: AdSlot;
   preview?: boolean;
+  /** Edit this paid ad instead of buying a new one. */
+  ad?: EditableAd;
 }) {
   const [values, setValues] = useState({
-    website: "",
-    name: "",
-    tagline: "",
-    description: "",
+    website: ad?.website ?? "",
+    name: ad?.name ?? "",
+    tagline: ad?.tagline ?? "",
+    description: ad?.description ?? "",
   });
-  const [slot, setSlot] = useState(initialSlot);
-  const [logo, setLogo] = useState<string[]>([]);
-  const [previewImages, setPreviewImages] = useState<string[]>([]);
+  const [slot, setSlot] = useState(ad?.slot ?? initialSlot);
+  const [logo, setLogo] = useState<string[]>(ad?.logo ? [ad.logo] : []);
+  const [previewImages, setPreviewImages] = useState<string[]>(
+    ad?.previewImage ? [ad.previewImage] : [],
+  );
   const [mediaNotice, setMediaNotice] = useState("");
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -84,8 +101,31 @@ export function AdForm({
       setLoading(false);
     }
   }
+  async function save() {
+    setSending(true);
+    setError("");
+    try {
+      const r = await fetch(`/api/ads/${ad!.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...values,
+          slot,
+          logo: logo[0],
+          previewImage: previewImages[0],
+        }),
+      });
+      const data = (await r.json().catch(() => ({}))) as { error?: string };
+      if (!r.ok) throw new Error(data.error ?? "Your ad couldn’t be saved.");
+      window.location.assign("/dashboard/ads?saved=" + ad!.id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Please try again.");
+      setSending(false);
+    }
+  }
   async function checkout(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (ad) return save();
     if (preview)
       return window.location.assign(
         "/sign-in?returnTo=" +
@@ -128,11 +168,23 @@ export function AdForm({
           <span className="ad-eyebrow">
             <Megaphone /> Sidebar advertising
           </span>
-          <h1>Put your product in the spotlight.</h1>
-          <p>
-            Start with your URL. Review your ad, then continue to secure
-            checkout.
-          </p>
+          {ad ? (
+            <>
+              <h1>Edit your ad.</h1>
+              <p>
+                Changes show in the sidebar right away. Your subscription and
+                paid week stay the same.
+              </p>
+            </>
+          ) : (
+            <>
+              <h1>Put your product in the spotlight.</h1>
+              <p>
+                Start with your URL. Review your ad, then continue to secure
+                checkout.
+              </p>
+            </>
+          )}
         </div>
         <section className="lf-start">
           <h2>Start with your website</h2>
@@ -272,40 +324,56 @@ export function AdForm({
             </span>
           </div>
         </section>
-        <section className="spot-summary">
-          <div>
-            <strong>{AD_PRICE_LABEL}</strong>
-            <span>USD · Renews automatically every week</span>
-          </div>
-          <p>Manage or cancel your subscription from your ads dashboard.</p>
-          <label className="ad-consent">
-            <input
-              type="checkbox"
-              required
-              checked={consent}
-              onChange={(e) => setConsent(e.target.checked)}
-            />
-            <span>
-              I agree to be charged $4.99 every week until I cancel. Any
-              applicable taxes are shown at checkout.
-            </span>
-          </label>
-          {error && <p role="alert">{error}</p>}
-          <button
-            className="ad-checkout"
-            disabled={loading || busy || sending || !consent}
-          >
-            {sending ? "Opening checkout…" : "Continue to checkout"}
-            <ArrowRight />
-          </button>
-          <small>
-            <Lock size={12} /> Secure payment by Dodo Payments · Cancel any time
-            ·{" "}
-            <a href="/refund-policy" target="_blank">
-              Refund policy
-            </a>
-          </small>
-        </section>
+        {ad ? (
+          <section className="spot-summary">
+            {error && <p role="alert">{error}</p>}
+            <button
+              className="ad-checkout"
+              disabled={loading || busy || sending}
+            >
+              {sending ? "Saving…" : "Save changes"}
+              <ArrowRight />
+            </button>
+            <small>
+              <a href="/dashboard/ads">Cancel</a>
+            </small>
+          </section>
+        ) : (
+          <section className="spot-summary">
+            <div>
+              <strong>{AD_PRICE_LABEL}</strong>
+              <span>USD · Renews automatically every week</span>
+            </div>
+            <p>Manage or cancel your subscription from your ads dashboard.</p>
+            <label className="ad-consent">
+              <input
+                type="checkbox"
+                required
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+              />
+              <span>
+                I agree to be charged $4.99 every week until I cancel. Any
+                applicable taxes are shown at checkout.
+              </span>
+            </label>
+            {error && <p role="alert">{error}</p>}
+            <button
+              className="ad-checkout"
+              disabled={loading || busy || sending || !consent}
+            >
+              {sending ? "Opening checkout…" : "Continue to checkout"}
+              <ArrowRight />
+            </button>
+            <small>
+              <Lock size={12} /> Secure payment by Dodo Payments · Cancel any
+              time ·{" "}
+              <a href="/refund-policy" target="_blank">
+                Refund policy
+              </a>
+            </small>
+          </section>
+        )}
       </form>
     </LaunchShell>
   );

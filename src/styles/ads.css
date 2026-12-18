@@ -37,3 +37,8 @@
 .ad-form .ad-live-preview .ad-artwork .ad-artwork-logo{width:28px;height:28px;}
 .ad-form .ad-replace-preview{font-size:11px;text-decoration:underline;color:var(--copy);margin-top:8px;}
 .ad-form .media-notice{margin:12px 0 0;font-size:11px;color:var(--copy);}
+.ad-order-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ad-order-head .ad-manage{margin-top:0;flex:none}
+.ad-saved{margin-bottom:12px;padding:9px 12px;border-radius:10px;background:#ecfbf1;color:#1c7a40;font-size:12.5px}
+.ad-stats{display:grid;gap:16px;margin:16px 0 4px}
+@media(max-width:700px){.ad-stats .stat-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}

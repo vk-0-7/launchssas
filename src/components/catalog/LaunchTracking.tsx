@@ -3,19 +3,34 @@
 import { useEffect } from "react";
 
 function send(productId: string, event: "view" | "click") {
-  const url = `/api/products/${productId}/track?event=${event}`;
+  beacon(`/api/products/${productId}/track?event=${event}`);
+}
+
+/** Posts without holding up navigation. */
+export function beacon(url: string) {
   if (!navigator.sendBeacon?.(url))
     void fetch(url, { method: "POST", keepalive: true }).catch(() => undefined);
 }
 
-/** Once per browser, per product, per day (UTC). */
-function firstToday(key: string) {
+/** Once per browser, per key, per day (UTC). */
+export function firstToday(key: string) {
   try {
     const today = new Date().toISOString().slice(0, 10);
     if (localStorage.getItem(key) === today) return false;
     localStorage.setItem(key, today);
   } catch {
     // Private mode: count it.
+  }
+  return true;
+}
+
+/** Once per browser tab session, per key. */
+export function firstThisSession(key: string) {
+  try {
+    if (sessionStorage.getItem(key)) return false;
+    sessionStorage.setItem(key, "1");
+  } catch {
+    // Count it.
   }
   return true;
 }
@@ -42,14 +57,8 @@ export function VisitLink({
       {...props}
       onClick={() => {
         if (!count) return;
-        try {
-          const key = `lms-click:${productId}`;
-          if (sessionStorage.getItem(key)) return;
-          sessionStorage.setItem(key, "1");
-        } catch {
-          // Count it.
-        }
-        send(productId, "click");
+        if (firstThisSession(`lms-click:${productId}`))
+          send(productId, "click");
       }}
     />
   );

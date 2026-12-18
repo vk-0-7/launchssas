@@ -44,6 +44,7 @@ import {
   SUBMISSION_FILTERS,
   submissionOverview,
 } from "~/server/directory/admin";
+import { AD_FILTERS, listAds } from "~/server/ads";
 import "~/styles/admin.css";
 
 export const metadata: Metadata = {
@@ -59,6 +60,7 @@ const TABS = {
   comments: "Comments",
   directories: "Directory requests",
   emails: "Emails",
+  ads: "Ads",
 } as const;
 type Tab = keyof typeof TABS;
 type Params = Record<string, string | undefined>;
@@ -895,6 +897,95 @@ async function Directories({
   );
 }
 
+async function Ads({ params, page }: { params: Params; page: number }) {
+  const filter = pick(params.filter, AD_FILTERS, "running");
+  const { rows, total } = await listAds(filter, page, PAGE_SIZE);
+  const ctr = (clicks: number, views: number) =>
+    views ? ((clicks / views) * 100).toFixed(1) + "%" : "—";
+  return (
+    <>
+      <div className="admin-toolbar">
+        <nav className="admin-chips">
+          {AD_FILTERS.map((value) => (
+            <Link
+              key={value}
+              href={href({ tab: "ads", filter: value })}
+              aria-current={value === filter}
+            >
+              {value === "running" ? "Running now" : "All"}
+            </Link>
+          ))}
+        </nav>
+      </div>
+      <div className="admin-table-wrap">
+        {rows.length ? (
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Ad</th>
+                <th>Advertiser</th>
+                <th>Status</th>
+                <th>Views</th>
+                <th>Clicks</th>
+                <th>Click-through</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id}>
+                  <td>
+                    {row.name}
+                    <div className="admin-muted">
+                      <a
+                        href={row.website}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                      >
+                        {row.website}
+                      </a>
+                    </div>
+                    <div className="admin-muted">
+                      {row.slot === "right" ? "Right" : "Left"} sidebar
+                      {row.editedAt && ` · edited ${when(row.editedAt)}`}
+                    </div>
+                  </td>
+                  <td>{row.email}</td>
+                  <td>
+                    {row.status.replaceAll("_", " ")}
+                    {row.paidUntil && (
+                      <div className="admin-muted">
+                        Paid until {when(row.paidUntil)}
+                      </div>
+                    )}
+                  </td>
+                  <td>
+                    {row.stats.views.toLocaleString("en-US")}
+                    <div className="admin-muted">
+                      {row.stats.week.views} in 7 days
+                    </div>
+                  </td>
+                  <td>
+                    {row.stats.clicks.toLocaleString("en-US")}
+                    <div className="admin-muted">
+                      {row.stats.week.clicks} in 7 days
+                    </div>
+                  </td>
+                  <td>{ctr(row.stats.clicks, row.stats.views)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="admin-empty">
+            {filter === "running" ? "No ads are running." : "No ads yet."}
+          </p>
+        )}
+      </div>
+      <Pages total={total} page={page} params={{ ...params, tab: "ads" }} />
+    </>
+  );
+}
+
 async function Emails({
   params,
   page,
@@ -1542,6 +1633,7 @@ export default async function AdminPage({
           <Directories params={view} page={page} path={path} />
         )}
         {tab === "emails" && <Emails params={view} page={page} path={path} />}
+        {tab === "ads" && <Ads params={view} page={page} />}
       </div>
     </main>
   );
