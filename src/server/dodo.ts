@@ -48,7 +48,8 @@ export async function createDodoCheckout(input: DodoCheckout) {
     return_url: new URL(input.returnPath, env.NEXT_PUBLIC_APP_URL).href,
     cancel_url: new URL(input.cancelPath, env.NEXT_PUBLIC_APP_URL).href,
     feature_flags: {
-      allow_discount_code: false,
+      // Coupon codes are created in the Dodo dashboard.
+      allow_discount_code: true,
       allow_currency_selection: false,
       allow_customer_editing_email: false,
     },
