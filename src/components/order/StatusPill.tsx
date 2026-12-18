@@ -4,6 +4,7 @@ import {
   RiLoader4Line,
   RiMailLine,
   RiSendPlaneLine,
+  RiTimeLine,
 } from "react-icons/ri";
 import type { OrderTask } from "~/lib/order-view";
 
@@ -19,13 +20,17 @@ export function StatusPill({ task }: { task: OrderTask }) {
     live: [RiCheckLine, "Live"] as const,
     review: [RiSendPlaneLine, "Submitted, in review"] as const,
     progress: [
-      RiLoader4Line,
+      task.running ? RiLoader4Line : RiTimeLine,
       task.running ? "Submitting now" : "In progress",
     ] as const,
     failed: [RiCloseLine, "Couldn’t list"] as const,
   }[task.group];
   return (
-    <span className="od-pill" data-tone={task.group}>
+    <span
+      className="od-pill"
+      data-tone={task.group}
+      data-running={task.running || undefined}
+    >
       <Icon aria-hidden="true" />
       {label}
     </span>

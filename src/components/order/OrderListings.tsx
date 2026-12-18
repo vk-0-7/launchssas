@@ -157,11 +157,18 @@ export function OrderListings({
             return (
               <tr key={task.id}>
                 <th scope="row">
-                  {task.site}
-                  <small>
-                    {task.domain}
-                    {task.reason && ` · ${task.reason}`}
-                  </small>
+                  <div className="od-site">
+                    <span className="od-site-mark" aria-hidden="true">
+                      {task.site.replace(/[^a-z0-9]/gi, "").charAt(0) || "·"}
+                    </span>
+                    <div>
+                      {task.site}
+                      <small>
+                        {task.domain}
+                        {task.reason && ` · ${task.reason}`}
+                      </small>
+                    </div>
+                  </div>
                 </th>
                 <td>
                   <StatusPill task={task} />
@@ -170,6 +177,7 @@ export function OrderListings({
                   <div className="od-proof">
                     {task.listingUrl && (
                       <a
+                        className="od-listing-link"
                         href={task.listingUrl}
                         target="_blank"
                         rel="noreferrer"

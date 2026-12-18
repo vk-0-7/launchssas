@@ -515,8 +515,19 @@ export function OrderDashboard({ order }: { order: OrderView }) {
                 )}
               </div>
             </section>
-            <section className="od-card od-activity">
-              <h2>Latest activity</h2>
+            <section
+              className="od-card od-activity"
+              aria-labelledby="od-activity-title"
+            >
+              <div className="od-activity-head">
+                <h2 id="od-activity-title">Latest activity</h2>
+                {paid && !finished && (
+                  <span className="od-live">
+                    <i aria-hidden="true" />
+                    Live
+                  </span>
+                )}
+              </div>
               {!activity.length && (
                 <p className="od-muted">
                   Submissions show up here as they happen.
@@ -528,11 +539,13 @@ export function OrderDashboard({ order }: { order: OrderView }) {
                     <i data-tone={kind}>
                       {kind === "live" ? <RiCheckLine /> : <RiSendPlaneLine />}
                     </i>
-                    <span>
-                      {kind === "live" ? "Live on " : "Submitted to "}
-                      <b>{task.site}</b>
-                    </span>
-                    <time dateTime={at}>{ago(at, now)}</time>
+                    <div>
+                      <span>
+                        {kind === "live" ? "Live on " : "Submitted to "}
+                        <b>{task.site}</b>
+                      </span>
+                      <time dateTime={at}>{ago(at, now)}</time>
+                    </div>
                   </li>
                 ))}
               </ul>
