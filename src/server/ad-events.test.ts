@@ -4,7 +4,9 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   subscription: vi.fn(),
   payment: vi.fn(),
+  track: vi.fn(),
 }));
+vi.mock("./analytics", () => ({ trackServerEvent: mocks.track }));
 vi.mock("./db", () => ({
   db: { adBooking: { findUnique: mocks.find, update: mocks.update } },
 }));
@@ -34,6 +36,7 @@ const payment = {
   payment_id: "pay-1",
   subscription_id: "sub-1",
   status: "succeeded",
+  total_amount: 499,
   service_periods: [
     { subscription_id: "sub-1", ends_at: "2026-12-30T00:00:00Z" },
   ],
@@ -98,4 +101,21 @@ it("rejects mismatched owners, products and checkout sessions", async () => {
   mocks.payment.mockResolvedValue({ ...payment, checkout_session_id: "other" });
   await handleAdEvent(paid);
   expect(mocks.update).not.toHaveBeenCalled();
+});
+it("counts the first paid week as a purchase and later ones as renewals", async () => {
+  mocks.find.mockResolvedValue({ ...booking, paidUntil: null });
+  await handleAdEvent(paid);
+  expect(mocks.track).toHaveBeenLastCalledWith("Purchase: ad", {
+    amount: 4.99,
+  });
+  mocks.find.mockResolvedValue({ ...booking });
+  await handleAdEvent(paid);
+  expect(mocks.track).toHaveBeenLastCalledWith("Ad renewed", { amount: 4.99 });
+  // A replay that doesn't move the paid week forward isn't counted again.
+  mocks.find.mockResolvedValue({
+    ...booking,
+    paidUntil: new Date("2026-12-30T00:00:00Z"),
+  });
+  await handleAdEvent(paid);
+  expect(mocks.track).toHaveBeenCalledTimes(2);
 });

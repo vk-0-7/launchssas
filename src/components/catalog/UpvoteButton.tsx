@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { RiArrowUpLine } from "react-icons/ri";
 import { authClient } from "~/lib/auth-client";
+import { trackEvent } from "~/lib/analytics";
 
 /** Sign-in URL that returns to the current page (and section) afterwards. */
 export function signInHere(hash = "") {
@@ -49,6 +50,7 @@ export function UpvoteButton({
         return;
       }
       if (!response.ok) throw new Error();
+      if (next) trackEvent("Upvote");
       setState((await response.json()) as { score: number; voted: boolean });
     } catch {
       setState(before);

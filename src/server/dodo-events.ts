@@ -4,6 +4,9 @@ import { db } from "./db";
 import { isUniqueViolation, publish } from "./publish";
 import { handleAdEvent } from "./ad-events";
 import { markOrderPaid } from "./directory/orders";
+import { trackServerEvent } from "./analytics";
+
+const dollars = (cents: number) => Math.round(cents) / 100;
 
 export async function handleDodoEvent(event: unknown, eventId: string) {
   const parsed = z
@@ -51,6 +54,10 @@ export async function handleDodoEvent(event: unknown, eventId: string) {
     if (!launch.published) {
       try {
         await publish(launch.id, eventId, payment.payment_id);
+        await trackServerEvent("Purchase: launch", {
+          plan: launch.plan,
+          amount: dollars(payment.total_amount),
+        });
       } catch (error) {
         if (!isUniqueViolation(error)) throw error;
         await flagDuplicate(launch.id, launch.siteKey, payment.payment_id);
@@ -85,13 +92,23 @@ export async function handleDodoEvent(event: unknown, eventId: string) {
       return;
     const order = await db.directoryOrder.findUnique({
       where: { id: payment.metadata.directory_order_id },
-      select: { id: true, userId: true, checkoutId: true },
+      select: {
+        id: true,
+        userId: true,
+        checkoutId: true,
+        directoryLimit: true,
+      },
     });
     if (!order || payment.metadata.user_id !== order.userId) return;
     if (!order.checkoutId)
       throw new Error("Directory order checkout is not saved yet.");
     if (order.checkoutId !== payment.checkout_session_id) return;
-    await markOrderPaid(order.id, payment.payment_id);
+    // Counted once: redelivered webhooks return "already".
+    if ((await markOrderPaid(order.id, payment.payment_id)) === "paid")
+      await trackServerEvent("Purchase: directories", {
+        directories: order.directoryLimit,
+        amount: dollars(payment.total_amount),
+      });
     return;
   }
   await handleAdEvent(event);

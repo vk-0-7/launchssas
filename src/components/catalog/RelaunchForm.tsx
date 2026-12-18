@@ -6,6 +6,7 @@ import { LAUNCH_PLANS, usd } from "~/config/pricing";
 import { LaunchShell } from "./LaunchShell";
 import { LaunchWeekPicker } from "./LaunchWeekPicker";
 import "~/styles/launch-form.css";
+import { trackEvent } from "~/lib/analytics";
 
 const PLANS = ["Free", "Premium"] as const;
 type Plan = (typeof PLANS)[number];
@@ -42,6 +43,7 @@ export function RelaunchForm({
       };
       if (!res.ok || !data.url)
         throw new Error(data.error ?? "Couldn’t relaunch. Try again.");
+      trackEvent("Relaunch submitted", { plan });
       window.location.assign(data.url);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t relaunch.");

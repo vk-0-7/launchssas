@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db } from "./db";
 import { dodo } from "./dodo";
+import { trackServerEvent } from "./analytics";
 
 export async function handleAdEvent(event: unknown) {
   const parsed = z
@@ -46,16 +47,22 @@ export async function handleAdEvent(event: unknown) {
     (item) => item.subscription_id === subscriptionId,
   );
   const paidUntil = period ? new Date(period.ends_at) : null;
+  const extendsPaidWeek =
+    !!paidUntil &&
+    Number.isFinite(paidUntil.getTime()) &&
+    (!booking.paidUntil || paidUntil > booking.paidUntil);
   await db.adBooking.update({
     where: { id: booking.id },
     data: {
       subscriptionId,
       status: subscription.status,
-      ...(paidUntil &&
-      Number.isFinite(paidUntil.getTime()) &&
-      (!booking.paidUntil || paidUntil > booking.paidUntil)
-        ? { paidUntil }
-        : {}),
+      ...(extendsPaidWeek ? { paidUntil } : {}),
     },
   });
+  // A paid week that moves paidUntil forward is counted once, even when the
+  // webhook is delivered again.
+  if (payment && extendsPaidWeek)
+    await trackServerEvent(booking.paidUntil ? "Ad renewed" : "Purchase: ad", {
+      amount: payment.total_amount / 100,
+    });
 }

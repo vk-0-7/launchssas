@@ -10,6 +10,7 @@ import {
 import { CATEGORY_NAMES } from "~/config/categories";
 import { LaunchMedia } from "./LaunchMedia";
 import "~/styles/launch-form.css";
+import { trackEvent } from "~/lib/analytics";
 
 type Fields = {
   name: string;
@@ -184,6 +185,7 @@ export function DirectoryOrderDialog({
         );
       if (!response.ok || !result.url)
         throw new Error(result.error ?? "Checkout could not be started.");
+      trackEvent("Directory checkout started", { plan });
       window.location.assign(result.url);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Please try again.");

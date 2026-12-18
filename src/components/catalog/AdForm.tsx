@@ -8,6 +8,7 @@ import { AD_PRICE_LABEL, type AdSlot } from "~/lib/ads";
 import { websiteURL } from "~/lib/launch";
 import "~/styles/launch-form.css";
 import "~/styles/ads.css";
+import { trackEvent } from "~/lib/analytics";
 /** An ad being edited: what's saved now. */
 export type EditableAd = {
   id: string;
@@ -155,6 +156,7 @@ export function AdForm({
       const data = (await r.json()) as { url?: string; error?: string };
       if (!r.ok || !data.url)
         throw new Error(data.error ?? "Checkout could not start.");
+      trackEvent("Ad checkout started", { slot });
       window.location.assign(data.url);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Please try again.");

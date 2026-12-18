@@ -33,6 +33,7 @@ import {
 } from "~/config/pricing";
 
 import "~/styles/launch-form.css";
+import { trackEvent } from "~/lib/analytics";
 
 const bundledDirectories =
   DIRECTORY_PLANS[BUNDLE_DIRECTORY_PLAN].directoryCount;
@@ -196,6 +197,7 @@ export function LaunchForm({
       }
       const result = await res.json();
       if (!res.ok) throw new Error(result.error);
+      trackEvent("Launch submitted", { plan });
       window.location.assign(result.url);
     } catch (e) {
       setError(
