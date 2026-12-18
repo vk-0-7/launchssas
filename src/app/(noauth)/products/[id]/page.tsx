@@ -14,6 +14,7 @@ import {
   RiEditLine,
   RiExternalLinkLine,
   RiPriceTag3Line,
+  RiRestartLine,
   RiStarFill,
   RiVerifiedBadgeFill,
 } from "react-icons/ri";
@@ -40,6 +41,7 @@ import { db } from "~/server/db";
 import { websiteRel } from "~/server/badge-check";
 import { isAdmin } from "~/server/admin";
 import { articleFor } from "~/server/blog";
+import { relaunchLinks, relaunchStatus } from "~/server/relaunch";
 import { coMakerInvites, coMakers } from "~/server/co-makers";
 import { activeDeal } from "~/server/deals";
 import { productReviews } from "~/server/reviews";
@@ -170,6 +172,12 @@ export default async function ProductPage({
     d && { ...d, endsAt: d.endsAt?.toISOString() ?? null };
   const stats =
     isMaker && product.published ? await launchStats(product.id) : null;
+  const [relaunched, relaunch] = await Promise.all([
+    product.published
+      ? relaunchLinks(product.id)
+      : { previous: null, next: null },
+    onTeam && product.published ? relaunchStatus(product.id, viewerId) : null,
+  ]);
   const launchedAt = listing?.launchedAt ?? null;
   // Booked for a week that hasn't started: visible, but not on the board yet.
   const upcoming =
@@ -243,6 +251,18 @@ export default async function ProductPage({
   return (
     <LaunchShell className="product-page">
       {product.published && !isMaker && <ViewTracker productId={product.id} />}
+      {relaunched.next && (
+        <p className="product-pending product-relaunched" role="status">
+          {product.name} relaunched
+          {relaunched.next.launchedAt
+            ? ` on ${dateFormat.format(relaunched.next.launchedAt)}`
+            : ""}
+          .{" "}
+          <Link href={`/products/${relaunched.next.id}`}>
+            See the new launch
+          </Link>
+        </p>
+      )}
       {product.published && upcoming && (
         <p className="product-pending" role="status">
           Coming soon: {product.name} goes live on the launch board on{" "}
@@ -354,6 +374,14 @@ export default async function ProductPage({
               <RiEditLine aria-hidden="true" /> Edit
             </Link>
           )}
+          {relaunch?.ok && (
+            <Link
+              className="product-edit"
+              href={`/dashboard/product/${product.id}/relaunch`}
+            >
+              <RiRestartLine aria-hidden="true" /> Relaunch
+            </Link>
+          )}
         </div>
 
         {deal && (
@@ -377,6 +405,22 @@ export default async function ProductPage({
               />
             ))}
           </div>
+        )}
+
+        {product.whatsNew && (
+          <section className="product-whatsnew" aria-labelledby="new-title">
+            <h2 id="new-title">What’s new in this relaunch</h2>
+            <p>{product.whatsNew}</p>
+            {relaunched.previous && (
+              <Link href={`/products/${relaunched.previous.id}`}>
+                Previous launch
+                {relaunched.previous.launchedAt
+                  ? `, ${dateFormat.format(relaunched.previous.launchedAt)}`
+                  : ""}{" "}
+                <RiArrowRightLine aria-hidden="true" />
+              </Link>
+            )}
+          </section>
         )}
 
         <section className="product-about" aria-labelledby="about-title">

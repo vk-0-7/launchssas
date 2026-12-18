@@ -25,16 +25,25 @@ export async function lockWebsite(tx: Tx, key: string) {
 }
 
 /**
- * Another launch that blocks this site (by site key): one that is published,
- * or another person's checkout started within the reservation window.
+ * Another launch that blocks this site (by site key): its live launch (one
+ * not since relaunched), or another person's checkout started within the
+ * reservation window. A relaunch passes `relaunching` so the launch it
+ * replaces doesn't block it.
  */
-export function findBlockingLaunch(tx: Tx, key: string, userId: string) {
+export function findBlockingLaunch(
+  tx: Tx,
+  key: string,
+  userId: string,
+  relaunching?: string,
+) {
   return tx.productLaunch.findFirst({
     where: {
       siteKey: key,
+      ...(relaunching ? { id: { not: relaunching } } : {}),
       OR: [
-        { published: true },
+        { published: true, supersededAt: null },
         {
+          published: false,
           userId: { not: userId },
           issue: null,
           createdAt: { gte: new Date(Date.now() - RESERVATION_MS) },
@@ -51,6 +60,17 @@ export async function publishWith(
   eventId?: string,
   paymentId?: string,
 ) {
+  // A relaunch takes over as the website's live launch, so the one it
+  // replaces steps aside first (the unique index allows one live launch).
+  const pending = await tx.productLaunch.findUniqueOrThrow({
+    where: { id },
+    select: { relaunchOfId: true, published: true },
+  });
+  if (pending.relaunchOfId && !pending.published)
+    await tx.productLaunch.updateMany({
+      where: { id: pending.relaunchOfId, supersededAt: null },
+      data: { supersededAt: new Date() },
+    });
   const product = await tx.productLaunch.update({
     where: { id },
     data: { published: true, eventId, paymentId },

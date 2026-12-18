@@ -166,6 +166,15 @@ model ProductLaunch {
   refundId        String?
   /// Last time the maker edited the launch after it went live.
   editedAt        DateTime?
+  /// The earlier launch of the same website that this one relaunches.
+  relaunchOfId    String?
+  relaunchOf      ProductLaunch?   @relation("Relaunch", fields: [relaunchOfId], references: [id], onDelete: SetNull)
+  relaunches      ProductLaunch[]  @relation("Relaunch")
+  /// The maker's note on what changed since the last launch (relaunches only).
+  whatsNew        String?
+  /// Set when a relaunch of this launch went live. The page stays up, but
+  /// the website's one live launch (see the unique index) is the relaunch.
+  supersededAt    DateTime?
   createdAt       DateTime         @default(now())
   votes           ProductVote[]
   comments        ProductComment[]
@@ -184,6 +193,7 @@ model ProductLaunch {
   @@index([userId, createdAt])
   @@index([website, createdAt])
   @@index([siteKey, createdAt])
+  @@index([relaunchOfId])
   @@map("lms_product_launch")
 }
 
@@ -407,6 +417,8 @@ model DirectoryOrder {
   issue          String?
   directoryLimit Int             @default(100)
   priceCents     Int
+  /// Money already returned by partial (shortfall) refunds.
+  refundedCents  Int             @default(0)
   checkoutId     String?         @unique
   paymentId      String?
   paidAt         DateTime?

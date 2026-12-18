@@ -11,6 +11,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    date: "2026-12-18",
+    title: "Relaunches and a refund policy",
+    items: [
+      "Relaunch your product 30 days after its last launch, with a note on what’s new. The relaunch gets its own week and page, and the team carries over.",
+      "A clear refund policy for launches, directory submissions and ads.",
+    ],
+  },
+  {
     date: "2026-12-17",
     title: "Blog, free SEO tools and comparisons",
     items: [

@@ -1,6 +1,8 @@
+import { RELAUNCH_COOLDOWN_DAYS } from "~/server/relaunch";
 import { FREE_PER_WEEK, PICK_WEEKS } from "~/server/schedule";
 import { DIRECTORY_PLANS } from "./directory-service";
 import { LAUNCH_PLANS, usd } from "./pricing";
+import { REFUND_WINDOW_DAYS } from "./refunds";
 
 const { starter, growth } = DIRECTORY_PLANS;
 
@@ -29,8 +31,12 @@ export const SITE_FAQ: readonly FaqSection[] = [
         `Launch weeks start on Monday at 00:00 UTC. There are ${FREE_PER_WEEK} free spots each week; when a week is full, a free launch moves to the next week with a spot. Paid launches can pick this week or any of the next ${PICK_WEEKS} weeks.`,
       ],
       [
-        "Can the same product launch twice?",
-        "No. One website can only be launched once, by one maker. If you made the product with others, add them as co-makers on your launch page instead.",
+        "Can I relaunch my product?",
+        `Yes, ${RELAUNCH_COOLDOWN_DAYS} days after your last launch went live. Use the Relaunch button on your product page and say what’s new. A relaunch gets its own page and week, starting from zero upvotes, and your old page stays up and links to it. Only the product’s makers can relaunch it.`,
+      ],
+      [
+        "Can someone else launch my product?",
+        "No. Each website has one live launch, and only its makers (the owner and the co-makers they invite) can relaunch it. If you made the product with others, add them as co-makers.",
       ],
       [
         "Can I edit my launch after it goes live?",
@@ -81,6 +87,10 @@ export const SITE_FAQ: readonly FaqSection[] = [
       [
         "Is anything a subscription?",
         "No. Launches and directory submissions are one-time payments. Only sidebar ads renew, every week, until you cancel them.",
+      ],
+      [
+        "Can I get a refund?",
+        `Yes, for anything we haven’t delivered. A Premium launch is refunded in full until it goes live. Directory packages are refunded in full until we start submitting, and if we submit to fewer directories than promised you get the missed share back. Ads can be cancelled any time and run to the end of the paid week. Email us within ${REFUND_WINDOW_DAYS} days of paying; the refund policy has the details.`,
       ],
       [
         "How do I sign in?",

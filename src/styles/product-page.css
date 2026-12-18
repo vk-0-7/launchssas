@@ -1991,3 +1991,32 @@
   border-color: var(--orange);
   color: #141927;
 }
+.product-whatsnew {
+  display: grid;
+  gap: 8px;
+  padding: 18px 20px;
+  border: 1px solid #f2b48f;
+  border-radius: 16px;
+  background: #fffaf6;
+}
+.product-whatsnew h2 {
+  color: var(--orange);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.product-whatsnew p {
+  color: #2b3240;
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+.product-whatsnew a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #5b6272;
+  font-size: 13px;
+  font-weight: 600;
+}

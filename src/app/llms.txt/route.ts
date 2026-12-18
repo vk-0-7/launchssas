@@ -34,6 +34,7 @@ ${link("Changelog", "/changelog", "what changed recently")}
 ## Legal
 ${link("Terms of Service", "/terms-and-conditions", "terms")}
 ${link("Privacy Policy", "/privacy-policy", "how data is handled")}
+${link("Refund Policy", "/refund-policy", "when launches, directory submissions and ads are refunded")}
 `;
   return new Response(body, {
     headers: { "Content-Type": "text/plain; charset=utf-8" },

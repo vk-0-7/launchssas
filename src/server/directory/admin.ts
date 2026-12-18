@@ -3,6 +3,12 @@ import { db } from "~/server/db";
 import { log, PAGE_SIZE, type ActionResult } from "~/server/admin";
 import { dodo } from "~/server/dodo";
 import { completeOrderIfDone } from "./orders";
+import {
+  directoryPaidCents,
+  orderProgress,
+  partialRefund,
+  quoteOrderRefund,
+} from "~/server/refunds";
 import { open } from "./secret-box";
 
 const ok = (message: string): ActionResult => ({ ok: true, message });
@@ -227,23 +233,99 @@ export async function setSiteMode(
   return ok(`${domain} is now ${mode}. Queued tasks follow within a minute.`);
 }
 
-/** Orders that need a refund because someone else's order won the URL. */
-export async function listOrderRefunds() {
-  return db.directoryOrder.findMany({
-    where: { issue: "duplicate_after_payment", status: "pending_payment" },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      name: true,
-      website: true,
-      paymentId: true,
-      priceCents: true,
-      createdAt: true,
-      user: { select: { email: true } },
-    },
-  });
+const ORDER_FIELDS = {
+  id: true,
+  name: true,
+  website: true,
+  status: true,
+  issue: true,
+  paymentId: true,
+  checkoutId: true,
+  priceCents: true,
+  refundedCents: true,
+  directoryLimit: true,
+  completedAt: true,
+  createdAt: true,
+  user: { select: { email: true } },
+} satisfies Prisma.DirectoryOrderSelect;
+type OrderRow = Prisma.DirectoryOrderGetPayload<{
+  select: typeof ORDER_FIELDS;
+}>;
+
+/** Adds what the refund policy says each order is owed. */
+async function withQuotes(orders: OrderRow[]) {
+  const checkoutIds = orders.flatMap((order) =>
+    order.checkoutId ? [order.checkoutId] : [],
+  );
+  const bundled = new Set(
+    (
+      await db.productLaunch.findMany({
+        where: { checkoutId: { in: checkoutIds } },
+        select: { checkoutId: true },
+      })
+    ).map((launch) => launch.checkoutId),
+  );
+  return Promise.all(
+    orders.map(async (order) => {
+      const isBundle = !!order.checkoutId && bundled.has(order.checkoutId);
+      const progress = await orderProgress(db, order.id);
+      const paidCents = directoryPaidCents(order.priceCents, isBundle);
+      return {
+        ...order,
+        ...progress,
+        bundled: isBundle,
+        paidCents,
+        quote: quoteOrderRefund({ ...order, ...progress, paidCents }),
+      };
+    }),
+  );
 }
 
+/**
+ * Orders the refund policy says are owed money: duplicates, and finished
+ * orders that delivered fewer directories than bought. With q, any order whose
+ * id or website matches, so an admin can refund one that hasn't started.
+ */
+export async function listOrderRefunds(q = "") {
+  const term = q.trim();
+  if (term) {
+    const orders = await db.directoryOrder.findMany({
+      where: {
+        OR: [
+          { id: term },
+          { website: { contains: term, mode: "insensitive" } },
+          { user: { email: { equals: term, mode: "insensitive" } } },
+        ],
+        paymentId: { not: null },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: ORDER_FIELDS,
+    });
+    return withQuotes(orders);
+  }
+  const since = new Date(Date.now() - 90 * 86_400_000);
+  const orders = await db.directoryOrder.findMany({
+    where: {
+      OR: [
+        { issue: "duplicate_after_payment", status: "pending_payment" },
+        { status: "paid", completedAt: { gte: since } },
+      ],
+    },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    select: ORDER_FIELDS,
+  });
+  return (await withQuotes(orders)).filter(
+    (order) => order.quote.kind !== "none",
+  );
+}
+
+/**
+ * Refunds what the policy says an order is owed: everything before work
+ * starts (or for a duplicate), else the shortfall once it finishes. With
+ * manual, only records a refund already made in the Dodo dashboard.
+ */
 export async function refundOrder(
   adminId: string,
   id: string,
@@ -251,40 +333,46 @@ export async function refundOrder(
 ): Promise<ActionResult> {
   const order = await db.directoryOrder.findUnique({
     where: { id },
-    select: { status: true, issue: true, paymentId: true },
+    select: ORDER_FIELDS,
   });
-  if (!order || order.issue !== "duplicate_after_payment")
-    return fail("Only orders flagged for a refund can be refunded here.");
+  if (!order) return fail("Order not found.");
+  if (order.issue === "refunding")
+    return fail("A refund is already in progress.");
+  const [row] = await withQuotes([order]);
+  const quote = row!.quote;
+  if (quote.kind === "none") return fail(quote.why);
+  if (!manual && !order.paymentId)
+    return fail("No payment id; refund it in Dodo, then mark it refunded.");
+  // Claimed first, so a double click can't refund twice.
+  const { count } = await db.directoryOrder.updateMany({
+    where: {
+      id,
+      status: order.status,
+      refundedCents: order.refundedCents,
+      issue: order.issue,
+    },
+    data: { issue: "refunding" },
+  });
+  if (!count) return fail("The order changed meanwhile. Reload and try again.");
+  let reference = "manual";
   if (!manual) {
-    if (!order.paymentId)
-      return fail("No payment id; refund it in Dodo, then mark it refunded.");
-    const { count } = await db.directoryOrder.updateMany({
-      where: { id, issue: "duplicate_after_payment" },
-      data: { issue: "refunding" },
-    });
-    if (!count)
-      return fail("The order changed meanwhile. Reload and try again.");
     try {
-      const refund = await dodo().refunds.create({
-        payment_id: order.paymentId,
-        reason: "This website was already submitted by another order.",
-      });
-      await db.directoryOrder.update({
-        where: { id },
-        data: { issue: null, status: "refunded" },
-      });
-      await log(
-        db,
-        adminId,
-        "directory.order_refund",
-        id,
-        `${refund.refund_id} (${refund.status})`,
-      );
-      return ok(`Refund ${refund.refund_id} created (${refund.status}).`);
+      const partial = quote.kind === "shortfall" || row!.bundled;
+      const reason =
+        quote.kind === "shortfall"
+          ? `Directory shortfall: ${quote.why}`
+          : quote.why;
+      const refund = partial
+        ? await partialRefund(order.paymentId!, quote.cents, reason)
+        : await dodo().refunds.create({
+            payment_id: order.paymentId!,
+            reason,
+          });
+      reference = `${refund.refund_id} (${refund.status})`;
     } catch (error) {
       await db.directoryOrder.update({
         where: { id },
-        data: { issue: "duplicate_after_payment" },
+        data: { issue: order.issue },
       });
       return fail(
         "Dodo refused the refund: " +
@@ -292,12 +380,42 @@ export async function refundOrder(
       );
     }
   }
-  await db.directoryOrder.update({
-    where: { id },
-    data: { issue: null, status: "refunded" },
+  await db.$transaction(async (tx) => {
+    if (quote.kind === "shortfall") {
+      await tx.directoryOrder.update({
+        where: { id },
+        data: {
+          issue: order.issue,
+          refundedCents: { increment: quote.cents },
+        },
+      });
+      return;
+    }
+    await tx.directoryOrder.update({
+      where: { id },
+      data: {
+        issue: null,
+        status: "refunded",
+        refundedCents: order.refundedCents + quote.cents,
+      },
+    });
+    await tx.directoryTask.updateMany({
+      where: { orderId: id, status: { in: ["queued", "needs_manual"] } },
+      data: { status: "skipped", reason: "refunded" },
+    });
   });
-  await log(db, adminId, "directory.order_mark_refunded", id);
-  return ok("Marked refunded.");
+  await log(
+    db,
+    adminId,
+    manual ? "directory.order_mark_refunded" : "directory.order_refund",
+    id,
+    `${(quote.cents / 100).toFixed(2)} ${quote.kind} ${reference}`,
+  );
+  return ok(
+    manual
+      ? "Marked refunded."
+      : `Refunded $${(quote.cents / 100).toFixed(2)}: ${reference}.`,
+  );
 }
 
 export async function submissionOverview() {

@@ -35,6 +35,7 @@ const pages = [
   { path: "/pricing", priority: 0.9 },
   { path: "/privacy-policy", priority: 0.3 },
   { path: "/terms-and-conditions", priority: 0.3 },
+  { path: "/refund-policy", priority: 0.3 },
 ];
 
 async function productPages(origin: string): Promise<MetadataRoute.Sitemap> {

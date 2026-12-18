@@ -110,8 +110,8 @@ export default function AboutPage() {
           <h2>How we keep it fair</h2>
           <ul className="info-list">
             <li>
-              Each website can only be launched once, so nobody can launch
-              someone else’s product.
+              Each website has one live launch, and only its makers can relaunch
+              it, so nobody can launch someone else’s product.
             </li>
             <li>Only signed-in people can upvote, once per product.</li>
             <li>

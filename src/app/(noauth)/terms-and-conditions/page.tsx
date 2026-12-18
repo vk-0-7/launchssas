@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { LegalPage } from "~/components/site/LegalPage";
 import { siteConfig } from "~/config/site";
 
@@ -33,7 +34,7 @@ export default function TermsAndConditions() {
       </p>
       <h2>5. Payments</h2>
       <p>
-        Paid plans are billed as described on the pricing page. Refunds are handled according to the policy shown at checkout.
+        Paid plans are billed as described on the pricing page. Refunds follow our <Link href="/refund-policy">refund policy</Link>.
       </p>
       <h2>6. Disclaimers and liability</h2>
       <p>

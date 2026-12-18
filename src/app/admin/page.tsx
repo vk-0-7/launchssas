@@ -432,7 +432,17 @@ async function Launches({
                             />
                             <ConfirmSubmit
                               tone="primary"
-                              confirm={`Refund ${money(row.total)} to ${row.user.email} through Dodo? This can’t be undone.`}
+                              confirm={
+                                (row.scheduledWeek &&
+                                row.scheduledWeek <= new Date() &&
+                                row.issue === "removed_by_admin"
+                                  ? "This launch already went live, and the refund policy doesn’t refund live launches. "
+                                  : "") +
+                                (row.plan === "Bundle"
+                                  ? "If its directory submissions have started, only the launch’s share is refunded. "
+                                  : "") +
+                                `Refund ${row.user.email} through Dodo? This can’t be undone.`
+                              }
                             >
                               Refund
                             </ConfirmSubmit>
@@ -1043,10 +1053,22 @@ async function Submissions({
     </nav>
   );
   if (filter === "refunds") {
-    const orders = await listOrderRefunds();
+    const orders = await listOrderRefunds(params.q);
     return (
       <>
-        <div className="admin-toolbar">{chips}</div>
+        <div className="admin-toolbar">
+          {chips}
+          <Search
+            tab="submissions"
+            params={{ ...params, filter }}
+            placeholder="Find any order: id, website or email"
+          />
+        </div>
+        <p className="admin-muted">
+          The refund policy: in full before submissions start, the missed share
+          once an order finishes short. Bundles refund only their directory part
+          here.
+        </p>
         <div className="admin-table-wrap">
           {orders.length ? (
             <table className="admin-table">
@@ -1055,6 +1077,8 @@ async function Submissions({
                   <th>Order</th>
                   <th>Customer</th>
                   <th>Paid</th>
+                  <th>Delivered</th>
+                  <th>Owed</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -1064,37 +1088,74 @@ async function Submissions({
                     <td>
                       {order.name}
                       <div className="admin-muted">{order.website}</div>
+                      <div className="admin-muted">{order.id}</div>
                     </td>
                     <td>{order.user.email}</td>
-                    <td>{money(order.priceCents)}</td>
                     <td>
-                      <div className="admin-actions">
-                        <form action={refundOrderAction}>
-                          <Back path={path} />
-                          <input type="hidden" name="id" value={order.id} />
-                          <ConfirmSubmit
-                            tone="danger"
-                            confirm="Refund this order in full through Dodo?"
-                          >
-                            Refund
-                          </ConfirmSubmit>
-                        </form>
-                        <form action={refundOrderAction}>
-                          <Back path={path} />
-                          <input type="hidden" name="id" value={order.id} />
-                          <input type="hidden" name="manual" value="1" />
-                          <button className="admin-button">
-                            Mark refunded
-                          </button>
-                        </form>
+                      {money(order.paidCents)}
+                      {order.bundled && (
+                        <div className="admin-muted">
+                          Directory part of a bundle
+                        </div>
+                      )}
+                      {order.refundedCents > 0 && (
+                        <div className="admin-muted">
+                          {money(order.refundedCents)} refunded
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      {order.delivered} / {order.directoryLimit}
+                      <div className="admin-muted">
+                        {order.completedAt
+                          ? "Finished"
+                          : order.started
+                            ? "In progress"
+                            : "Not started"}
                       </div>
+                    </td>
+                    <td>
+                      {order.quote.kind === "none"
+                        ? "—"
+                        : money(order.quote.cents)}
+                      <div className="admin-muted">{order.quote.why}</div>
+                    </td>
+                    <td>
+                      {order.quote.kind !== "none" && (
+                        <div className="admin-actions">
+                          <form action={refundOrderAction}>
+                            <Back path={path} />
+                            <input type="hidden" name="id" value={order.id} />
+                            <ConfirmSubmit
+                              tone="danger"
+                              confirm={`Refund ${money(order.quote.cents)} to ${order.user.email} through Dodo? This can’t be undone.`}
+                            >
+                              Refund {money(order.quote.cents)}
+                            </ConfirmSubmit>
+                          </form>
+                          <form action={refundOrderAction}>
+                            <Back path={path} />
+                            <input type="hidden" name="id" value={order.id} />
+                            <input type="hidden" name="manual" value="1" />
+                            <ConfirmSubmit
+                              confirm={`Only do this after refunding ${money(order.quote.cents)} in the Dodo dashboard. Mark it refunded?`}
+                            >
+                              Mark refunded
+                            </ConfirmSubmit>
+                          </form>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           ) : (
-            <p className="admin-empty">No orders need a refund.</p>
+            <p className="admin-empty">
+              {params.q
+                ? "No paid orders match."
+                : "No orders are owed a refund."}
+            </p>
           )}
         </div>
       </>

@@ -425,7 +425,12 @@ export function LaunchForm({
           {hint && <p>{hint}</p>}
           {total > 0 && (
             <small>
-              <Lock /> Secure checkout by Dodo Payments · One-time payment
+              <Lock /> Secure checkout by Dodo Payments · One-time payment ·
+              Full refund until your launch goes live (
+              <a href="/refund-policy" target="_blank">
+                refund policy
+              </a>
+              )
             </small>
           )}
         </section>

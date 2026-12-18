@@ -119,7 +119,7 @@ export function DirectoryPromise({
                 Submit to {growth.directoryCount} directories
                 <RiArrowRightLine aria-hidden="true" />
               </button>
-              <a href="/terms-and-conditions">Read the terms</a>
+              <a href="/refund-policy">Read the refund policy</a>
             </div>
           </div>
         </div>

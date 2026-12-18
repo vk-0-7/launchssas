@@ -183,7 +183,7 @@ export function FaqSection() {
 const footerGroups = [
   { title: "Launch", links: [{ label: "This week’s launches", href: "/" }, { label: "All products", href: "/?view=products" }, { label: "Launch your product", href: "/dashboard/product/new" }] },
   { title: "Product", links: [{ label: "Submit to directories", href: "/directories" }, { label: "Pricing", href: "/pricing" }, { label: "FAQ", href: "/pricing#faq" }, { label: "llms.txt", href: "/llms.txt" }] },
-  { title: "Legal", links: [{ label: "Privacy Policy", href: "/privacy-policy" }, { label: "Terms of Service", href: "/terms-and-conditions" }] },
+  { title: "Legal", links: [{ label: "Privacy Policy", href: "/privacy-policy" }, { label: "Terms of Service", href: "/terms-and-conditions" }, { label: "Refund Policy", href: "/refund-policy" }] },
 ];
 
 export function SiteFooter() {

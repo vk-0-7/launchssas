@@ -718,3 +718,13 @@
     font-size: 11px;
   }
 }
+.catalog-dialog .catalog-refund-note {
+  margin-top: 10px;
+  color: var(--catalog-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.catalog-dialog .catalog-refund-note a {
+  color: inherit;
+  text-decoration: underline;
+}

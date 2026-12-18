@@ -146,6 +146,7 @@ export function LaunchFooter() {
           <span>© {new Date().getFullYear()} GetLaunched</span>
           <Link href="/terms-and-conditions">Terms of Service</Link>
           <Link href="/privacy-policy">Privacy Policy</Link>
+          <Link href="/refund-policy">Refund Policy</Link>
           <a className="footer-top" href="#">
             Back to top <RiArrowUpLine aria-hidden="true" />
           </a>

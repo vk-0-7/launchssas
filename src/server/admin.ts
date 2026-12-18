@@ -8,6 +8,11 @@ import type {
   LaunchStatusPayload,
 } from "~/server/email-notifications";
 import { cancelBundledOrder } from "~/server/directory/orders";
+import {
+  BUNDLE_LAUNCH_CENTS,
+  orderProgress,
+  partialRefund,
+} from "~/server/refunds";
 import { deleteComment } from "~/server/engagement";
 import { isUniqueViolation, lockWebsite } from "~/server/publish";
 
@@ -135,7 +140,12 @@ export async function restoreLaunch(adminId: string, id: string) {
         return fail("Only launches hidden by an admin can be restored.");
       await lockWebsite(tx, launch.siteKey);
       const other = await tx.productLaunch.findFirst({
-        where: { siteKey: launch.siteKey, published: true },
+        where: {
+          siteKey: launch.siteKey,
+          published: true,
+          supersededAt: null,
+          id: { not: id },
+        },
         select: { id: true },
       });
       if (other)
@@ -174,9 +184,12 @@ export async function restoreLaunch(adminId: string, id: string) {
 }
 
 /**
- * Refunds a launch's payment in full through Dodo. Only for launches that
- * aren't live; hide a live one first. The row is claimed before calling Dodo
- * so a double click can't refund twice.
+ * Refunds a launch's payment through Dodo. Only for launches that aren't
+ * listed; hide one first. For Premium + directories, the directory part
+ * follows its own rule: once submissions have started (or part of it was
+ * already refunded) only the launch's share is returned and the order keeps
+ * going. The row is claimed before calling Dodo so a double click can't
+ * refund twice.
  */
 export async function refundLaunch(adminId: string, id: string, note: string) {
   const launch = await db.productLaunch.findUnique({
@@ -205,15 +218,16 @@ export async function refundLaunch(adminId: string, id: string, note: string) {
   if (!count)
     return fail("The launch changed meanwhile. Reload and try again.");
   try {
-    const refund = await dodo().refunds.create({
-      payment_id: launch.paymentId,
-      reason: note || "Launch could not be listed on GetLaunched.",
-    });
+    const reason = note || "Launch could not be listed on GetLaunched.";
+    const keepOrder = await bundledOrderContinues(launch.checkoutId);
+    const refund = keepOrder
+      ? await partialRefund(launch.paymentId, BUNDLE_LAUNCH_CENTS, reason)
+      : await dodo().refunds.create({ payment_id: launch.paymentId, reason });
     await db.productLaunch.update({
       where: { id },
       data: { issue: REFUNDED, refundId: refund.refund_id },
     });
-    await stopBundledOrder(launch.checkoutId);
+    if (!keepOrder) await stopBundledOrder(launch.checkoutId);
     await log(
       db,
       adminId,
@@ -234,6 +248,21 @@ export async function refundLaunch(adminId: string, id: string, note: string) {
     await log(db, adminId, "launch.refund_failed", id, message);
     return fail("Dodo refused the refund: " + message);
   }
+}
+
+/**
+ * A bundled directory order that has started, or was partly refunded, keeps
+ * its share of the payment: only the launch's share may be refunded.
+ */
+async function bundledOrderContinues(checkoutId: string | null) {
+  if (!checkoutId) return false;
+  const order = await db.directoryOrder.findUnique({
+    where: { checkoutId },
+    select: { id: true, status: true, refundedCents: true },
+  });
+  if (!order) return false;
+  if (order.status === "refunded" || order.refundedCents > 0) return true;
+  return order.status === "paid" && (await orderProgress(db, order.id)).started;
 }
 
 /** The money is already back, so a failure here must not undo the refund. */
@@ -265,7 +294,8 @@ export async function markRefunded(adminId: string, id: string, note: string) {
     where: { id },
     select: { checkoutId: true },
   });
-  await stopBundledOrder(launch?.checkoutId ?? null);
+  if (!(await bundledOrderContinues(launch?.checkoutId ?? null)))
+    await stopBundledOrder(launch?.checkoutId ?? null);
   await log(db, adminId, "launch.mark_refunded", id, note);
   await notifyMaker(db, id, { event: "refunded", note }, `refund:${id}`);
   return ok("Marked as refunded. The maker was emailed.");
@@ -483,6 +513,7 @@ export async function listLaunches(
         issue: true,
         paymentId: true,
         refundId: true,
+        scheduledWeek: true,
         createdAt: true,
         userId: true,
         _count: { select: { votes: true, comments: true } },

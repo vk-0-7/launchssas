@@ -299,7 +299,11 @@ export function AdForm({
             <ArrowRight />
           </button>
           <small>
-            <Lock size={12} /> Secure payment by Dodo Payments
+            <Lock size={12} /> Secure payment by Dodo Payments · Cancel any time
+            ·{" "}
+            <a href="/refund-policy" target="_blank">
+              Refund policy
+            </a>
           </small>
         </section>
       </form>

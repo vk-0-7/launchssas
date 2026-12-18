@@ -402,6 +402,13 @@ export function DirectoryOrderDialog({
                 : `Pay $${selectedPlan.price} and submit`}{" "}
               <ArrowRight size={16} />
             </button>
+            <p className="catalog-refund-note">
+              Full refund until we start submitting, and the missed share back
+              if we fall short.{" "}
+              <a href="/refund-policy" target="_blank">
+                Refund policy
+              </a>
+            </p>
           </form>
         )}
       </div>

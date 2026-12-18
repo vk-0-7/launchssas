@@ -96,9 +96,17 @@ export async function productFacts(ids: string[]): Promise<ProductFacts[]> {
 export const alternativesFor = cache(async (id: string) => {
   const [product] = await productFacts([id]);
   if (!product) return null;
-  const rows = await categoryRows(product.category.slug);
+  const rows = (await categoryRows(product.category.slug)).filter(
+    (row) => row.id !== id,
+  );
+  // Earlier or later launches of the same website aren't alternatives.
+  const sites = await db.productLaunch.findMany({
+    where: { id: { in: [id, ...rows.map((row) => row.id)] } },
+    select: { id: true, siteKey: true },
+  });
+  const siteOf = new Map(sites.map((row) => [row.id, row.siteKey]));
   const others = rows
-    .filter((row) => row.id !== id)
+    .filter((row) => siteOf.get(row.id) !== siteOf.get(id))
     .slice(0, MAX_ALTERNATIVES)
     .map((row) => row.id);
   return { product, alternatives: await productFacts(others) };
