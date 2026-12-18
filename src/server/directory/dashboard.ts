@@ -21,7 +21,7 @@ export async function loadDashboard(
     userId,
     NOT: { subject: { startsWith: "Forwarding check LMS-" } },
   };
-  const [setupMail, mail, mailCount, proofs] = await Promise.all([
+  const [setupMail, mail, mailCount, proofs, queueAhead] = await Promise.all([
     recentInboxMail(userId),
     db.inboundEmail.findMany({
       where: mailWhere,
@@ -46,6 +46,16 @@ export async function loadDashboard(
       },
       select: { id: true },
     }),
+    order.paidAt && order.status === "paid" && !order.completedAt
+      ? db.directoryOrder.count({
+          where: {
+            status: "paid",
+            completedAt: null,
+            paidAt: { lt: order.paidAt },
+            tasks: { some: { status: { in: ["queued", "running"] } } },
+          },
+        })
+      : 0,
   ]);
   const withProof = new Set(proofs.map((task) => task.id));
   const address = inboxAddress(inbox.token);
@@ -74,6 +84,7 @@ export async function loadDashboard(
       phone: details.phone ?? "",
       address: details.address ?? "",
     },
+    queueAhead,
     phoneWanted: order.tasks.filter((task) => task.reason === "phone_required")
       .length,
     tasks: order.tasks.map((task) => ({
@@ -83,6 +94,16 @@ export async function loadDashboard(
       account: task.access === "account",
       group: taskGroup(task.status),
       running: task.status === "running",
+      stage:
+        task.status === "running"
+          ? "running"
+          : task.status === "needs_manual"
+            ? "team"
+            : task.status === "queued"
+              ? task.attempts
+                ? "retry"
+                : "queued"
+              : null,
       needsEmail: waitsForEmail(task),
       reason:
         reasonText(waitsForEmail(task) ? "email_needed" : task.reason) ??

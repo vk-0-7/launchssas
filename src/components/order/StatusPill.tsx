@@ -21,7 +21,12 @@ export function StatusPill({ task }: { task: OrderTask }) {
     review: [RiSendPlaneLine, "Submitted, in review"] as const,
     progress: [
       task.running ? RiLoader4Line : RiTimeLine,
-      task.running ? "Submitting now" : "In progress",
+      {
+        running: "Submitting now",
+        retry: "Retrying soon",
+        team: "With our team",
+        queued: "Queued",
+      }[task.stage ?? "queued"],
     ] as const,
     failed: [RiCloseLine, "Couldn’t list"] as const,
   }[task.group];

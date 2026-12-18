@@ -229,6 +229,7 @@ export async function loadOrder(id: string, userId: string) {
           id: true,
           siteDomain: true,
           status: true,
+          attempts: true,
           reason: true,
           note: true,
           listingUrl: true,

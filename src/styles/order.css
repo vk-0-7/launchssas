@@ -1317,3 +1317,26 @@
     print-color-adjust: exact;
   }
 }
+
+/* What the worker is doing right now, above the activity list. */
+.od-now {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--raise);
+  font-size: 13.5px;
+}
+.od-now svg {
+  color: var(--soft);
+}
+.od-live[data-queued] {
+  background: var(--wait-tint);
+  color: var(--wait-ink);
+}
+.od-live[data-queued] i {
+  background: var(--wait-ink);
+  animation: none;
+}

@@ -9,6 +9,8 @@ export type OrderTask = {
   account: boolean;
   group: TaskGroup;
   running: boolean;
+  /** Where an unfinished directory is: waiting its turn, being retried, or with our team. */
+  stage: "queued" | "retry" | "running" | "team" | null;
   /** Waits for the customer to connect an email. */
   needsEmail: boolean;
   reason: string | null;
@@ -65,6 +67,8 @@ export type OrderView = {
     address: string;
   };
   phoneWanted: number;
+  /** Paid orders ahead of this one that are still being submitted. */
+  queueAhead: number;
   tasks: OrderTask[];
   inbox: InboxState;
   mailCount: number;

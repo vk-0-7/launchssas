@@ -8,10 +8,12 @@ import {
   RiAtLine,
   RiCheckLine,
   RiInboxLine,
+  RiLoader4Line,
   RiLogoutBoxRLine,
   RiPhoneLine,
   RiQuestionAnswerLine,
   RiSendPlaneLine,
+  RiTimeLine,
 } from "react-icons/ri";
 import { siteConfig } from "~/config/site";
 import { authClient } from "~/lib/auth-client";
@@ -58,6 +60,12 @@ export function OrderDashboard({ order }: { order: OrderView }) {
   const waiting =
     needEmail > 0 &&
     needEmail === tasks.filter((task) => task.group === "progress").length;
+  const current = running ? tasks.find((task) => task.running) : undefined;
+  // Nothing tried yet: the order is still waiting its turn.
+  const queued =
+    running &&
+    !waiting &&
+    tasks.every((task) => task.stage === "queued" || task.needsEmail);
   const [tab, setTab] = useState<Tab>(waiting ? "email" : "listings");
   const [signOutFailed, setSignOutFailed] = useState(false);
   const [status, setStatus] = useState<"" | TaskGroup>("");
@@ -324,11 +332,15 @@ export function OrderDashboard({ order }: { order: OrderView }) {
               <p>
                 {finished
                   ? "We’ve tried every directory in your plan. Directories now publish on their own schedule."
-                  : waiting
-                    ? `The last ${needEmail} need your email. Connect it below and we’ll finish them.`
-                    : order.status === "refunded"
-                      ? "Submissions have stopped."
-                      : "We’re submitting your product. This page updates by itself."}
+                  : queued
+                    ? order.queueAhead
+                      ? `Your order is in the queue, with ${order.queueAhead} ${order.queueAhead === 1 ? "order" : "orders"} ahead of it. We check your details first, then start submitting. This page updates by itself.`
+                      : "Your order is next in line. We check your details first, then start submitting, usually within a few minutes. This page updates by itself."
+                    : waiting
+                      ? `The last ${needEmail} need your email. Connect it below and we’ll finish them.`
+                      : order.status === "refunded"
+                        ? "Submissions have stopped."
+                        : "We’re submitting your product. This page updates by itself."}
               </p>
             </section>
             <section className="od-card od-facts">
@@ -337,15 +349,19 @@ export function OrderDashboard({ order }: { order: OrderView }) {
                   {finished ? "Time taken" : "Time running"}
                   <span
                     className="od-pill"
-                    data-tone={finished ? "live" : waiting ? "wait" : "review"}
+                    data-tone={
+                      finished ? "live" : waiting || queued ? "wait" : "review"
+                    }
                   >
                     {finished
                       ? "Done"
                       : waiting
                         ? "Waiting for you"
-                        : paid
-                          ? "Submitting"
-                          : "Stopped"}
+                        : queued
+                          ? "Queued"
+                          : paid
+                            ? "Submitting"
+                            : "Stopped"}
                   </span>
                 </p>
                 <strong>
@@ -522,13 +538,30 @@ export function OrderDashboard({ order }: { order: OrderView }) {
               <div className="od-activity-head">
                 <h2 id="od-activity-title">Latest activity</h2>
                 {paid && !finished && (
-                  <span className="od-live">
+                  <span className="od-live" data-queued={queued || undefined}>
                     <i aria-hidden="true" />
-                    Live
+                    {queued ? "Queued" : "Live"}
                   </span>
                 )}
               </div>
-              {!activity.length && (
+              {current ? (
+                <p className="od-now" role="status">
+                  <RiLoader4Line aria-hidden="true" />
+                  <span>
+                    Working on <b>{current.site}</b> now
+                  </span>
+                </p>
+              ) : queued ? (
+                <p className="od-now" role="status">
+                  <RiTimeLine aria-hidden="true" />
+                  <span>
+                    {order.queueAhead
+                      ? `In the queue, ${order.queueAhead} ${order.queueAhead === 1 ? "order" : "orders"} ahead`
+                      : "Next in line, starting soon"}
+                  </span>
+                </p>
+              ) : null}
+              {!activity.length && !queued && (
                 <p className="od-muted">
                   Submissions show up here as they happen.
                 </p>
