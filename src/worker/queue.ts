@@ -24,17 +24,19 @@ const MANUAL_REASONS = new Set(["human_check", "oauth_only", "phone_required"]);
  * until the customer connects their email; open forms don't, as long as we
  * have an inbox address to give as the contact.
  */
+// Times are stored as UTC without a zone, so the database clock is read as
+// UTC too: otherwise a database in another time zone runs retries early.
 export async function claimTask() {
   const hasInbox = !!inboundDomain();
   const rows = await db.$queryRaw<{ id: string }[]>`
     UPDATE "lms_directory_task" t
-    SET "status" = 'running', "claimedAt" = now(), "attempts" = t."attempts" + 1, "updatedAt" = now()
+    SET "status" = 'running', "claimedAt" = (now() AT TIME ZONE 'utc'), "attempts" = t."attempts" + 1, "updatedAt" = (now() AT TIME ZONE 'utc')
     WHERE t."id" = (
       SELECT t2."id" FROM "lms_directory_task" t2
       JOIN "lms_directory_order" o ON o."id" = t2."orderId" AND o."status" = 'paid'
       JOIN "lms_submission_site" s ON s."domain" = t2."siteDomain" AND s."mode" = 'auto'
       LEFT JOIN "lms_listing_inbox" i ON i."userId" = o."userId"
-      WHERE t2."status" = 'queued' AND t2."runAfter" <= now()
+      WHERE t2."status" = 'queued' AND t2."runAfter" <= (now() AT TIME ZONE 'utc')
         AND (
           i."status" = 'verified'
           OR (${hasInbox} AND s."access" = 'open' AND t2."reason" IS DISTINCT FROM 'email_needed')
@@ -182,11 +184,11 @@ export async function sweep(now = new Date()) {
     data: { status: "queued", claimedAt: null },
   });
   const manual = await db.$executeRaw`
-    UPDATE "lms_directory_task" t SET "status" = 'needs_manual', "reason" = COALESCE(s."reason", 'manual'), "updatedAt" = now()
+    UPDATE "lms_directory_task" t SET "status" = 'needs_manual', "reason" = COALESCE(s."reason", 'manual'), "updatedAt" = (now() AT TIME ZONE 'utc')
     FROM "lms_submission_site" s
     WHERE s."domain" = t."siteDomain" AND s."mode" = 'manual' AND t."status" = 'queued'`;
   const off = await db.$queryRaw<{ orderId: string }[]>`
-    UPDATE "lms_directory_task" t SET "status" = 'skipped', "reason" = COALESCE(s."reason", 'skipped'), "updatedAt" = now()
+    UPDATE "lms_directory_task" t SET "status" = 'skipped', "reason" = COALESCE(s."reason", 'skipped'), "updatedAt" = (now() AT TIME ZONE 'utc')
     FROM "lms_submission_site" s
     WHERE s."domain" = t."siteDomain" AND s."mode" = 'off' AND t."status" IN ('queued', 'needs_manual')
     RETURNING t."orderId"`;
