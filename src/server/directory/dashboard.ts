@@ -108,8 +108,10 @@ export async function loadDashboard(
               : null,
       needsEmail: waitsForEmail(task),
       reason:
-        reasonText(waitsForEmail(task) ? "email_needed" : task.reason) ??
-        task.note,
+        task.status === "needs_manual" && task.reason === "human_check"
+          ? "Our team is passing a human check on this directory by hand."
+          : (reasonText(waitsForEmail(task) ? "email_needed" : task.reason) ??
+            task.note),
       listingUrl: task.listingUrl,
       proof: withProof.has(task.id),
       checked: !!task.checkedAt,

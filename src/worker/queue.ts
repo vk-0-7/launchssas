@@ -10,6 +10,16 @@ import type { AgentResult } from "./agent";
 const MINUTE = 60 * 1000;
 export const MAX_ATTEMPTS = 3;
 /**
+ * A directory behind a CAPTCHA waits this long for a person to clear it with
+ * the assist worker (pnpm worker:assist) before it's swapped for another.
+ * While it waits, its runAfter is that deadline.
+ */
+export const ASSIST_WINDOW = 48 * 60 * MINUTE;
+/** An assist run that stopped reporting for this long went away. */
+const ASSIST_STALE = 60 * MINUTE;
+/** The reason a running task carries while the assist worker has it. */
+export const ASSIST = "assist";
+/**
  * Reasons the directory won't list this product now: it's swapped for the
  * next directory in the order and moves toward the back of the list.
  */
@@ -19,7 +29,6 @@ const SWAP_REASONS = new Set([
   "no_form",
   "offline",
   "declined",
-  "human_check",
   "oauth_only",
   "phone_required",
 ]);
@@ -59,6 +68,58 @@ export async function claimTask() {
   return rows[0]?.id ?? null;
 }
 
+/**
+ * Claims the next directory waiting for a person to pass its human check,
+ * for the assist worker: paid order, an automatic site, still inside its
+ * window, and no other task running on the same directory. Its attempts are
+ * left alone: a person is at the keyboard.
+ */
+export async function claimAssistTask(
+  orderId: string | null = null,
+  skip: string[] = [],
+) {
+  const hasInbox = !!inboundDomain();
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    UPDATE "lms_directory_task" t
+    SET "status" = 'running', "reason" = ${ASSIST}, "claimedAt" = (now() AT TIME ZONE 'utc'), "updatedAt" = (now() AT TIME ZONE 'utc')
+    WHERE t."id" = (
+      SELECT t2."id" FROM "lms_directory_task" t2
+      JOIN "lms_directory_order" o ON o."id" = t2."orderId" AND o."status" = 'paid'
+      JOIN "lms_submission_site" s ON s."domain" = t2."siteDomain" AND s."mode" = 'auto'
+      LEFT JOIN "lms_listing_inbox" i ON i."userId" = o."userId"
+      WHERE t2."status" = 'needs_manual' AND t2."reason" = 'human_check'
+        AND t2."runAfter" > (now() AT TIME ZONE 'utc')
+        AND (${orderId}::text IS NULL OR t2."orderId" = ${orderId})
+        AND NOT (t2."id" = ANY(${skip}::text[]))
+        AND (
+          i."status" = 'verified'
+          OR (${hasInbox} AND s."access" = 'open')
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM "lms_directory_task" r
+          WHERE r."siteDomain" = t2."siteDomain" AND r."status" = 'running'
+        )
+      ORDER BY t2."runAfter", t2."id"
+      FOR UPDATE OF t2 SKIP LOCKED
+      LIMIT 1
+    )
+    RETURNING t."id"`;
+  return rows[0]?.id ?? null;
+}
+
+/** How many directories wait for a person, for the assist worker's summary. */
+export async function assistBacklog(orderId: string | null = null) {
+  return db.directoryTask.count({
+    where: {
+      status: "needs_manual",
+      reason: "human_check",
+      runAfter: { gt: new Date() },
+      order: { status: "paid" },
+      ...(orderId ? { orderId } : {}),
+    },
+  });
+}
+
 export async function loadJob(taskId: string) {
   const task = await db.directoryTask.findUniqueOrThrow({
     where: { id: taskId },
@@ -76,18 +137,26 @@ export async function loadJob(taskId: string) {
   return { task, order: task.order, site, email, emailConnected };
 }
 
-/** Saves what the agent did and moves the task (and order) along. */
+/**
+ * Saves what the agent did and moves the task (and order) along. `assist`:
+ * the run came from the assist worker, where a person passes human checks.
+ */
 export async function recordResult(
   taskId: string,
   attempts: number,
   result: AgentResult,
   now = new Date(),
+  { assist = false } = {},
 ) {
   const { outcome } = result;
   const task = await db.directoryTask.findUniqueOrThrow({
     where: { id: taskId },
     select: { orderId: true, siteDomain: true },
   });
+  const waitForPerson = {
+    status: "needs_manual",
+    reason: "human_check",
+  } as const;
   let data: Parameters<typeof db.directoryTask.update>[0]["data"];
   let worked = false;
   let replace: string | null = null;
@@ -108,12 +177,26 @@ export async function recordResult(
       liveAt: live ? now : null,
     };
     worked = true;
+  } else if (outcome.kind === "give_up" && outcome.reason === "human_check") {
+    // A CAPTCHA: wait for a person with the assist worker. A run that came
+    // from there (skipped, or still blocked) keeps the deadline it had.
+    data = assist
+      ? waitForPerson
+      : {
+          ...waitForPerson,
+          runAfter: new Date(now.getTime() + ASSIST_WINDOW),
+        };
   } else if (outcome.kind === "give_up" && SWAP_REASONS.has(outcome.reason)) {
     data = { status: "failed", reason: outcome.reason };
     replace = outcome.reason;
   } else if (outcome.kind === "give_up" && outcome.reason === "email_needed") {
     // Waits in the queue until the customer connects their email.
     data = { status: "queued", reason: "email_needed" };
+  } else if (assist) {
+    // Anything else in an assist run (an error, an email that didn't come):
+    // back to the people's list until its deadline, not to the server
+    // worker, which can't get past the check.
+    data = waitForPerson;
   } else if (outcome.kind === "error" && outcome.service) {
     // Our AI provider was down: try again later without using up an attempt.
     data = {
@@ -179,22 +262,48 @@ async function replaceDirectory(
  */
 export async function sweep(now = new Date()) {
   const staleBefore = new Date(now.getTime() - 20 * MINUTE);
+  // Runs of the server worker; assist runs are handled below. (A plain
+  // `not: ASSIST` would also skip tasks without a reason.)
+  const serverRun = {
+    OR: [{ reason: null }, { reason: { not: ASSIST } }],
+  };
   // A task that keeps killing the worker is swapped for another directory.
   for (const task of await db.directoryTask.findMany({
     where: {
       status: "running",
       claimedAt: { lt: staleBefore },
       attempts: { gte: MAX_ATTEMPTS },
+      ...serverRun,
     },
     select: { id: true, siteDomain: true },
   }))
     await replaceDirectory(task.id, task.siteDomain, "agent_failed");
   const stale = await db.directoryTask.updateMany({
-    where: { status: "running", claimedAt: { lt: staleBefore } },
+    where: { status: "running", claimedAt: { lt: staleBefore }, ...serverRun },
     data: { status: "queued", claimedAt: null },
   });
-  // Nothing waits for a person: directories that would (older tasks, or a
-  // site an admin moved to manual or off) are swapped for new ones.
+  // An assist run whose computer went away goes back on the people's list.
+  const staleAssist = await db.directoryTask.updateMany({
+    where: {
+      status: "running",
+      reason: ASSIST,
+      claimedAt: { lt: new Date(now.getTime() - ASSIST_STALE) },
+    },
+    data: { status: "needs_manual", reason: "human_check", claimedAt: null },
+  });
+  // Nobody cleared the CAPTCHA in time: swap it like any failure.
+  const expired = await db.directoryTask.findMany({
+    where: {
+      status: "needs_manual",
+      reason: "human_check",
+      runAfter: { lte: now },
+    },
+    select: { id: true, siteDomain: true, orderId: true },
+  });
+  for (const task of expired)
+    await replaceDirectory(task.id, task.siteDomain, "human_check");
+  // Only CAPTCHAs wait for a person (above). Other directories that would
+  // (older tasks, or a site an admin moved to manual or off) are swapped.
   const swap = await db.$queryRaw<
     {
       id: string;
@@ -204,18 +313,26 @@ export async function sweep(now = new Date()) {
       manual: boolean;
     }[]
   >`
-    SELECT t."id", t."siteDomain", t."orderId", t."status" = 'needs_manual' AS "manual",
+    SELECT t."id", t."siteDomain", t."orderId",
+      (t."status" = 'needs_manual' AND s."mode" = 'auto') AS "manual",
       COALESCE(CASE WHEN t."status" = 'needs_manual' THEN t."reason" END, s."reason", 'manual') AS "reason"
     FROM "lms_directory_task" t
     JOIN "lms_submission_site" s ON s."domain" = t."siteDomain"
-    WHERE t."status" = 'needs_manual'
-      OR (t."status" = 'queued' AND s."mode" <> 'auto')`;
+    WHERE (t."status" = 'needs_manual' AND t."reason" IS DISTINCT FROM 'human_check')
+      OR (t."status" IN ('queued', 'needs_manual') AND s."mode" <> 'auto')`;
   for (const task of swap)
     // An admin switching a site off isn't the site failing.
     await replaceDirectory(task.id, task.siteDomain, task.reason, task.manual);
-  for (const orderId of new Set(swap.map((row) => row.orderId)))
+  for (const orderId of new Set(
+    [...swap, ...expired].map((row) => row.orderId),
+  ))
     await completeOrderIfDone(db, orderId);
-  return { stale: stale.count, replaced: swap.length };
+  return {
+    stale: stale.count,
+    staleAssist: staleAssist.count,
+    expired: expired.length,
+    replaced: swap.length,
+  };
 }
 
 /**

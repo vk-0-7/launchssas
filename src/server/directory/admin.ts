@@ -57,6 +57,7 @@ export async function listSubmissionTasks(
         attempts: true,
         log: true,
         proof: true,
+        runAfter: true,
         updatedAt: true,
         order: {
           select: {

@@ -16,7 +16,7 @@ import { directoryMail } from "~/server/directory/inbox";
 import { newPassword, open, seal } from "~/server/directory/secret-box";
 import { syncSubmissionSites, trackedUrl } from "~/server/directory/sites";
 import { extractProduct } from "~/server/product-ai";
-import { runAgent } from "./agent";
+import { runAgent, type HumanHelp } from "./agent";
 import { openAIModel } from "./openai";
 import {
   checkLiveListings,
@@ -96,7 +96,15 @@ async function orderPricing(order: {
   return pricing;
 }
 
-export async function runTask(browser: Browser, taskId: string) {
+/**
+ * Runs one directory for a claimed task and records the result. `assist`:
+ * the assist worker's hook, when a person passes human checks.
+ */
+export async function runTask(
+  browser: Browser,
+  taskId: string,
+  { assist }: { assist?: HumanHelp } = {},
+) {
   const { task, order, site, email, emailConnected } = await loadJob(taskId);
   const details = order.details as Record<string, string>;
   const pricing = await orderPricing(order);
@@ -143,6 +151,7 @@ export async function runTask(browser: Browser, taskId: string) {
           screenshot: await pngFile(dir, "screenshot", order.screenshot, 1400),
         },
         readMail: () => directoryMail(order.userId, site.domain, since),
+        assist,
       },
       openAIModel({
         apiKey: process.env.OPENAI_API_KEY!,
@@ -156,7 +165,9 @@ export async function runTask(browser: Browser, taskId: string) {
     // would submit the product twice.
     for (let tries = 1; ; tries++) {
       try {
-        await recordResult(taskId, task.attempts, result);
+        await recordResult(taskId, task.attempts, result, new Date(), {
+          assist: !!assist,
+        });
         break;
       } catch (error) {
         if (tries >= 5) throw error;

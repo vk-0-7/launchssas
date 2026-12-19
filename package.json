@@ -21,7 +21,8 @@
     "start": "next start",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "worker": "tsx --tsconfig tsconfig.json src/worker/main.ts"
+    "worker": "tsx --tsconfig tsconfig.json src/worker/main.ts",
+    "worker:assist": "tsx --env-file=.env.local --tsconfig tsconfig.json src/worker/assist.ts"
   },
   "dependencies": {
     "@aws-sdk/client-sesv2": "3.1089.0",

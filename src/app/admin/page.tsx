@@ -1361,6 +1361,14 @@ async function Submissions({
           placeholder="Product, website or directory"
         />
       </div>
+      {filter === "needs_manual" && (
+        <p className="admin-muted">
+          Directories behind a CAPTCHA wait here for 48 hours. To clear them,
+          run <code>pnpm worker:assist</code> on your computer: it opens Chrome,
+          fills each form and stops for you at every check. You can also finish
+          one by hand below.
+        </p>
+      )}
       <div className="admin-table-wrap">
         {rows.length ? (
           <table className="admin-table">
@@ -1461,6 +1469,13 @@ async function Submissions({
                         {TASK_LABELS[row.status] ?? row.status}
                       </span>
                       {row.reason && <div>{row.reason}</div>}
+                      {row.status === "needs_manual" &&
+                        row.reason === "human_check" && (
+                          <div className="admin-muted">
+                            Swapped for another directory if not cleared by{" "}
+                            {when(row.runAfter)}
+                          </div>
+                        )}
                       {row.listingUrl && (
                         <div>
                           <a

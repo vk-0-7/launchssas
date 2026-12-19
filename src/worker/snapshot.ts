@@ -182,12 +182,14 @@ export async function snapshot(page: Page): Promise<Snapshot> {
   return data;
 }
 
-export function describe(snap: Snapshot) {
+/** `humanNote` replaces the human-check warning (e.g. a person passed it). */
+export function describe(snap: Snapshot, humanNote?: string) {
   return [
     `URL: ${snap.url}`,
     `Title: ${snap.title}`,
     snap.humanCheck
-      ? "HUMAN CHECK VISIBLE: a CAPTCHA or bot challenge is on this page. Do not try to solve it; call give_up with reason human_check."
+      ? (humanNote ??
+        "HUMAN CHECK VISIBLE: a CAPTCHA or bot challenge is on this page. Do not try to solve it; call give_up with reason human_check.")
       : "",
     "Elements:",
     ...snap.elements,

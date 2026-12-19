@@ -419,6 +419,69 @@ describe.skipIf(!run)("submission agent in a browser", () => {
     expect(listings.slice(before)).toEqual([{ category: "Developer tools" }]);
   }, 60_000);
 
+  it("hands a CAPTCHA to the person at the keyboard and carries on", async () => {
+    captchaOnSubmit = true;
+    const d = await deps();
+    const asked: string[] = [];
+    d.assist = (_page, kind) => (asked.push(kind), Promise.resolve("cleared"));
+    const views: string[] = [];
+    const before = listings.length;
+    const result = await runAgent(
+      d,
+      scriptedModel([
+        () => ["goto", { url: base + "/verify?t=ok" }],
+        (v) => (
+          views.push(v),
+          ["fill", { id: idOf(v, /"Tool name/), text: "Acme" }]
+        ),
+        () => ["look", { seconds: 0 }],
+        (v) => [
+          "fill",
+          { id: idOf(v, /input:url "Website/), text: "https://acme.example/" },
+        ],
+        () => ["look", { seconds: 0 }],
+        (v) => ["click", { id: idOf(v, /input:checkbox/) }],
+        (v) => ["click", { id: idOf(v, /button "Submit tool"/) }],
+        (v) => (
+          views.push(v),
+          ["finish", { outcome: "submitted", listing_url: null, note: "" }]
+        ),
+      ]),
+    );
+    await d.context.close();
+    captchaOnSubmit = false;
+    // Asked once: the solved widget stays on the page, and that's fine.
+    expect(asked).toEqual(["widget"]);
+    expect(views[0]).toContain("A person passed the human check");
+    expect(views[0]).not.toContain("call give_up with reason human_check");
+    expect(views[1]).toContain("/tool/acme");
+    expect(result.outcome).toMatchObject({ kind: "submitted" });
+    expect(listings.slice(before)).toMatchObject([{ name: "Acme" }]);
+    expect(result.log.join("\n")).toContain("person: cleared");
+  }, 60_000);
+
+  it("asks the person when the model meets a check, and stops if they skip", async () => {
+    const d = await deps();
+    const asked: string[] = [];
+    d.assist = (_page, kind, note) => (
+      asked.push(kind + ": " + note),
+      Promise.resolve("skip")
+    );
+    const result = await runAgent(
+      d,
+      scriptedModel([
+        () => ["goto", { url: base + "/" }],
+        () => ["give_up", { reason: "human_check", note: "What is 2 + 1?" }],
+      ]),
+    );
+    await d.context.close();
+    expect(asked).toEqual(["asked: What is 2 + 1?"]);
+    expect(result.outcome).toMatchObject({
+      kind: "give_up",
+      reason: "human_check",
+    });
+  }, 60_000);
+
   it("stops for a human check instead of trying to pass it", async () => {
     captchaOnSubmit = true;
     const d = await deps();
