@@ -1,3 +1,4 @@
+import { discardProof, storeProof } from "~/server/storage";
 import { db } from "~/server/db";
 import {
   ensureInbox,
@@ -216,8 +217,11 @@ export async function recordResult(
   const { outcome } = result;
   const task = await db.directoryTask.findUniqueOrThrow({
     where: { id: taskId },
-    select: { orderId: true, siteDomain: true },
+    select: { orderId: true, siteDomain: true, proof: true },
   });
+  // The screenshot goes to R2; the row keeps a reference (or, without R2,
+  // the image itself).
+  const proof = await storeProof(task.orderId, taskId, result.proof);
   const waitForPerson = {
     status: "needs_manual",
     reason: "human_check",
@@ -285,7 +289,7 @@ export async function recordResult(
     data: {
       ...data,
       claimedAt: null,
-      proof: result.proof,
+      proof,
       log: [
         ...result.log,
         outcome.kind === "error"
@@ -294,6 +298,7 @@ export async function recordResult(
       ].slice(-80),
     },
   });
+  if (task.proof !== proof) await discardProof(task.proof);
   if (worked)
     await db.submissionSite.update({
       where: { domain: task.siteDomain },

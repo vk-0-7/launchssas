@@ -1,3 +1,4 @@
+import { readProof } from "~/server/storage";
 import type { Prisma } from "@prisma/client";
 import { db } from "~/server/db";
 import { log, PAGE_SIZE, type ActionResult } from "~/server/admin";
@@ -92,6 +93,8 @@ export async function listSubmissionTasks(
     total,
     rows: rows.map((row) => ({
       ...row,
+      // Shown through /api/admin/proof/<id>, not inlined in the page.
+      proof: row.proof !== null,
       site: siteBy.get(row.siteDomain) ?? null,
       listingEmail:
         inboxBy.get(row.order.userId)?.status === "verified"
@@ -99,6 +102,16 @@ export async function listSubmissionTasks(
           : null,
     })),
   };
+}
+
+/** Any task's screenshot as JPEG bytes (the admin sees every status). */
+export async function loadAdminProof(taskId: string) {
+  if (!/^[a-z0-9]{1,40}$/i.test(taskId)) return null;
+  const task = await db.directoryTask.findUnique({
+    where: { id: taskId },
+    select: { proof: true },
+  });
+  return readProof(task?.proof);
 }
 
 export type TaskAction = "submitted" | "live" | "failed" | "retry" | "skip";

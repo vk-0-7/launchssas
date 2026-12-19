@@ -81,7 +81,8 @@ A paid service offering 100 submissions for $49 or 300 submissions for $99, sele
    - Set `INBOUND_EMAIL_DOMAIN` and `SES_INBOUND_TOPIC_ARN` on the web app, and `INBOUND_EMAIL_DOMAIN` on the worker too: without it nothing is submitted until the customer connects an email.
    - SNS notifications carry mail up to 150 KB, which is plenty for verification emails.
 3. **Secrets:** optionally set `DIRECTORY_SECRET_KEY` (otherwise `AUTH_SECRET` encrypts directory logins). The web app and worker must use the same value.
-4. **Worker:** run it on any always-on server with the web app's environment plus `OPENAI_API_KEY` (and optionally `OPENAI_AGENT_MODEL`, `WORKER_CONCURRENCY`):
+4. **Proof screenshots (Cloudflare R2):** create a private bucket and an R2 API token with Object Read & Write on it, and set `R2_ACCOUNT_ID`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` on both the web app and the worker. The worker saves the screenshot after each run to `proofs/<order>/<task>/<hash>.jpg` and the row keeps `r2:<key>`; the bucket stays private and customers and admins see screenshots through signed-in routes. A newer run's screenshot replaces (and deletes) the older one, and deleting an account deletes its order's screenshots. Without R2, or if an upload fails, the screenshot stays in the database as before. `pnpm storage:move-proofs` moves screenshots still held in the database (`--dry-run` to count, `--vacuum` to give the space back afterwards); run it once the site and worker have the R2 settings.
+5. **Worker:** run it on any always-on server with the web app's environment plus `OPENAI_API_KEY` (and optionally `OPENAI_AGENT_MODEL`, `WORKER_CONCURRENCY`):
 
    ```bash
    docker build -f worker.Dockerfile -t getlaunched-worker .

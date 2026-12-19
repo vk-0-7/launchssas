@@ -1508,7 +1508,8 @@ async function Submissions({
                           <summary>Screenshot</summary>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={row.proof}
+                            src={`/api/admin/proof/${row.id}`}
+                            loading="lazy"
                             alt="The page after the agent's last step"
                             className="admin-proof"
                           />

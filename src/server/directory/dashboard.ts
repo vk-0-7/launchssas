@@ -1,3 +1,4 @@
+import { readProof } from "~/server/storage";
 import { reasonText } from "~/config/directory-reasons";
 import { classifyMail } from "~/lib/directory-mail";
 import type { OrderView } from "~/lib/order-view";
@@ -182,6 +183,5 @@ export async function loadProof(
     },
     select: { proof: true },
   });
-  const data = /^data:image\/jpeg;base64,(.+)$/.exec(task?.proof ?? "")?.[1];
-  return data ? Buffer.from(data, "base64") : null;
+  return readProof(task?.proof);
 }

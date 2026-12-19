@@ -1,3 +1,4 @@
+import { deleteOrderProofs } from "~/server/storage";
 import sharp from "sharp";
 import type { MakerProfileInput } from "~/lib/maker-profile";
 import { db } from "~/server/db";
@@ -138,6 +139,10 @@ export async function deleteAccount(
       return "ad_cancel_failed";
     }
   }
+  const orders = await db.directoryOrder.findMany({
+    where: { userId },
+    select: { id: true },
+  });
   await db.$transaction(
     async (tx) => {
       const user = await tx.user.findUnique({
@@ -181,5 +186,11 @@ export async function deleteAccount(
     },
     { timeout: 30_000 },
   );
+  // Proof screenshots live in R2, outside the database cascade.
+  try {
+    await deleteOrderProofs(orders.map((order) => order.id));
+  } catch (error) {
+    console.error("Couldn’t delete proof screenshots from R2", error);
+  }
   return "deleted";
 }
