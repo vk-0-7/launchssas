@@ -89,11 +89,7 @@ export function LaunchHeader() {
       </div>
       <Link
         className="new-launch"
-        href={
-          session?.user
-            ? "/dashboard/product/new"
-            : "/sign-in?returnTo=%2Fdashboard%2Fproduct%2Fnew"
-        }
+        href="/dashboard/product/new"
         prefetch={false}
       >
         {action}

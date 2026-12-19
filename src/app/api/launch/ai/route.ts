@@ -5,10 +5,22 @@ import { websiteURL } from "~/lib/launch";
 import { allow } from "~/server/rate-limit";
 
 const MINUTE = 60 * 1000;
+
+/** First hop of x-forwarded-for, as set by the hosting proxy. */
+function clientIp(request: Request) {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    request.headers.get("x-real-ip") ??
+    "unknown"
+  );
+}
+
 export async function POST(req: Request) {
   const user = (await auth.api.getSession({ headers: req.headers }))?.user;
-  if (!user)
-    return Response.json({ error: "Sign in to use AI." }, { status: 401 });
+  // Guests fill the form before signing in, so they get AI too, with a
+  // smaller allowance counted per IP.
+  const who = user ? user.id : "ip:" + clientIp(req);
+  const [burst, daily] = user ? [6, 60] : [3, 10];
   const key = process.env.OPENAI_API_KEY;
   if (!key)
     return Response.json(
@@ -30,12 +42,12 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   // Each request costs an OpenAI call: a short burst limit and a daily cap.
-  if (!(await allow(`ai-burst:${user.id}`, 6, MINUTE)))
+  if (!(await allow(`ai-burst:${who}`, burst, MINUTE)))
     return Response.json(
       { error: "Please wait a minute and try again." },
       { status: 429 },
     );
-  if (!(await allow(`ai-day:${user.id}`, 60, 24 * 60 * MINUTE)))
+  if (!(await allow(`ai-day:${who}`, daily, 24 * 60 * MINUTE)))
     return Response.json(
       {
         error:

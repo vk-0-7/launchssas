@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Globe,
@@ -45,11 +45,61 @@ const comparisons = [
   ["Directory submissions", "—", "—", `${bundledDirectories} directories`],
 ];
 const initial = { name: "", tagline: "", website: "" };
+const SIGN_IN = "/sign-in?returnTo=%2Fdashboard%2Fproduct%2Fnew";
+
+/**
+ * A guest fills the form first and signs in when they press launch. Their
+ * draft waits here meanwhile; back on the form, signed in, it is restored and
+ * submitted for them.
+ */
+const DRAFT_KEY = "getlaunched-launch-draft";
+const DRAFT_TTL = 24 * 60 * 60 * 1000;
+type Draft = {
+  values: typeof initial;
+  details: LaunchDetails;
+  logo: string[];
+  gallery: string[];
+  plan: LaunchPlan;
+  week: string;
+  savedAt: number;
+};
+function saveDraft(draft: Omit<Draft, "savedAt">) {
+  // Images are data URLs; if the screenshots don't fit in storage, keep the
+  // rest and let the maker add them again.
+  for (const gallery of [draft.gallery, []])
+    try {
+      localStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({ ...draft, gallery, savedAt: Date.now() }),
+      );
+      return;
+    } catch {}
+}
+function takeDraft(): Draft | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const draft = JSON.parse(raw) as Draft;
+    if (Date.now() - draft.savedAt > DRAFT_TTL) {
+      localStorage.removeItem(DRAFT_KEY);
+      return null;
+    }
+    return LAUNCH_PLAN_IDS.includes(draft.plan) ? draft : null;
+  } catch {
+    return null;
+  }
+}
+function dropDraft() {
+  try {
+    localStorage.removeItem(DRAFT_KEY);
+  } catch {}
+}
+
 export function LaunchForm({
-  preview,
+  signedIn,
   initialPlan,
 }: {
-  preview: boolean;
+  signedIn: boolean;
   initialPlan: LaunchPlan;
 }) {
   const [values, setValues] = useState(initial);
@@ -63,6 +113,21 @@ export function LaunchForm({
   const [ai, setAI] = useState("");
   const [mediaNotice, setMediaNotice] = useState("");
   const [sending, setSending] = useState(false);
+  const [resume, setResume] = useState(false);
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const draft = takeDraft();
+    if (!draft) return;
+    setValues({ ...initial, ...draft.values });
+    setDetails({ ...emptyDetails, ...draft.details });
+    setLogo(draft.logo);
+    setGallery(draft.gallery);
+    setPlan(draft.plan);
+    setWeek(draft.week);
+    if (signedIn) setResume(true);
+  }, [signedIn]);
   const { name, tagline, website } = values;
   const { name: planName, cents: total } = LAUNCH_PLANS[plan];
   const missing = [
@@ -168,8 +233,10 @@ export function LaunchForm({
       return setError("Enter a valid website URL.");
     const problem = detailsError(details);
     if (problem) return setError(problem);
-    if (preview) {
-      setError("This is a preview. Sign in to submit a product.");
+    const draft = { values, details, logo, gallery, plan, week };
+    if (!signedIn) {
+      saveDraft(draft);
+      window.location.assign(SIGN_IN);
       return;
     }
     setSending(true);
@@ -190,13 +257,13 @@ export function LaunchForm({
         }),
       });
       if (res.status === 401) {
-        window.location.assign(
-          "/sign-in?returnTo=%2Fdashboard%2Fproduct%2Fnew",
-        );
+        saveDraft(draft);
+        window.location.assign(SIGN_IN);
         return;
       }
       const result = await res.json();
       if (!res.ok) throw new Error(result.error);
+      dropDraft();
       trackEvent("Launch submitted", { plan });
       window.location.assign(result.url);
     } catch (e) {
@@ -206,6 +273,16 @@ export function LaunchForm({
       setSending(false);
     }
   }
+  // Back from signing in: the restored draft is in state now, so send it.
+  const send = useRef(submit);
+  useEffect(() => {
+    send.current = submit;
+  });
+  useEffect(() => {
+    if (!resume) return;
+    setResume(false);
+    void send.current();
+  }, [resume]);
   const media = { busy: busy || !!ai, setBusy, error: setError };
   const buttonDisabled = busy || sending || !!ai;
   return (
@@ -456,15 +533,11 @@ export function LaunchForm({
             </strong>
             {total > 0 ? " one-time" : ""}
             <small>
-              {preview ? (
-                <a href="/sign-in?returnTo=%2Fdashboard%2Fproduct%2Fnew">
-                  Preview · Sign in to publish
-                </a>
-              ) : total ? (
-                "One payment. No subscription."
-              ) : (
-                "Standard listing · No payment required"
-              )}
+              {!signedIn
+                ? "You’ll sign in when you launch"
+                : total
+                  ? "One payment. No subscription."
+                  : "Standard listing · No payment required"}
             </small>
           </div>
           <button disabled={buttonDisabled}>

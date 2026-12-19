@@ -102,9 +102,22 @@ it("handles provider quota errors", async () => {
   mocks.fetch.mockResolvedValue(new Response("", { status: 429 }));
   expect((await POST(request())).status).toBe(429);
 });
-it("rejects unauthenticated requests", async () => {
+it("lets guests fill the form, with a smaller allowance per IP", async () => {
   mocks.session.mockResolvedValue(null);
-  expect((await POST(request())).status).toBe(401);
+  mocks.fetch.mockResolvedValue(Response.json(response()));
+  const req = request();
+  req.headers.set("x-forwarded-for", "203.0.113.9, 10.0.0.1");
+  expect((await POST(req)).status).toBe(200);
+  expect(mocks.allow).toHaveBeenCalledWith(
+    "ai-burst:ip:203.0.113.9",
+    3,
+    60 * 1000,
+  );
+  expect(mocks.allow).toHaveBeenCalledWith(
+    "ai-day:ip:203.0.113.9",
+    10,
+    24 * 60 * 60 * 1000,
+  );
 });
 it("rejects incomplete model responses", async () => {
   mocks.fetch.mockResolvedValue(
