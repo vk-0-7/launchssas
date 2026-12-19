@@ -92,6 +92,20 @@ describe.skipIf(!run)("submission agent in a browser", () => {
         });
         return send("<p>Check your email to confirm your account.</p>");
       }
+      if (url.pathname === "/picker" && req.method === "GET")
+        return send(`<form method="post">
+          <div role="combobox" aria-haspopup="listbox" aria-label="Category" id="cat" onclick="document.getElementById('list').style.display='block'">Pick a category</div>
+          <input type="hidden" name="category" id="value">
+          <div id="list" role="listbox" style="display:none">
+            ${["Marketing", "Developer tools", "Design"].map((o) => `<div role="option" onclick="document.getElementById('value').value='${o}';document.getElementById('cat').textContent='${o}';document.getElementById('list').style.display='none'">${o}</div>`).join("")}
+          </div>
+          <div style="position:fixed;inset:auto 0 0 0;height:40px;background:#fff">Cookie banner</div>
+          <button style="margin-top:2000px">Save</button></form>`);
+      if (url.pathname === "/picker") {
+        const form = await body();
+        listings.push({ category: field(form, "category") });
+        return send("<p>Saved</p>");
+      }
       if (url.pathname === "/verify")
         return redirect("/submit", {
           "Set-Cookie": "session=verified; Path=/",
@@ -220,6 +234,7 @@ describe.skipIf(!run)("submission agent in a browser", () => {
       tags: "",
       twitter: "",
       makerName: "",
+      city: "",
       phone: "",
       address: "",
       website: "https://acme.example/?utm_source=127-0-0-1",
@@ -379,6 +394,29 @@ describe.skipIf(!run)("submission agent in a browser", () => {
     await d.context.close();
     expect(seen[1]).toMatch(/^Refused: this page \(localhost\)/);
     expect(result.outcome).toMatchObject({ kind: "give_up" });
+  }, 60_000);
+
+  it("picks an option in a custom dropdown and clicks a covered button", async () => {
+    const d = await deps();
+    const before = listings.length;
+    const result = await runAgent(
+      d,
+      scriptedModel([
+        () => ["goto", { url: base + "/picker" }],
+        (v) => [
+          "choose",
+          { id: idOf(v, /dropdown "Category"/), option: "developer tools" },
+        ],
+        (v) => ["click", { id: idOf(v, /button "Save"/) }],
+        (v) =>
+          v.includes("Saved")
+            ? ["finish", { outcome: "submitted", listing_url: null, note: "" }]
+            : ["give_up", { reason: "other", note: v.slice(0, 200) }],
+      ]),
+    );
+    await d.context.close();
+    expect(result.outcome).toMatchObject({ kind: "submitted" });
+    expect(listings.slice(before)).toEqual([{ category: "Developer tools" }]);
   }, 60_000);
 
   it("stops for a human check instead of trying to pass it", async () => {

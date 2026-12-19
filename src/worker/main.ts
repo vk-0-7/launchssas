@@ -15,6 +15,7 @@ import { deliverPendingEmails } from "~/server/email-notifications";
 import { directoryMail } from "~/server/directory/inbox";
 import { newPassword, open, seal } from "~/server/directory/secret-box";
 import { syncSubmissionSites, trackedUrl } from "~/server/directory/sites";
+import { extractProduct } from "~/server/product-ai";
 import { runAgent } from "./agent";
 import { openAIModel } from "./openai";
 import {
@@ -59,9 +60,46 @@ async function accountPassword(userId: string, domain: string, email: string) {
   return password;
 }
 
+/**
+ * The product's pricing model, read from its website once per order when the
+ * maker didn't give one (directories often require it).
+ */
+async function orderPricing(order: {
+  id: string;
+  website: string;
+  details: unknown;
+}) {
+  const details = (order.details ?? {}) as Record<string, string>;
+  if (details.pricing || details.pricingChecked) return details.pricing ?? "";
+  let pricing = "";
+  try {
+    const facts = await extractProduct({
+      mode: "Fill",
+      website: order.website,
+    });
+    if ("pricing" in facts && typeof facts.pricing === "string")
+      pricing = facts.pricing;
+  } catch {
+    // Unreadable site: the agent picks the closest option if it must.
+  }
+  const fresh = await db.directoryOrder.findUnique({
+    where: { id: order.id },
+    select: { details: true },
+  });
+  const current = (fresh?.details ?? {}) as Record<string, string>;
+  if (!current.pricing)
+    await db.directoryOrder.update({
+      where: { id: order.id },
+      data: { details: { ...current, pricing, pricingChecked: "1" } },
+    });
+  if (current.pricing) return current.pricing;
+  return pricing;
+}
+
 export async function runTask(browser: Browser, taskId: string) {
   const { task, order, site, email, emailConnected } = await loadJob(taskId);
   const details = order.details as Record<string, string>;
+  const pricing = await orderPricing(order);
   const dir = await mkdtemp(join(tmpdir(), "lms-task-"));
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
@@ -86,10 +124,13 @@ export async function runTask(browser: Browser, taskId: string) {
           tagline: order.tagline,
           description: order.description,
           category: order.category,
-          pricing: details.pricing ?? "",
+          pricing,
           tags: details.tags ?? "",
           twitter: details.twitter ?? "",
-          makerName: details.makerName ?? "",
+          makerName: details.makerName?.trim()
+            ? details.makerName.trim()
+            : "Anon",
+          city: details.city?.trim() ? details.city.trim() : "San Francisco",
           phone: details.phone ?? "",
           address: details.address ?? "",
           website: trackedUrl(order.website, site.domain),

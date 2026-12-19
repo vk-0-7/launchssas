@@ -323,6 +323,9 @@ export const orderDetailsInput = z.strictObject({
   tags: z.string().trim().max(160),
   twitter: z.union([z.literal(""), websiteURL]),
   makerName: z.string().trim().max(80),
+  // Optional, so an older form that doesn't send them keeps what's saved.
+  city: z.string().trim().max(80).optional(),
+  pricing: z.string().trim().max(40).optional(),
   phone: z.union([
     z.literal(""),
     z

@@ -81,6 +81,8 @@ export async function loadDashboard(
       tags: details.tags ?? "",
       twitter: details.twitter ?? "",
       makerName: details.makerName ?? "",
+      city: details.city ?? "",
+      pricing: details.pricing ?? "",
       phone: details.phone ?? "",
       address: details.address ?? "",
     },

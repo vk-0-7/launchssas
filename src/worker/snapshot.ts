@@ -7,6 +7,8 @@ export type Snapshot = {
   elements: string[];
   /** A visible human check (reCAPTCHA, hCaptcha, Turnstile, challenge page). */
   humanCheck: boolean;
+  /** A "checking your browser" interstitial, which may clear by itself. */
+  challengePage: boolean;
 };
 
 /**
@@ -67,7 +69,7 @@ export async function snapshot(page: Page): Promise<Snapshot> {
       return n;
     };
     const all = document.querySelectorAll(
-      "input, textarea, select, button, a[href], [role=button], [role=checkbox], [role=combobox], [contenteditable=true]",
+      "input, textarea, select, button, a[href], [role=button], [role=checkbox], [role=combobox], [role=switch], [role=radio], [role=tab], [role=option], [role=menuitem], [role=menuitemcheckbox], [aria-haspopup=listbox], [aria-haspopup=true], [contenteditable=true]",
     );
     for (const node of all) {
       const el = node as HTMLElement;
@@ -83,10 +85,23 @@ export async function snapshot(page: Page): Promise<Snapshot> {
         el.tagName === "SELECT" ||
         el.isContentEditable ||
         el.getAttribute("role") === "checkbox" ||
-        el.getAttribute("role") === "combobox"
+        el.getAttribute("role") === "switch" ||
+        el.getAttribute("role") === "radio" ||
+        el.getAttribute("role") === "combobox" ||
+        el.getAttribute("aria-haspopup") === "listbox"
       ) {
         const id = tag(el);
-        let line = `[${id}] ${el.tagName.toLowerCase()}${type ? ":" + type : ""} "${labelFor(el)}"`;
+        const role = el.getAttribute("role");
+        const kind =
+          role && el.tagName !== "INPUT" && el.tagName !== "SELECT"
+            ? role === "checkbox" || role === "switch" || role === "radio"
+              ? role
+              : "dropdown"
+            : el.tagName.toLowerCase();
+        let line = `[${id}] ${kind}${type && el.tagName === "INPUT" ? ":" + type : ""} "${labelFor(el) || clean(el.textContent, 50)}"`;
+        const ariaChecked = el.getAttribute("aria-checked");
+        if (ariaChecked)
+          line += ariaChecked === "true" ? " (checked)" : " (unchecked)";
         if (el.tagName === "SELECT") {
           const options = [...(el as HTMLSelectElement).options]
             .slice(0, 25)
@@ -111,6 +126,17 @@ export async function snapshot(page: Page): Promise<Snapshot> {
         links.push(
           `[${id}] link "${clean(el.textContent, 50)}" → ${clean(href, 90)}`,
         );
+      } else if (
+        el.getAttribute("role") === "option" ||
+        el.getAttribute("role")?.startsWith("menuitem")
+      ) {
+        const id = tag(el);
+        const picked =
+          el.getAttribute("aria-selected") === "true" ||
+          el.getAttribute("aria-checked") === "true";
+        buttons.push(
+          `[${id}] option "${clean(el.textContent, 50)}"${picked ? " (selected)" : ""}`,
+        );
       } else {
         const id = tag(el);
         const disabled = (el as HTMLButtonElement).disabled ? " disabled" : "";
@@ -134,10 +160,14 @@ export async function snapshot(page: Page): Promise<Snapshot> {
         ) &&
         frame.getBoundingClientRect().height > 40,
     );
-    const challengePage =
-      /verify you are human|checking your browser|are you a robot/i.test(
-        document.title + " " + (document.body?.innerText ?? "").slice(0, 600),
+    const top =
+      document.title + " " + (document.body?.innerText ?? "").slice(0, 600);
+    const interstitial =
+      /just a moment|checking your browser|performing security verification|checking if the site connection is secure/i.test(
+        top,
       );
+    const challengePage =
+      interstitial || /verify you are human|are you a robot/i.test(top);
     return {
       url: location.href,
       title: document.title,
@@ -146,6 +176,7 @@ export async function snapshot(page: Page): Promise<Snapshot> {
         .slice(0, 3000),
       elements: [...fields, ...buttons, ...links],
       humanCheck: frames.length > 0 || challengePage,
+      challengePage: interstitial,
     };
   });
   return data;

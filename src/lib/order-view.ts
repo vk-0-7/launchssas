@@ -63,6 +63,8 @@ export type OrderView = {
     tags: string;
     twitter: string;
     makerName: string;
+    city: string;
+    pricing: string;
     phone: string;
     address: string;
   };

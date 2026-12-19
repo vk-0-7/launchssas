@@ -70,7 +70,7 @@ export function BusinessDetails({
       <h2>Business details</h2>
       <p className="od-muted">
         {editable
-          ? "Some directories ask for a phone or address. Changes apply to directories we haven’t submitted yet. Both may be shown publicly, so use business details."
+          ? "Some directories ask for a phone, address, maker name or city. Without a name or city we use “Anon” and San Francisco, and pricing comes from your website. Changes apply to directories we haven’t submitted yet. Both may be shown publicly, so use business details."
           : "These are the details we submitted."}
       </p>
       <div className="od-pair">
@@ -84,7 +84,15 @@ export function BusinessDetails({
           placeholder: "Street, city, postcode, country",
           maxLength: 200,
         })}
-        {field("makerName", "Maker name", { maxLength: 80 })}
+        {field("makerName", "Maker name", {
+          placeholder: "Anon",
+          maxLength: 80,
+        })}
+        {field("city", "City", { placeholder: "San Francisco", maxLength: 80 })}
+        {field("pricing", "Pricing", {
+          placeholder: "Free, Freemium or Paid",
+          maxLength: 40,
+        })}
         {field("twitter", "X link", {
           placeholder: "x.com/you",
           maxLength: 500,
