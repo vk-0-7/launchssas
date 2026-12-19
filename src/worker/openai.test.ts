@@ -56,6 +56,34 @@ describe("OpenAI agent model", () => {
       store: false,
       include: ["reasoning.encrypted_content"],
     });
+    expect(turn.usage).toBeUndefined();
+  });
+
+  it("reports the tokens used, cached ones included", async () => {
+    const fetcher = vi.fn(() =>
+      Promise.resolve(
+        Response.json({
+          status: "completed",
+          output: [],
+          usage: {
+            input_tokens: 5000,
+            input_tokens_details: { cached_tokens: 3840 },
+            output_tokens: 120,
+            output_tokens_details: { reasoning_tokens: 64 },
+          },
+        }),
+      ),
+    );
+    const model = openAIModel({
+      apiKey: "sk-test",
+      model: "test-model",
+      fetcher: fetcher as unknown as typeof fetch,
+    });
+    expect((await model.step([], [])).usage).toEqual({
+      input: 5000,
+      cached: 3840,
+      output: 120,
+    });
   });
 
   it("retries rate limits and fails on other errors", async () => {

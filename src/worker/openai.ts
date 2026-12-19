@@ -4,6 +4,18 @@ import { ServiceError, type AgentModel, type ModelTurn } from "./agent";
 const responseSchema = z.object({
   status: z.string(),
   output: z.array(z.record(z.string(), z.unknown())),
+  usage: z
+    .object({
+      input_tokens: z.number().catch(0),
+      output_tokens: z.number().catch(0),
+      input_tokens_details: z
+        .object({ cached_tokens: z.number().catch(0) })
+        .partial()
+        .nullish()
+        .catch(null),
+    })
+    .nullish()
+    .catch(null),
 });
 
 /**
@@ -89,7 +101,14 @@ export function openAIModel({
             const { call_id, name, arguments: args } = item;
             return { type: "function_call", call_id, name, arguments: args };
           });
-        return { calls, items, text };
+        const usage = body.usage
+          ? {
+              input: body.usage.input_tokens,
+              cached: body.usage.input_tokens_details?.cached_tokens ?? 0,
+              output: body.usage.output_tokens,
+            }
+          : undefined;
+        return { calls, items, text, usage };
       }
       throw new ServiceError(lastError || "OpenAI did not respond.");
     },

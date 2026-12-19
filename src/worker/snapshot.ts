@@ -120,11 +120,11 @@ export async function snapshot(page: Page): Promise<Snapshot> {
         if (input.disabled) line += " disabled";
         fields.push(line);
       } else if (el.tagName === "A") {
-        if (links.length >= 70) continue;
+        if (links.length >= 60) continue;
         const id = tag(el);
         const href = (el as HTMLAnchorElement).href;
         links.push(
-          `[${id}] link "${clean(el.textContent, 50)}" → ${clean(href, 90)}`,
+          `[${id}] link "${clean(el.textContent, 50)}" → ${clean(href, 80)}`,
         );
       } else if (
         el.getAttribute("role") === "option" ||
@@ -168,13 +168,26 @@ export async function snapshot(page: Page): Promise<Snapshot> {
       );
     const challengePage =
       interstitial || /verify you are human|are you a robot/i.test(top);
+    // Every page view goes to the model, so keep it lean. On a form page the
+    // fields carry it: keep the links that lead on (submit, sign in, next…)
+    // and only a few others, and less of the page text.
+    const formPage = fields.length >= 3;
+    const onward =
+      /submit|add|list|launch|sign|log ?in|register|account|next|continue|free|start|create|new|dashboard|verify|confirm/i;
+    const keptLinks = formPage
+      ? [
+          ...links.filter((line) => onward.test(line)).slice(0, 15),
+          ...links.filter((line) => !onward.test(line)).slice(0, 5),
+        ]
+      : links;
     return {
       url: location.href,
       title: document.title,
       text: (document.body?.innerText ?? "")
-        .replace(/\n{3,}/g, "\n\n")
-        .slice(0, 3000),
-      elements: [...fields, ...buttons, ...links],
+        .replace(/[ \t]+/g, " ")
+        .replace(/\n\s*\n+/g, "\n")
+        .slice(0, formPage ? 1500 : 2000),
+      elements: [...fields, ...buttons, ...keptLinks],
       humanCheck: frames.length > 0 || challengePage,
       challengePage: interstitial,
     };

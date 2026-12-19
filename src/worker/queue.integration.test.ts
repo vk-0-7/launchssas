@@ -101,4 +101,34 @@ describe.skipIf(!database)("submitting before an email is connected", () => {
       email: "listings@acme.example",
     });
   });
+
+  it("retries once, and not at all where a directory has never worked", async () => {
+    const result = {
+      outcome: { kind: "give_up" as const, reason: "other" as const, note: "" },
+      log: [],
+      proof: null,
+    };
+    // First run: one more try.
+    await queue.recordResult((await task(hidden)).id, 1, result);
+    expect(await task(hidden)).toMatchObject({
+      status: "queued",
+      reason: "other",
+    });
+    // Second run: swapped (nothing left to swap in here, so it failed).
+    await queue.recordResult((await task(hidden)).id, 2, result);
+    expect(await task(hidden)).toMatchObject({
+      status: "failed",
+      reason: "agent_failed",
+    });
+    // A directory that has failed twice and never worked: no second try.
+    await db.submissionSite.update({
+      where: { domain: account },
+      data: { successes: 0, failures: 2 },
+    });
+    await queue.recordResult((await task(account)).id, 1, result);
+    expect(await task(account)).toMatchObject({
+      status: "failed",
+      reason: "agent_failed",
+    });
+  });
 });

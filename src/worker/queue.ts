@@ -8,7 +8,12 @@ import { completeOrderIfDone, replaceTask } from "~/server/directory/orders";
 import type { AgentResult } from "./agent";
 
 const MINUTE = 60 * 1000;
-export const MAX_ATTEMPTS = 3;
+/**
+ * Runs per directory before it's swapped. A second run often works (44 of 79
+ * did); a third rarely does (21 of 113) and costs as much as trying a fresh
+ * directory, which works about half the time.
+ */
+export const MAX_ATTEMPTS = 2;
 /**
  * A directory behind a CAPTCHA waits this long for a person to clear it with
  * the assist worker (pnpm worker:assist) before it's swapped for another.
@@ -263,7 +268,7 @@ export async function recordResult(
       runAfter: new Date(now.getTime() + 10 * MINUTE),
       attempts: Math.max(0, attempts - 1),
     };
-  } else if (attempts < MAX_ATTEMPTS) {
+  } else if (attempts < (await attemptLimit(task.siteDomain))) {
     // Errors, "other" and a verification email that hasn't arrived: retry.
     data = {
       status: "queued",
@@ -295,6 +300,18 @@ export async function recordResult(
     });
   if (replace) await replaceDirectory(taskId, task.siteDomain, replace);
   await completeOrderIfDone(db, task.orderId);
+}
+
+/**
+ * A directory that has never worked for any order and has failed twice
+ * gets one run: retrying it is the likeliest money wasted.
+ */
+async function attemptLimit(domain: string) {
+  const site = await db.submissionSite.findUnique({
+    where: { domain },
+    select: { successes: true, failures: true },
+  });
+  return site && site.successes === 0 && site.failures >= 2 ? 1 : MAX_ATTEMPTS;
 }
 
 /**
