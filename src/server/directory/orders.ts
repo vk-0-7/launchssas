@@ -2,14 +2,16 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import {
   DIRECTORY_PLANS,
-  DIRECTORY_PLAN_IDS,
+  ORDER_PLANS,
+  ORDER_PLAN_IDS,
+  type DirectoryPlan,
 } from "~/config/directory-service";
 import { MIN_DIRECTORY_DESCRIPTION, websiteURL } from "~/lib/launch";
 import { siteKey } from "~/lib/site-key";
 import { db } from "~/server/db";
 import { normalizeLaunchImage } from "~/server/launch-images";
 import { isUniqueViolation } from "~/server/publish";
-import { orderSites } from "./sites";
+import { orderSites, sitesForOrder } from "./sites";
 
 const image = z
   .string()
@@ -18,7 +20,7 @@ const image = z
 const optionalUrl = z.union([z.literal(""), websiteURL]).default("");
 
 export const orderInput = z.strictObject({
-  plan: z.enum(DIRECTORY_PLAN_IDS).default("starter"),
+  plan: z.enum(ORDER_PLAN_IDS).default("starter"),
   website: websiteURL,
   name: z.string().trim().min(1).max(100),
   tagline: z.string().trim().min(1).max(80),
@@ -77,8 +79,8 @@ export async function createOrder(
       logo,
       screenshot,
       details: input.details,
-      priceCents: DIRECTORY_PLANS[input.plan].price * 100,
-      directoryLimit: DIRECTORY_PLANS[input.plan].directoryCount,
+      priceCents: ORDER_PLANS[input.plan].price * 100,
+      directoryLimit: ORDER_PLANS[input.plan].directoryCount,
     },
     select: { id: true },
   });
@@ -92,14 +94,19 @@ export async function createOrder(
  */
 export async function markOrderPaid(
   orderId: string,
-  paymentId: string,
+  paymentId: string | null,
 ): Promise<"paid" | "already" | "duplicate"> {
   const sites = await orderSites();
   try {
     return await db.$transaction(async (tx) => {
       const order = await tx.directoryOrder.findUnique({
         where: { id: orderId },
-        select: { status: true, issue: true, directoryLimit: true },
+        select: {
+          status: true,
+          issue: true,
+          directoryLimit: true,
+          priceCents: true,
+        },
       });
       if (!order) throw new Error("Directory order not found.");
       if (order.status !== "pending_payment" || order.issue) return "already";
@@ -113,7 +120,8 @@ export async function markOrderPaid(
         select: { status: true },
       });
       // Already set up from an earlier order? Then there's nothing to ask.
-      if (inbox?.status !== "verified")
+      // A free order only uses open forms, so it never needs an email.
+      if (inbox?.status !== "verified" && order.priceCents > 0)
         await tx.emailNotification.createMany({
           data: [
             {
@@ -126,7 +134,9 @@ export async function markOrderPaid(
           skipDuplicates: true,
         });
       await tx.directoryTask.createMany({
-        data: sites.slice(0, order.directoryLimit).map((site) => ({
+        data: sitesForOrder(sites, order.priceCents)
+          .slice(0, order.directoryLimit)
+          .map((site) => ({
           orderId,
           siteDomain: site.domain,
         })),
@@ -142,6 +152,129 @@ export async function markOrderPaid(
     });
     return "duplicate";
   }
+}
+
+export type FreeOrderResult =
+  | CreateOrderResult
+  | { ok: false; reason: "had_free"; orderId: string };
+
+/**
+ * A free order has no checkout: its checkoutId is this prefix and its id.
+ * It stays after an upgrade, so an account gets the gift only once.
+ */
+export const FREE_CHECKOUT = "free:";
+export const isFreeGift = (checkoutId: string | null) =>
+  !!checkoutId?.startsWith(FREE_CHECKOUT);
+
+/** The free gift: saves the order and starts it at once, with no payment. */
+export async function claimFreeOrder(
+  userId: string,
+  input: OrderInput,
+): Promise<FreeOrderResult> {
+  const earlier = await db.directoryOrder.findFirst({
+    where: { userId, checkoutId: { startsWith: FREE_CHECKOUT } },
+    select: { id: true, status: true },
+  });
+  // An earlier attempt that never started (another website won) is retried.
+  if (earlier?.status === "paid")
+    return { ok: false, reason: "had_free", orderId: earlier.id };
+  if (earlier) await db.directoryOrder.delete({ where: { id: earlier.id } });
+  const result = await createOrder(userId, { ...input, plan: "free" });
+  if (!result.ok) return result;
+  await db.directoryOrder.update({
+    where: { id: result.id },
+    data: { checkoutId: `${FREE_CHECKOUT}${result.id}` },
+  });
+  if ((await markOrderPaid(result.id, null)) === "duplicate")
+    return { ok: false, reason: "taken" };
+  return result;
+}
+
+/**
+ * A free order bought a paid plan from its dashboard: that plan's
+ * directories are added on top of the free ones, and the order joins the
+ * paid queue. Idempotent per payment. A free order is upgraded once, so a
+ * second payment for it is logged for a refund instead.
+ */
+export async function upgradeFreeOrder(
+  orderId: string,
+  plan: DirectoryPlan,
+  paymentId: string,
+): Promise<"upgraded" | "already" | "not_free"> {
+  const sites = await orderSites();
+  const { price, directoryCount } = DIRECTORY_PLANS[plan];
+  return db.$transaction(async (tx) => {
+    const order = await tx.directoryOrder.findUnique({
+      where: { id: orderId },
+      select: {
+        status: true,
+        issue: true,
+        priceCents: true,
+        paymentId: true,
+        checkoutId: true,
+        userId: true,
+        name: true,
+      },
+    });
+    if (!order) throw new Error("Directory order not found.");
+    if (order.paymentId === paymentId) return "already";
+    if (
+      order.status !== "paid" ||
+      order.issue ||
+      order.priceCents !== 0 ||
+      !isFreeGift(order.checkoutId)
+    ) {
+      console.error(
+        `Upgrade payment ${paymentId} for directory order ${orderId} can't apply: the order isn't a running free order. Refund needed.`,
+      );
+      return "not_free";
+    }
+    const used = new Set(
+      (
+        await tx.directoryTask.findMany({
+          where: { orderId },
+          select: { siteDomain: true },
+        })
+      ).map((row) => row.siteDomain),
+    );
+    const added = sites
+      .filter((site) => !used.has(site.domain))
+      .slice(0, directoryCount);
+    await tx.directoryTask.createMany({
+      data: added.map((site) => ({ orderId, siteDomain: site.domain })),
+      skipDuplicates: true,
+    });
+    await tx.directoryOrder.update({
+      where: { id: orderId },
+      data: {
+        priceCents: price * 100,
+        directoryLimit: { increment: directoryCount },
+        // The real payment, so the admin page can refund it.
+        paymentId,
+        // Joins the paid queue from now, behind orders paid earlier.
+        paidAt: new Date(),
+        completedAt: null,
+      },
+    });
+    const inbox = await tx.listingInbox.findUnique({
+      where: { userId: order.userId },
+      select: { status: true },
+    });
+    // Paid directories include sign-up sites: ask for an email now.
+    if (inbox?.status !== "verified")
+      await tx.emailNotification.createMany({
+        data: [
+          {
+            userId: order.userId,
+            kind: "directory_order",
+            dedupeKey: `directory-order:${orderId}:upgraded`,
+            payload: { event: "paid", orderId, productName: order.name },
+          },
+        ],
+        skipDuplicates: true,
+      });
+    return "upgraded";
+  });
 }
 
 /**
@@ -188,7 +321,7 @@ export async function replaceTask(taskId: string, reason: string) {
       select: {
         orderId: true,
         status: true,
-        order: { select: { status: true } },
+        order: { select: { status: true, priceCents: true } },
       },
     });
     if (!task || task.status === REPLACED) return null;
@@ -202,7 +335,9 @@ export async function replaceTask(taskId: string, reason: string) {
     );
     const next =
       task.order.status === "paid"
-        ? sites.find((site) => !used.has(site.domain))
+        ? sitesForOrder(sites, task.order.priceCents).find(
+            (site) => !used.has(site.domain),
+          )
         : undefined;
     await tx.directoryTask.update({
       where: { id: taskId },
@@ -381,8 +516,10 @@ export async function completeOrderIfDone(
   if (!count) return false;
   const order = await tx.directoryOrder.findUniqueOrThrow({
     where: { id: orderId },
-    select: { userId: true, name: true },
+    select: { userId: true, name: true, checkoutId: true, priceCents: true },
   });
+  // A free order that was upgraded finishes twice: once per part.
+  const upgraded = isFreeGift(order.checkoutId) && order.priceCents > 0;
   const counts = await tx.directoryTask.groupBy({
     by: ["status"],
     where: { orderId, status: { not: REPLACED } },
@@ -397,7 +534,7 @@ export async function completeOrderIfDone(
       {
         userId: order.userId,
         kind: "directory_order",
-        dedupeKey: `directory-order:${orderId}:done`,
+        dedupeKey: `directory-order:${orderId}:done${upgraded ? ":upgraded" : ""}`,
         payload: {
           event: "done",
           orderId,

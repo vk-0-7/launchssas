@@ -13,6 +13,7 @@ export const revalidate = 3600;
 const pages = [
   { path: "", priority: 1 },
   { path: "/directories", priority: 0.9 },
+  { path: "/free-directories", priority: 0.8 },
   ...availableLists(directoryCatalog).map((list) => ({
     path: `/directories/${list.slug}`,
     priority: 0.7,

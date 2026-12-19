@@ -4,7 +4,7 @@ import type { OrderView } from "~/lib/order-view";
 import { db } from "~/server/db";
 import { sameSite } from "./hosts";
 import { ensureInbox, inboxAddress, recentInboxMail } from "./inbox";
-import { loadOrder, taskGroup } from "./orders";
+import { isFreeGift, loadOrder, taskGroup } from "./orders";
 
 const MAIL_SHOWN = 200;
 
@@ -51,8 +51,12 @@ export async function loadDashboard(
           where: {
             status: "paid",
             completedAt: null,
-            paidAt: { lt: order.paidAt },
             tasks: { some: { status: { in: ["queued", "running"] } } },
+            // The queue runs paid orders first, then free ones, each by date.
+            OR:
+              order.priceCents === 0
+                ? [{ priceCents: { gt: 0 } }, { paidAt: { lt: order.paidAt } }]
+                : [{ priceCents: { gt: 0 }, paidAt: { lt: order.paidAt } }],
           },
         })
       : 0,
@@ -72,6 +76,8 @@ export async function loadDashboard(
     status: order.status,
     issue: order.issue,
     limit: order.directoryLimit,
+    // The free gift, not upgraded yet: the dashboard offers the paid plans.
+    free: isFreeGift(order.checkoutId) && order.priceCents === 0,
     paidAt: order.paidAt?.toISOString() ?? null,
     completedAt: order.completedAt?.toISOString() ?? null,
     now: new Date().toISOString(),

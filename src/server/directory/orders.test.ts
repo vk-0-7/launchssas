@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   tasks: vi.fn(),
   inbox: vi.fn(),
   sites: vi.fn(),
+  existingTasks: vi.fn(),
+  notify: vi.fn(),
 }));
 vi.mock("~/server/db", () => {
   const db = {
@@ -16,8 +18,9 @@ vi.mock("~/server/db", () => {
       findUnique: mocks.findOrder,
       update: mocks.update,
     },
-    directoryTask: { createMany: mocks.tasks },
+    directoryTask: { createMany: mocks.tasks, findMany: mocks.existingTasks },
     listingInbox: { findUnique: mocks.inbox },
+    emailNotification: { createMany: mocks.notify },
   };
   return {
     db: {
@@ -30,8 +33,16 @@ vi.mock("~/server/launch-images", () => ({
   normalizeLaunchImage: async (data: string) => data,
 }));
 vi.mock("~/server/publish", () => ({ isUniqueViolation: () => false }));
-vi.mock("./sites", () => ({ orderSites: mocks.sites }));
-import { createOrder, markOrderPaid, orderInput } from "./orders";
+vi.mock(import("./sites"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  orderSites: mocks.sites,
+}));
+import {
+  createOrder,
+  markOrderPaid,
+  orderInput,
+  upgradeFreeOrder,
+} from "./orders";
 const input = {
   website: "https://example.com/",
   name: "Example",
@@ -49,6 +60,8 @@ beforeEach(() => {
   mocks.sites.mockResolvedValue(
     Array.from({ length: 350 }, (_, i) => ({
       domain: `site-${i}.example`,
+      // Every third directory has an open form.
+      access: i % 3 ? "account" : "open",
       mode: "auto",
     })),
   );
@@ -73,6 +86,7 @@ it.each([100, 300])(
       status: "pending_payment",
       issue: null,
       directoryLimit,
+      priceCents: 4900,
     });
     expect(await markOrderPaid("order-id", "pay-id")).toBe("paid");
     const data = mocks.tasks.mock.calls[0]![0].data as {
@@ -94,3 +108,65 @@ it.each([100, 300])(
     expect(mocks.tasks).toHaveBeenCalledOnce();
   },
 );
+
+it("gives a free order only open-form directories and asks for no email", async () => {
+  mocks.inbox.mockResolvedValue(null);
+  mocks.findOrder.mockResolvedValue({
+    status: "pending_payment",
+    issue: null,
+    directoryLimit: 20,
+    priceCents: 0,
+  });
+  expect(await markOrderPaid("order-id", null)).toBe("paid");
+  const data = mocks.tasks.mock.calls[0]![0].data as { siteDomain: string }[];
+  expect(data).toHaveLength(20);
+  // site-0, site-3, site-6 ...: the open forms, best first.
+  expect(data.map((task) => task.siteDomain)).toEqual(
+    Array.from({ length: 20 }, (_, i) => `site-${i * 3}.example`),
+  );
+  expect(mocks.notify).not.toHaveBeenCalled();
+});
+
+it("adds a paid plan on top of a free order once per payment", async () => {
+  mocks.inbox.mockResolvedValue(null);
+  const free = {
+    status: "paid",
+    issue: null,
+    priceCents: 0,
+    paymentId: null,
+    checkoutId: "free:order-id",
+    userId: "owner",
+    name: "Example",
+  };
+  mocks.findOrder.mockResolvedValue(free);
+  mocks.existingTasks.mockResolvedValue(
+    Array.from({ length: 20 }, (_, i) => ({ siteDomain: `site-${i * 3}.example` })),
+  );
+  expect(await upgradeFreeOrder("order-id", "starter", "pay-1")).toBe("upgraded");
+  const data = mocks.tasks.mock.calls[0]![0].data as { siteDomain: string }[];
+  expect(data).toHaveLength(100);
+  const free20 = new Set(Array.from({ length: 20 }, (_, i) => `site-${i * 3}.example`));
+  expect(data.some((task) => free20.has(task.siteDomain))).toBe(false);
+  expect(mocks.update).toHaveBeenCalledWith(
+    expect.objectContaining({
+      data: expect.objectContaining({
+        priceCents: 4900,
+        directoryLimit: { increment: 100 },
+        paymentId: "pay-1",
+      }),
+    }),
+  );
+  // Paid directories include sign-ups, so the customer is asked for an email.
+  expect(mocks.notify).toHaveBeenCalledOnce();
+
+  // A redelivered webhook changes nothing.
+  mocks.findOrder.mockResolvedValue({ ...free, priceCents: 4900, paymentId: "pay-1" });
+  expect(await upgradeFreeOrder("order-id", "starter", "pay-1")).toBe("already");
+  // A second payment can't stack on an upgraded order.
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  expect(await upgradeFreeOrder("order-id", "growth", "pay-2")).toBe("not_free");
+  expect(mocks.tasks).toHaveBeenCalledOnce();
+  // A paid order that never was a free gift can't be upgraded.
+  mocks.findOrder.mockResolvedValue({ ...free, checkoutId: "cks_1" });
+  expect(await upgradeFreeOrder("order-id", "growth", "pay-3")).toBe("not_free");
+});

@@ -1017,7 +1017,7 @@
 .directory-page .directory-plans button{margin-top:auto;padding:10px;border:1px solid #d5dae3;border-radius:10px;background:white;font-size:13px;font-weight:600;}
 .directory-page .directory-plans [data-popular="true"] button{border-color:var(--orange);background:var(--orange);color:white;}
 .directory-page .directory-plans [data-popular="true"] button:hover{background:#bf4105;color:white;}
-.order-plan-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0;border:0;padding:0;}
+.order-plan-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:18px 0;border:0;padding:0;}
 .order-plan-options legend{font-size:12px;font-weight:600;margin-bottom:8px;}
 .order-dialog .order-plan-options label{display:flex;align-items:center;gap:8px;padding:12px;border:1px solid var(--line,#e1e4ea);border-radius:10px;background:white;cursor:pointer;}
 .order-dialog .order-plan-options label:has(:checked){border-color:#e9580b;background:#fff3e9;}

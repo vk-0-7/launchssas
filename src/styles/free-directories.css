@@ -1,0 +1,194 @@
+/* The Christmas gift page: /free-directories. */
+.free-hero {
+  padding: 72px var(--gutter) 64px;
+  text-align: center;
+  background:
+    radial-gradient(ellipse 60% 90% at 50% 0%, #ffe3cc, transparent 70%),
+    radial-gradient(circle at 12% 30%, #e6f4ec 0, transparent 30%);
+}
+.free-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border: 1px solid #f3c3a1;
+  border-radius: 999px;
+  background: #fff5ec;
+  color: #a33a05;
+  font-size: 13px;
+  font-weight: 600;
+}
+.free-badge svg {
+  font-size: 15px;
+}
+.free-hero h1 {
+  max-width: 760px;
+  margin: 22px auto 0;
+  font-size: clamp(38px, 5vw, 62px);
+  font-weight: 720;
+  letter-spacing: -0.05em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.free-hero h1 em {
+  color: var(--orange);
+  font-style: normal;
+}
+.free-lede {
+  max-width: 540px;
+  margin: 20px auto 30px;
+  color: var(--copy);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+.free-start {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  max-width: 540px;
+  margin: 0 auto;
+  padding: 6px 6px 6px 16px;
+  border: 1px solid #d9dee6;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 10px 28px -12px #b3480f40;
+  color: var(--muted);
+  text-align: left;
+}
+.free-start:focus-within {
+  border-color: var(--orange);
+  box-shadow: 0 0 0 3px #e9580b24;
+}
+.free-start input {
+  flex: 1;
+  min-width: 0;
+  outline: none;
+  color: var(--ink);
+  font-size: 15px;
+}
+.free-start button,
+.free-final button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: var(--orange);
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.directory-page .free-start button:hover,
+.directory-page .free-final button:hover {
+  background: #bf4105;
+  color: white;
+}
+.free-points {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 22px;
+  margin-top: 20px;
+  color: var(--copy);
+  font-size: 13px;
+}
+.free-points li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.free-points svg {
+  color: #00936a;
+}
+
+.free-plans {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.free-sites {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 26px;
+}
+.free-sites li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+}
+.free-sites li > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.free-sites strong,
+.free-sites small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.free-sites strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.free-sites small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.free-site-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #fff1e6;
+  color: #a33a05;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.free-final {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .free-plans {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .free-sites {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .free-hero {
+    padding: 48px var(--gutter) 44px;
+  }
+  .free-start {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px;
+  }
+  .free-start > svg {
+    display: none;
+  }
+  .free-start input {
+    padding: 8px;
+  }
+  .free-start button {
+    justify-content: center;
+  }
+  .free-sites {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

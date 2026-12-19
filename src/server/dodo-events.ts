@@ -3,7 +3,8 @@ import { dodo } from "./dodo";
 import { db } from "./db";
 import { isUniqueViolation, publish } from "./publish";
 import { handleAdEvent } from "./ad-events";
-import { markOrderPaid } from "./directory/orders";
+import { DIRECTORY_PLAN_IDS } from "~/config/directory-service";
+import { markOrderPaid, upgradeFreeOrder } from "./directory/orders";
 import { trackServerEvent } from "./analytics";
 
 const dollars = (cents: number) => Math.round(cents) / 100;
@@ -107,6 +108,40 @@ export async function handleDodoEvent(event: unknown, eventId: string) {
     if ((await markOrderPaid(order.id, payment.payment_id)) === "paid")
       await trackServerEvent("Purchase: directories", {
         directories: order.directoryLimit,
+        amount: dollars(payment.total_amount),
+      });
+    return;
+  }
+  if (
+    parsed.data.type === "payment.succeeded" &&
+    parsed.data.data.metadata?.directory_upgrade_order_id &&
+    parsed.data.data.payment_id
+  ) {
+    // A free order adding a paid plan. Metadata is read from Dodo's copy of
+    // the payment, which only our server could have set.
+    const payment = await dodo().payments.retrieve(parsed.data.data.payment_id);
+    const orderId = payment.metadata.directory_upgrade_order_id;
+    const plan = z
+      .enum(DIRECTORY_PLAN_IDS)
+      .safeParse(payment.metadata.directory_plan);
+    if (
+      payment.status !== "succeeded" ||
+      payment.subscription_id ||
+      typeof orderId !== "string" ||
+      !plan.success
+    )
+      return;
+    const order = await db.directoryOrder.findUnique({
+      where: { id: orderId },
+      select: { userId: true },
+    });
+    if (!order || payment.metadata.user_id !== order.userId) return;
+    if (
+      (await upgradeFreeOrder(orderId, plan.data, payment.payment_id)) ===
+      "upgraded"
+    )
+      await trackServerEvent("Purchase: directory upgrade", {
+        plan: plan.data,
         amount: dollars(payment.total_amount),
       });
     return;

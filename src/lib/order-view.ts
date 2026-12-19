@@ -53,6 +53,7 @@ export type OrderView = {
   status: string;
   issue: string | null;
   limit: number;
+  free: boolean;
   paidAt: string | null;
   completedAt: string | null;
   /** Server time, so the first render matches in the browser. */

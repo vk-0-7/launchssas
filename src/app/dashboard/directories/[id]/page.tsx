@@ -11,10 +11,13 @@ export const metadata = {
 
 export default async function DirectoryOrderPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ upgraded?: string }>;
 }) {
   const { id } = await params;
+  const { upgraded } = await searchParams;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user)
     redirect(
@@ -22,5 +25,5 @@ export default async function DirectoryOrderPage({
     );
   const order = await loadDashboard(id, session.user.id);
   if (!order) notFound();
-  return <OrderDashboard order={order} />;
+  return <OrderDashboard order={order} upgrading={upgraded === "1"} />;
 }

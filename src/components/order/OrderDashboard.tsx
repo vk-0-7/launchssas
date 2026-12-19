@@ -34,6 +34,7 @@ import { OrderInbox } from "./OrderInbox";
 import { OrderListings } from "./OrderListings";
 import { OrderReport } from "./OrderReport";
 import { PaymentPending } from "./PaymentPending";
+import { UpgradeOffer } from "./UpgradeOffer";
 import "~/styles/order.css";
 
 const TABS = [
@@ -46,13 +47,21 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 const HOUR = DAY / 24;
 
-export function OrderDashboard({ order }: { order: OrderView }) {
+export function OrderDashboard({
+  order,
+  upgrading = false,
+}: {
+  order: OrderView;
+  /** Back from paying for a plan; the payment may not be applied yet. */
+  upgrading?: boolean;
+}) {
   const router = useRouter();
   const { tasks, inbox } = order;
   const paid = order.status === "paid";
   const finished = !!order.completedAt;
   const running = paid && !finished;
   const unverified = running && inbox.status !== "verified";
+  // A free order only uses open forms, so it needs no email.
   const needEmail = running
     ? tasks.filter((task) => task.needsEmail).length
     : 0;
@@ -175,7 +184,8 @@ export function OrderDashboard({ order }: { order: OrderView }) {
   }
 
   const steps = [
-    unverified && {
+    unverified &&
+      (!order.free || needEmail > 0) && {
       key: "email",
       Icon: RiAtLine,
       title: needEmail
@@ -190,6 +200,7 @@ export function OrderDashboard({ order }: { order: OrderView }) {
     },
     paid &&
       !finished &&
+      !order.free &&
       inbox.status === "verified" &&
       inbox.listingEmail === inbox.address && {
         key: "own-email",
@@ -297,6 +308,7 @@ export function OrderDashboard({ order }: { order: OrderView }) {
                   </a>
                 </div>
                 <span className="od-pill" data-tone="review">
+                  {order.free ? "Free · " : ""}
                   {order.limit} directories
                 </span>
               </div>
@@ -401,6 +413,19 @@ export function OrderDashboard({ order }: { order: OrderView }) {
               </div>
             </section>
           </div>
+
+          {order.free &&
+            paid &&
+            !order.issue &&
+            (upgrading ? (
+              <p className="od-card od-notice" role="status">
+                <RiLoader4Line className="od-spin" aria-hidden="true" /> Payment
+                received. We’re adding your new directories; this page updates
+                by itself in a moment.
+              </p>
+            ) : (
+              <UpgradeOffer orderId={order.id} />
+            ))}
 
           {needEmail > 0 && <NextSteps steps={steps} />}
 

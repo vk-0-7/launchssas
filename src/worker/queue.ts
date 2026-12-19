@@ -65,7 +65,8 @@ export async function claimTask() {
           SELECT 1 FROM "lms_directory_task" r
           WHERE r."siteDomain" = t2."siteDomain" AND r."status" = 'running'
         )
-      ORDER BY o."paidAt", t2."createdAt", t2."id"
+      -- Paying customers first; free gift orders use the time left over.
+      ORDER BY (o."priceCents" = 0), o."paidAt", t2."createdAt", t2."id"
       FOR UPDATE OF t2 SKIP LOCKED
       LIMIT 1
     )

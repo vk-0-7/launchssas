@@ -10,6 +10,8 @@ export type ServerAnalyticsEvent =
   | "Purchase: directories"
   | "Purchase: ad"
   | "Ad renewed"
+  | "Free directories claimed"
+  | "Purchase: directory upgrade"
   | "Sign in"
   | "Sign up";
 

@@ -55,6 +55,7 @@ export function quoteOrderRefund(order: OrderRefundFacts): OrderRefundQuote {
       cents: order.paidCents,
       why: "Another order already has this website.",
     };
+  if (order.paidCents <= 0) return { kind: "none", why: "A free order." };
   if (order.status !== "paid")
     return {
       kind: "none",

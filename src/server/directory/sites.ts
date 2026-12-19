@@ -75,6 +75,7 @@ export async function orderSites() {
     where: { mode: "auto" },
     select: {
       domain: true,
+      access: true,
       mode: true,
       reason: true,
       successes: true,
@@ -88,6 +89,16 @@ export async function orderSites() {
   return rows.sort(
     (a, b) => behind(a) - behind(b) || rank(a.domain) - rank(b.domain),
   );
+}
+
+/** Free orders only get directories with an open form: no email needed. */
+export function sitesForOrder<T extends { access: string }>(
+  sites: T[],
+  priceCents: number,
+) {
+  return priceCents === 0
+    ? sites.filter((site) => site.access === "open")
+    : sites;
 }
 
 /** Same count as orderSites, from the bundled list (for the sales page). */

@@ -3,9 +3,9 @@
 import { ArrowRight, Check, Loader2, X } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
 import {
-  DIRECTORY_PLANS,
   DIRECTORY_PLAN_IDS,
-  type DirectoryPlan,
+  ORDER_PLANS,
+  type OrderPlan,
 } from "~/config/directory-service";
 import { CATEGORY_NAMES } from "~/config/categories";
 import { LaunchMedia } from "./LaunchMedia";
@@ -54,21 +54,29 @@ export function DirectoryOrderDialog({
   onPlanChange,
   fetchKey,
   onClosed,
+  plans = DIRECTORY_PLAN_IDS,
+  returnPath = "/directories",
 }: {
   dialog: RefObject<HTMLDialogElement | null>;
   website: string;
   setWebsite: (value: string) => void;
-  plan: DirectoryPlan;
-  onPlanChange: (plan: DirectoryPlan) => void;
+  plan: OrderPlan;
+  onPlanChange: (plan: OrderPlan) => void;
+  /** The plans offered; the free gift page adds "free". */
+  plans?: readonly OrderPlan[];
+  /** The page to come back to after signing in. */
+  returnPath?: string;
   /** Changes when the page asks for a fetch of `website`. */
   fetchKey: number;
   onClosed: () => void;
 }) {
-  const selectedPlan = DIRECTORY_PLANS[plan];
+  const selectedPlan = ORDER_PLANS[plan];
+  const free = plan === "free";
   const signIn = () =>
     "/sign-in?returnTo=" +
     encodeURIComponent(
-      "/directories?submit=1&plan=" +
+      returnPath +
+        "?submit=1&plan=" +
         plan +
         "&url=" +
         encodeURIComponent(website),
@@ -184,8 +192,13 @@ export function DirectoryOrderDialog({
           `/dashboard/directories/${result.orderId}`,
         );
       if (!response.ok || !result.url)
-        throw new Error(result.error ?? "Checkout could not be started.");
-      trackEvent("Directory checkout started", { plan });
+        throw new Error(
+          result.error ??
+            (free
+              ? "Your free submission could not be started."
+              : "Checkout could not be started."),
+        );
+      if (!free) trackEvent("Directory checkout started", { plan });
       window.location.assign(result.url);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Please try again.");
@@ -228,17 +241,21 @@ export function DirectoryOrderDialog({
         </button>
         <h2 id="order-title">
           Submit to {selectedPlan.directoryCount} directories
+          {free && " for free"}
         </h2>
         <p>
           We fetch your product details, you check them, and our agent submits
-          your product for you. One payment of ${selectedPlan.price}.
+          your product for you.{" "}
+          {free
+            ? "A Christmas gift from GetLaunched: no card, no email setup."
+            : `One payment of $${selectedPlan.price}.`}
         </p>
         <fieldset
           className="order-plan-options"
           disabled={state !== "idle" || busy}
         >
           <legend>Choose your plan</legend>
-          {DIRECTORY_PLAN_IDS.map((id) => (
+          {plans.map((id) => (
             <label key={id}>
               <input
                 type="radio"
@@ -248,10 +265,10 @@ export function DirectoryOrderDialog({
                 onChange={() => onPlanChange(id)}
               />
               <span>
-                <strong>
-                  {DIRECTORY_PLANS[id].directoryCount} directories
-                </strong>
-                <small>${DIRECTORY_PLANS[id].price} one-time</small>
+                <strong>{ORDER_PLANS[id].directoryCount} directories</strong>
+                <small>
+                  {id === "free" ? "Free" : `$${ORDER_PLANS[id].price} one-time`}
+                </small>
               </span>
             </label>
           ))}
@@ -400,17 +417,28 @@ export function DirectoryOrderDialog({
               disabled={busy || state !== "idle"}
             >
               {state === "paying"
-                ? "Opening checkout…"
-                : `Pay $${selectedPlan.price} and submit`}{" "}
+                ? free
+                  ? "Starting your submission…"
+                  : "Opening checkout…"
+                : free
+                  ? "Submit for free"
+                  : `Pay $${selectedPlan.price} and submit`}{" "}
               <ArrowRight size={16} />
             </button>
-            <p className="catalog-refund-note">
-              Full refund until we start submitting, and the missed share back
-              if we fall short.{" "}
-              <a href="/refund-policy" target="_blank">
-                Refund policy
-              </a>
-            </p>
+            {free ? (
+              <p className="catalog-refund-note">
+                One free submission per account. You can add 100 or 300 more
+                directories from your dashboard later.
+              </p>
+            ) : (
+              <p className="catalog-refund-note">
+                Full refund until we start submitting, and the missed share back
+                if we fall short.{" "}
+                <a href="/refund-policy" target="_blank">
+                  Refund policy
+                </a>
+              </p>
+            )}
           </form>
         )}
       </div>

@@ -432,7 +432,7 @@ export function DirectoryBoard({
           website={website}
           setWebsite={setWebsite}
           plan={plan}
-          onPlanChange={setPlan}
+          onPlanChange={(next) => next !== "free" && setPlan(next)}
           fetchKey={fetchKey}
           onClosed={closeSubmission}
         />

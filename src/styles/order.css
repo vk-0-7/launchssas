@@ -1290,6 +1290,104 @@
   }
 }
 
+/* A free order's offer to add a paid plan. */
+.od-upgrade {
+  padding: 22px 24px 24px;
+  border: 1.5px solid #e9580b;
+  background: linear-gradient(180deg, #fbe6da, #fff8f3 46%, var(--card));
+}
+.od-upgrade h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 19px;
+}
+.od-upgrade h2 svg {
+  color: var(--accent);
+  font-size: 20px;
+}
+.od-upgrade > .od-muted {
+  margin-top: 4px;
+}
+.od-upgrade-plans {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+.od-upgrade-plan {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 1px 2px #14161b0a;
+}
+.od-upgrade-plan h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.od-upgrade-plan h3 span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ffe1cc;
+  color: #a33a05;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.od-upgrade-plan > p:not(.od-upgrade-price) {
+  margin-top: 8px;
+  color: var(--soft);
+}
+.od-upgrade-price {
+  margin: 16px 0 14px;
+  margin-top: auto;
+  padding-top: 16px;
+  color: var(--soft);
+}
+.od-upgrade-price strong {
+  margin-right: 4px;
+  color: var(--ink);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.od-upgrade-plan button {
+  width: 100%;
+  padding: 11px 14px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.od-upgrade-plan button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+.od-upgrade-plan .od-primary:hover {
+  background: #c94a08;
+}
+.od .od-spin {
+  vertical-align: -3px;
+  animation: od-spin 1s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .od .od-spin {
+    animation: none;
+  }
+}
+.od-upgrade [role="alert"] {
+  margin-top: 12px;
+}
+@media (max-width: 720px) {
+  .od-upgrade-plans {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Save as PDF prints only the report. */
 @media print {
   .od {
