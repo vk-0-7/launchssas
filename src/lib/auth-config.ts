@@ -19,3 +19,10 @@ export function trustedOrigins(nodeEnv: string | undefined, configuredUrl: strin
   if (nodeEnv !== "production") origins.add(LOCAL_ORIGIN);
   return [...origins];
 }
+
+/** How a new session was made, from the auth endpoint that made it. */
+export function signInMethod(path: string | undefined) {
+  if (path === "/magic-link/verify") return "email";
+  if (path === "/callback/:id" || path === "/sign-in/social") return "google";
+  return "other";
+}

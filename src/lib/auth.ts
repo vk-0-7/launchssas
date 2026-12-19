@@ -3,8 +3,9 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { env } from "~/env";
 import { db } from "~/server/db";
+import { trackServerEvent } from "~/server/analytics";
 import { sendSignInEmail } from "~/server/email";
-import { authBaseURL, trustedOrigins } from "./auth-config";
+import { authBaseURL, signInMethod, trustedOrigins } from "./auth-config";
 
 const google =
   env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
@@ -35,5 +36,23 @@ export const auth = betterAuth({
     }),
   ],
   emailAndPassword: { enabled: false },
+  // Counts for Vercel Analytics: every new session is a sign-in, and a new
+  // account is also a sign-up. Never throws, so it can't break signing in.
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (_user, context) => {
+          await trackServerEvent("Sign up", { method: signInMethod(context?.path) });
+        },
+      },
+    },
+    session: {
+      create: {
+        after: async (_session, context) => {
+          await trackServerEvent("Sign in", { method: signInMethod(context?.path) });
+        },
+      },
+    },
+  },
   trustedOrigins: trustedOrigins(process.env.NODE_ENV, env.NEXT_PUBLIC_APP_URL),
 });

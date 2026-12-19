@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authBaseURL, trustedOrigins } from "./auth-config";
+import { authBaseURL, signInMethod, trustedOrigins } from "./auth-config";
 
 describe("auth origin configuration", () => {
   it("uses the configured URL and trusts its www/apex twin", () => {
@@ -11,5 +11,12 @@ describe("auth origin configuration", () => {
     expect(() => authBaseURL("production", undefined)).toThrow();
     expect(authBaseURL("development", undefined)).toBe("http://localhost:3000");
     expect(trustedOrigins("development", undefined)).toEqual(["http://localhost:3000"]);
+  });
+
+  it("names the sign-in method from the endpoint that made the session", () => {
+    expect(signInMethod("/magic-link/verify")).toBe("email");
+    expect(signInMethod("/callback/:id")).toBe("google");
+    expect(signInMethod("/sign-in/social")).toBe("google");
+    expect(signInMethod(undefined)).toBe("other");
   });
 });

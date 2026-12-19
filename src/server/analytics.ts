@@ -9,7 +9,9 @@ export type ServerAnalyticsEvent =
   | "Purchase: launch"
   | "Purchase: directories"
   | "Purchase: ad"
-  | "Ad renewed";
+  | "Ad renewed"
+  | "Sign in"
+  | "Sign up";
 
 export async function trackServerEvent(
   name: ServerAnalyticsEvent,
