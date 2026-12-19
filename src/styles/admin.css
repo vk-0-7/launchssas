@@ -285,7 +285,10 @@
   overflow: auto;
   margin-top: 6px;
   padding-left: 18px;
-  font: 11px/1.45 ui-monospace, Menlo, monospace;
+  font:
+    11px/1.45 ui-monospace,
+    Menlo,
+    monospace;
   list-style: decimal;
   word-break: break-word;
 }
@@ -358,7 +361,11 @@
   font-size: 14px;
 }
 .admin-editor-body {
-  font: 13.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font:
+    13.5px/1.6 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
 }
 .admin-editor-row {
   display: grid;
@@ -380,4 +387,113 @@
 }
 .admin-editor-delete {
   margin-top: 28px;
+}
+
+/* Human checks (remote assist) */
+.assist-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.assist-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e6e8ee;
+  border-radius: 12px;
+  background: #fff;
+}
+.assist {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.assist-status {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.assist-status.turn {
+  color: #c2410c;
+}
+.assist-note {
+  margin: 2px 0 0;
+}
+.assist-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.assist-screen {
+  position: relative;
+  width: 100%;
+  max-width: 1280px;
+  aspect-ratio: 1280 / 900;
+  border: 1px solid #e6e8ee;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f6f7f9;
+}
+.assist-screen[data-zoom] {
+  aspect-ratio: auto;
+  max-height: 75vh;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.assist-canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.assist-screen[data-zoom] .assist-canvas {
+  width: 1280px;
+  height: 900px;
+}
+.assist-screen[data-turn] {
+  border-color: #e9580b;
+  box-shadow: 0 0 0 2px #fde7d9;
+}
+.assist-screen img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.assist-screen[data-turn] img {
+  cursor: crosshair;
+}
+.assist-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: #6b7280;
+  font-size: 14px;
+}
+.assist-tap {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  border: 2px solid #e9580b;
+  background: rgb(233 88 11 / 25%);
+  pointer-events: none;
+}
+.assist-type {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.assist-type input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #d9dbe2;
+  border-radius: 9px;
+  font-size: 16px;
 }

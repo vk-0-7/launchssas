@@ -472,11 +472,56 @@ model DirectoryTask {
   checkedAt   DateTime?
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
+  assist      AssistSession?
 
   @@unique([orderId, siteDomain])
   @@index([status, runAfter])
   @@index([siteDomain, status])
   @@map("lms_directory_task")
+}
+
+/// An admin passing a human check in the worker's browser from the admin
+/// page: the worker streams screenshots here and reads the admin's input.
+model AssistSession {
+  taskId    String        @id
+  task      DirectoryTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  adminId   String
+  /// "requested" (waiting for the worker) | "working" (the agent is at it) |
+  /// "waiting" (the admin's turn) | "finished"
+  state     String        @default("requested")
+  /// While waiting: "page", "widget" or "asked", and what the agent saw.
+  kind      String?
+  note      String?
+  /// When finished: the task's status, or "abandoned" / "interrupted".
+  result    String?
+  /// JPEG data URL of the worker's browser.
+  frame     String?
+  frameAt   DateTime?
+  pageUrl   String?
+  /// Last time the admin page asked for a frame.
+  viewerAt  DateTime      @default(now())
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  inputs    AssistInput[]
+
+  @@index([state])
+  @@map("lms_assist_session")
+}
+
+/// A tap, typed text or key from the admin, for the worker to replay.
+model AssistInput {
+  id        String        @id @default(cuid())
+  taskId    String
+  session   AssistSession @relation(fields: [taskId], references: [taskId], onDelete: Cascade)
+  /// "click" | "type" | "key" | "scroll" | "done" | "skip"
+  kind      String
+  x         Int?
+  y         Int?
+  text      String?
+  createdAt DateTime      @default(now())
+
+  @@index([taskId, createdAt])
+  @@map("lms_assist_input")
 }
 
 /// Where a customer's directory mail arrives: their listing email forwards

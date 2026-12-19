@@ -1363,10 +1363,11 @@ async function Submissions({
       </div>
       {filter === "needs_manual" && (
         <p className="admin-muted">
-          Directories behind a CAPTCHA wait here for 48 hours. To clear them,
-          run <code>pnpm worker:assist</code> on your computer: it opens Chrome,
-          fills each form and stops for you at every check. You can also finish
-          one by hand below.
+          Directories behind a CAPTCHA wait here for 48 hours.{" "}
+          <Link href="/admin/assist">Solve them from any device</Link>: the
+          agent fills in each form and hands you the check in a live view. (Or
+          run <code>pnpm worker:assist</code> on your computer to use your own
+          Chrome.) You can also finish one by hand below.
         </p>
       )}
       <div className="admin-table-wrap">
@@ -1473,7 +1474,8 @@ async function Submissions({
                         row.reason === "human_check" && (
                           <div className="admin-muted">
                             Swapped for another directory if not cleared by{" "}
-                            {when(row.runAfter)}
+                            {when(row.runAfter)} ·{" "}
+                            <Link href={`/admin/assist/${row.id}`}>Solve</Link>
                           </div>
                         )}
                       {row.listingUrl && (

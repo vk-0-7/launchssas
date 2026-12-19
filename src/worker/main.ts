@@ -7,7 +7,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type Browser } from "playwright-core";
+import { chromium, type Browser, type BrowserContext } from "playwright-core";
 import sharp from "sharp";
 import { db } from "~/server/db";
 import { notificationSender } from "~/server/email";
@@ -17,10 +17,14 @@ import { newPassword, open, seal } from "~/server/directory/secret-box";
 import { syncSubmissionSites, trackedUrl } from "~/server/directory/sites";
 import { extractProduct } from "~/server/product-ai";
 import { runAgent, type HumanHelp } from "./agent";
+import { remoteSession } from "./remote";
+import { ASSIST_VIEWPORT } from "~/server/directory/assist";
 import { openAIModel } from "./openai";
 import {
   checkLiveListings,
+  claimRemoteAssist,
   claimTask,
+  expireAssistSessions,
   loadJob,
   recordResult,
   sweep,
@@ -103,17 +107,28 @@ async function orderPricing(order: {
 export async function runTask(
   browser: Browser,
   taskId: string,
-  { assist }: { assist?: HumanHelp } = {},
+  {
+    assist,
+    onContext,
+  }: {
+    assist?: HumanHelp;
+    /**
+     * Called with the task's browser context, e.g. to stream it. What it
+     * returns runs just before the context closes.
+     */
+    onContext?: (context: BrowserContext) => (() => Promise<void>) | void;
+  } = {},
 ) {
   const { task, order, site, email, emailConnected } = await loadJob(taskId);
   const details = order.details as Record<string, string>;
   const pricing = await orderPricing(order);
   const dir = await mkdtemp(join(tmpdir(), "lms-task-"));
   const context = await browser.newContext({
-    viewport: { width: 1280, height: 900 },
+    viewport: { ...ASSIST_VIEWPORT },
     locale: "en-US",
   });
   context.setDefaultTimeout(15000);
+  const beforeClose = onContext?.(context);
   // A retry also sees mail that arrived after the last attempt gave up
   // (e.g. a slow verification email), but never mail from before the first.
   const since = new Date(
@@ -179,6 +194,7 @@ export async function runTask(
     );
     return result.outcome.kind === "error" && !!result.outcome.service;
   } finally {
+    await beforeClose?.().catch(() => undefined);
     await context.close().catch(() => undefined);
     await rm(dir, { recursive: true, force: true });
   }
@@ -233,6 +249,58 @@ async function slot() {
     if (outage && !stopping) {
       console.error("OpenAI is unavailable. Check the key and credit.");
       await new Promise((r) => setTimeout(r, 60000));
+    }
+  }
+}
+
+/**
+ * Directories an admin is solving from the admin page (remote assist): one
+ * at a time, picked up within seconds, beside the regular slots.
+ */
+async function assistLoop() {
+  let expiredAt = 0;
+  while (!stopping) {
+    if (Date.now() - expiredAt > 30000) {
+      expiredAt = Date.now();
+      await expireAssistSessions().catch((error: unknown) =>
+        console.error("Assist expiry failed:", error),
+      );
+    }
+    const taskId = await claimRemoteAssist().catch((error: unknown) => {
+      console.error("Assist claim failed:", error);
+      return null;
+    });
+    if (!taskId) {
+      await new Promise((r) => setTimeout(r, 3000));
+      continue;
+    }
+    const session = remoteSession(taskId);
+    try {
+      await runTask(await sharedBrowser(), taskId, {
+        assist: session.help,
+        onContext: (context) => session.attach(context),
+      });
+    } catch (error) {
+      console.error(`Assist ${taskId} crashed:`, error);
+      await recordResult(
+        taskId,
+        0,
+        {
+          outcome: {
+            kind: "error",
+            message: error instanceof Error ? error.message : "crashed",
+          },
+          log: [],
+          proof: null,
+        },
+        new Date(),
+        { assist: true },
+      ).catch(() => undefined);
+    } finally {
+      const task = await db.directoryTask
+        .findUnique({ where: { id: taskId }, select: { status: true } })
+        .catch(() => null);
+      await session.finish(task?.status ?? "interrupted");
     }
   }
 }
@@ -294,6 +362,7 @@ async function main() {
   process.on("SIGINT", stop);
   await Promise.all([
     housekeeping(),
+    assistLoop(),
     ...Array.from({ length: concurrency }, () => slot()),
   ]);
   await (await sharedBrowser()).close();

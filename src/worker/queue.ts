@@ -107,6 +107,65 @@ export async function claimAssistTask(
   return rows[0]?.id ?? null;
 }
 
+/**
+ * Claims a directory an admin asked to solve from the admin page (remote
+ * assist), oldest request first, and marks the session as under way.
+ */
+export async function claimRemoteAssist() {
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    UPDATE "lms_directory_task" t
+    SET "status" = 'running', "reason" = ${ASSIST}, "claimedAt" = (now() AT TIME ZONE 'utc'), "updatedAt" = (now() AT TIME ZONE 'utc')
+    WHERE t."id" = (
+      SELECT t2."id" FROM "lms_directory_task" t2
+      JOIN "lms_assist_session" a ON a."taskId" = t2."id" AND a."state" = 'requested'
+      JOIN "lms_directory_order" o ON o."id" = t2."orderId" AND o."status" = 'paid'
+      JOIN "lms_submission_site" s ON s."domain" = t2."siteDomain" AND s."mode" = 'auto'
+      WHERE t2."status" = 'needs_manual' AND t2."reason" = 'human_check'
+        AND t2."runAfter" > (now() AT TIME ZONE 'utc')
+        AND NOT EXISTS (
+          SELECT 1 FROM "lms_directory_task" r
+          WHERE r."siteDomain" = t2."siteDomain" AND r."status" = 'running'
+        )
+      ORDER BY a."createdAt", t2."id"
+      FOR UPDATE OF t2 SKIP LOCKED
+      LIMIT 1
+    )
+    RETURNING t."id"`;
+  const id = rows[0]?.id ?? null;
+  if (id)
+    await db.assistSession.update({
+      where: { taskId: id },
+      data: { state: "working" },
+    });
+  return id;
+}
+
+/**
+ * Ends remote assist sessions nobody will finish: requests the admin left
+ * (or that can't run any more), and sessions whose worker went away.
+ */
+export async function expireAssistSessions(now = new Date()) {
+  const left = await db.assistSession.updateMany({
+    where: {
+      state: "requested",
+      OR: [
+        { viewerAt: { lt: new Date(now.getTime() - 2 * MINUTE) } },
+        { task: { NOT: { status: "needs_manual", reason: "human_check" } } },
+        { task: { runAfter: { lte: now } } },
+      ],
+    },
+    data: { state: "finished", result: "abandoned" },
+  });
+  const lost = await db.assistSession.updateMany({
+    where: {
+      state: { in: ["working", "waiting"] },
+      task: { NOT: { status: "running", reason: ASSIST } },
+    },
+    data: { state: "finished", result: "interrupted" },
+  });
+  return left.count + lost.count;
+}
+
 /** How many directories wait for a person, for the assist worker's summary. */
 export async function assistBacklog(orderId: string | null = null) {
   return db.directoryTask.count({
