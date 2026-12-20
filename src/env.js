@@ -31,6 +31,8 @@ export const env = createEnv({
     R2_BUCKET_NAME: z.string().trim().min(1).optional(),
     R2_ACCESS_KEY_ID: z.string().trim().min(1).optional(),
     R2_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
+    WORKER_URL: optionalUrl,
+    WORKER_WAKE_SECRET: z.string().trim().min(16).optional(),
   },
   client: {
     NEXT_PUBLIC_APP_URL: optionalUrl,
@@ -58,6 +60,8 @@ export const env = createEnv({
     R2_BUCKET_NAME: process.env.R2_BUCKET_NAME,
     R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
     R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
+    WORKER_URL: process.env.WORKER_URL,
+    WORKER_WAKE_SECRET: process.env.WORKER_WAKE_SECRET,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     NEXT_PUBLIC_CONTACT_EMAIL: process.env.NEXT_PUBLIC_CONTACT_EMAIL,
     NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN:

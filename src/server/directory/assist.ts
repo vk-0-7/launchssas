@@ -1,3 +1,4 @@
+import { wakeWorker } from "~/server/worker-wake";
 import { z } from "zod";
 import { db } from "~/server/db";
 
@@ -130,6 +131,8 @@ export async function startAssist(
       update: fresh,
     }),
   ]);
+  // The worker picks the request up within seconds, even when idle.
+  await wakeWorker();
   return { ok: true };
 }
 

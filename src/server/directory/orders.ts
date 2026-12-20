@@ -1,3 +1,4 @@
+import { wakeWorker } from "~/server/worker-wake";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import {
@@ -98,7 +99,7 @@ export async function markOrderPaid(
 ): Promise<"paid" | "already" | "duplicate"> {
   const sites = await orderSites();
   try {
-    return await db.$transaction(async (tx) => {
+    const result = await db.$transaction(async (tx) => {
       const order = await tx.directoryOrder.findUnique({
         where: { id: orderId },
         select: {
@@ -144,6 +145,8 @@ export async function markOrderPaid(
       });
       return "paid" as const;
     });
+    if (result === "paid") await wakeWorker();
+    return result;
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
     await db.directoryOrder.updateMany({
@@ -203,7 +206,7 @@ export async function upgradeFreeOrder(
 ): Promise<"upgraded" | "already" | "not_free"> {
   const sites = await orderSites();
   const { price, directoryCount } = DIRECTORY_PLANS[plan];
-  return db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
     const order = await tx.directoryOrder.findUnique({
       where: { id: orderId },
       select: {
@@ -275,6 +278,8 @@ export async function upgradeFreeOrder(
       });
     return "upgraded";
   });
+  if (result === "upgraded") await wakeWorker();
+  return result;
 }
 
 /**

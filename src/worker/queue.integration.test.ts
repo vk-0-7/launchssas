@@ -102,7 +102,30 @@ describe.skipIf(!database)("submitting before an email is connected", () => {
     });
   });
 
+  // The tests below need this order to run out of directories: other test
+  // files may leave automatic sites in the database, so set them aside.
+  let others: string[] = [];
+  const onlyOurs = async () => {
+    others = (
+      await db.submissionSite.findMany({
+        where: { mode: "auto", domain: { notIn: [open, hidden, account] } },
+        select: { domain: true },
+      })
+    ).map((site) => site.domain);
+    await db.submissionSite.updateMany({
+      where: { domain: { in: others } },
+      data: { mode: "manual" },
+    });
+  };
+  afterAll(() =>
+    db.submissionSite.updateMany({
+      where: { domain: { in: others } },
+      data: { mode: "auto" },
+    }),
+  );
+
   it("retries once, and not at all where a directory has never worked", async () => {
+    await onlyOurs();
     const result = {
       outcome: { kind: "give_up" as const, reason: "other" as const, note: "" },
       log: [],

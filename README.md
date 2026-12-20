@@ -89,6 +89,8 @@ A paid service offering 100 submissions for $49 or 300 submissions for $99, sele
    docker run -d --restart unless-stopped --env-file .env.production getlaunched-worker
    ```
 
+   **Idle and wake-up:** with nothing to do for 2 minutes, the worker stops querying the database and closes its connections, so Neon can scale to zero; it checks again every 30 minutes. The site wakes it at once when there's work (an order paid or upgraded, an email connected, an admin retrying a directory or opening a CAPTCHA): give the worker a public domain, set `WORKER_WAKE_SECRET` (16+ characters) on both, and `WORKER_URL` (the worker's URL) on the site. The worker listens on `PORT` (`POST /wake` with `Authorization: Bearer <secret>`, `GET /health`).
+
    Without Docker, `pnpm install && pnpm exec playwright-core install --with-deps chromium && pnpm worker`. On start it syncs the site list into `lms_submission_site` (admin overrides are kept). Stop it with SIGTERM; it finishes the tasks in hand, and any task cut off is requeued after 20 minutes.
 
 Apply the migration with `pnpm db:setup`. Run the browser agent tests with `RUN_BROWSER_TESTS=1 pnpm test`.

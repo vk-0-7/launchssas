@@ -1,3 +1,4 @@
+import { wakeWorker } from "~/server/worker-wake";
 import { randomBytes, randomInt } from "node:crypto";
 import PostalMime from "postal-mime";
 import { z } from "zod";
@@ -82,6 +83,8 @@ export async function setListingEmail(
         verifyCode: null,
       },
     });
+    // Directories that needed an email can start now.
+    await wakeWorker();
     return { ok: true, status: "verified" };
   }
   const parsed = emailSchema.safeParse(email);
@@ -225,6 +228,7 @@ export async function ingestEmail(raw: string | Uint8Array, meta: InboundMeta) {
       where: { userId: inbox.userId },
       data: { status: "verified", verifiedAt: new Date(), verifyCode: null },
     });
+    await wakeWorker();
     return "verified" as const;
   }
   return "stored" as const;

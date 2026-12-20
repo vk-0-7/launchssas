@@ -1,3 +1,4 @@
+import { wakeWorker } from "~/server/worker-wake";
 import { readProof } from "~/server/storage";
 import type { Prisma } from "@prisma/client";
 import { db } from "~/server/db";
@@ -171,6 +172,7 @@ export async function resolveTask(
     `${task.siteDomain} ${url ?? ""} ${note}`.trim(),
   );
   if (action !== "retry") await completeOrderIfDone(db, task.orderId);
+  else await wakeWorker();
   return ok(
     action === "retry"
       ? "Sent back to the agent."

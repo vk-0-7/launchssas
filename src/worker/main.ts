@@ -20,6 +20,8 @@ import { runAgent, type HumanHelp } from "./agent";
 import { remoteSession } from "./remote";
 import { ASSIST_VIEWPORT } from "~/server/directory/assist";
 import { openAIModel } from "./openai";
+import { idleGate } from "./idle";
+import { startWakeServer } from "./wake-server";
 import {
   checkLiveListings,
   claimRemoteAssist,
@@ -35,6 +37,20 @@ const concurrency = Math.max(
   Math.floor(Number(process.env.WORKER_CONCURRENCY ?? 2)) || 1,
 );
 let stopping = false;
+/**
+ * The loops below (submission slots, remote assist, housekeeping) share one
+ * idle gate: with nothing to do they all go quiet and drop the database
+ * connection, so Neon can scale to zero; the web app wakes them.
+ */
+const gate = idleGate({
+  loops: concurrency + 2,
+  onIdle: async () => {
+    console.log(
+      "Nothing to do: idle until the site wakes the worker (or 30 minutes).",
+    );
+    await db.$disconnect().catch(() => undefined);
+  },
+});
 
 async function pngFile(
   dir: string,
@@ -225,27 +241,29 @@ async function slot() {
       return null;
     });
     if (!taskId) {
-      await new Promise((r) => setTimeout(r, 15000));
+      await gate.rest(15000);
       continue;
     }
-    const outage = await (async () =>
-      runTask(await sharedBrowser(), taskId))().catch(
-      async (error: unknown) => {
-        console.error(`Task ${taskId} crashed:`, error);
-        const task = await db.directoryTask
-          .findUnique({ where: { id: taskId }, select: { attempts: true } })
-          .catch(() => null);
-        await recordResult(taskId, task?.attempts ?? 99, {
-          outcome: {
-            kind: "error",
-            message: error instanceof Error ? error.message : "crashed",
-          },
-          log: [],
-          proof: null,
-        }).catch(() => undefined);
-        return false;
-      },
-    );
+    gate.begin();
+    let outage = false;
+    try {
+      outage = await runTask(await sharedBrowser(), taskId);
+    } catch (error) {
+      console.error(`Task ${taskId} crashed:`, error);
+      const task = await db.directoryTask
+        .findUnique({ where: { id: taskId }, select: { attempts: true } })
+        .catch(() => null);
+      await recordResult(taskId, task?.attempts ?? 99, {
+        outcome: {
+          kind: "error",
+          message: error instanceof Error ? error.message : "crashed",
+        },
+        log: [],
+        proof: null,
+      }).catch(() => undefined);
+    } finally {
+      gate.end();
+    }
     if (outage && !stopping) {
       console.error("OpenAI is unavailable. Check the key and credit.");
       await new Promise((r) => setTimeout(r, 60000));
@@ -271,9 +289,10 @@ async function assistLoop() {
       return null;
     });
     if (!taskId) {
-      await new Promise((r) => setTimeout(r, 3000));
+      await gate.rest(3000);
       continue;
     }
+    gate.begin();
     const session = remoteSession(taskId);
     try {
       await runTask(await sharedBrowser(), taskId, {
@@ -301,6 +320,7 @@ async function assistLoop() {
         .findUnique({ where: { id: taskId }, select: { status: true } })
         .catch(() => null);
       await session.finish(task?.status ?? "interrupted");
+      gate.end();
     }
   }
 }
@@ -320,7 +340,7 @@ async function housekeeping() {
       await deliverPendingEmails().catch((error: unknown) =>
         console.error("Email delivery failed:", error),
       );
-    await new Promise((r) => setTimeout(r, 60000));
+    await gate.rest(60000);
   }
 }
 
@@ -354,9 +374,23 @@ async function main() {
   checkSettings();
   console.log(`Synced ${await syncSubmissionSites()} directories.`);
   await sharedBrowser();
+  // Railway (and most hosts) give a PORT when the service has a domain.
+  const port = Number(process.env.PORT);
+  const secret = process.env.WORKER_WAKE_SECRET?.trim();
+  const wakeServer =
+    port && secret && secret.length >= 16
+      ? await startWakeServer({ port, secret, onWake: () => gate.wake() })
+      : null;
+  if (wakeServer) console.log(`Wake endpoint listening on port ${port}.`);
+  else
+    console.warn(
+      "Not set: PORT and WORKER_WAKE_SECRET (16+ characters). The worker can't be woken early: new work waits up to 30 minutes when it's idle.",
+    );
   const stop = () => {
     stopping = true;
     console.log("Stopping after the current tasks…");
+    gate.wake();
+    wakeServer?.close();
   };
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
