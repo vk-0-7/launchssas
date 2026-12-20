@@ -15,12 +15,6 @@ const MINUTE = 60 * 1000;
  * directory, which works about half the time.
  */
 export const MAX_ATTEMPTS = 2;
-/**
- * A directory behind a CAPTCHA waits this long for a person to clear it with
- * the assist worker (pnpm worker:assist) before it's swapped for another.
- * While it waits, its runAfter is that deadline.
- */
-export const ASSIST_WINDOW = 48 * 60 * MINUTE;
 /** An assist run that stopped reporting for this long went away. */
 const ASSIST_STALE = 60 * MINUTE;
 /** The reason a running task carries while the assist worker has it. */
@@ -95,7 +89,6 @@ export async function claimAssistTask(
       JOIN "lms_submission_site" s ON s."domain" = t2."siteDomain" AND s."mode" = 'auto'
       LEFT JOIN "lms_listing_inbox" i ON i."userId" = o."userId"
       WHERE t2."status" = 'needs_manual' AND t2."reason" = 'human_check'
-        AND t2."runAfter" > (now() AT TIME ZONE 'utc')
         AND (${orderId}::text IS NULL OR t2."orderId" = ${orderId})
         AND NOT (t2."id" = ANY(${skip}::text[]))
         AND (
@@ -106,7 +99,7 @@ export async function claimAssistTask(
           SELECT 1 FROM "lms_directory_task" r
           WHERE r."siteDomain" = t2."siteDomain" AND r."status" = 'running'
         )
-      ORDER BY t2."runAfter", t2."id"
+      ORDER BY o."paidAt", t2."updatedAt", t2."id"
       FOR UPDATE OF t2 SKIP LOCKED
       LIMIT 1
     )
@@ -128,7 +121,6 @@ export async function claimRemoteAssist() {
       JOIN "lms_directory_order" o ON o."id" = t2."orderId" AND o."status" = 'paid'
       JOIN "lms_submission_site" s ON s."domain" = t2."siteDomain" AND s."mode" = 'auto'
       WHERE t2."status" = 'needs_manual' AND t2."reason" = 'human_check'
-        AND t2."runAfter" > (now() AT TIME ZONE 'utc')
         AND NOT EXISTS (
           SELECT 1 FROM "lms_directory_task" r
           WHERE r."siteDomain" = t2."siteDomain" AND r."status" = 'running'
@@ -158,7 +150,6 @@ export async function expireAssistSessions(now = new Date()) {
       OR: [
         { viewerAt: { lt: new Date(now.getTime() - 2 * MINUTE) } },
         { task: { NOT: { status: "needs_manual", reason: "human_check" } } },
-        { task: { runAfter: { lte: now } } },
       ],
     },
     data: { state: "finished", result: "abandoned" },
@@ -179,7 +170,6 @@ export async function assistBacklog(orderId: string | null = null) {
     where: {
       status: "needs_manual",
       reason: "human_check",
-      runAfter: { gt: new Date() },
       order: { status: "paid" },
       ...(orderId ? { orderId } : {}),
     },
@@ -247,14 +237,12 @@ export async function recordResult(
     };
     worked = true;
   } else if (outcome.kind === "give_up" && outcome.reason === "human_check") {
-    // A CAPTCHA: wait for a person with the assist worker. A run that came
-    // from there (skipped, or still blocked) keeps the deadline it had.
-    data = assist
-      ? waitForPerson
-      : {
-          ...waitForPerson,
-          runAfter: new Date(now.getTime() + ASSIST_WINDOW),
-        };
+    // A CAPTCHA. Machines go first: it's set aside for the end and the next
+    // directory starts now (replaceTask). Only once the order runs out of
+    // directories does it wait for a person. A run that came from a person
+    // (skipped, or still blocked) goes back on their list.
+    data = waitForPerson;
+    if (!assist) replace = "human_check";
   } else if (outcome.kind === "give_up" && SWAP_REASONS.has(outcome.reason)) {
     data = { status: "failed", reason: outcome.reason };
     replace = outcome.reason;
@@ -263,8 +251,8 @@ export async function recordResult(
     data = { status: "queued", reason: "email_needed" };
   } else if (assist) {
     // Anything else in an assist run (an error, an email that didn't come):
-    // back to the people's list until its deadline, not to the server
-    // worker, which can't get past the check.
+    // back to the people's list, not to the server worker, which can't get
+    // past the check.
     data = waitForPerson;
   } else if (outcome.kind === "error" && outcome.service) {
     // Our AI provider was down: try again later without using up an attempt.
@@ -373,18 +361,8 @@ export async function sweep(now = new Date()) {
     },
     data: { status: "needs_manual", reason: "human_check", claimedAt: null },
   });
-  // Nobody cleared the CAPTCHA in time: swap it like any failure.
-  const expired = await db.directoryTask.findMany({
-    where: {
-      status: "needs_manual",
-      reason: "human_check",
-      runAfter: { lte: now },
-    },
-    select: { id: true, siteDomain: true, orderId: true },
-  });
-  for (const task of expired)
-    await replaceDirectory(task.id, task.siteDomain, "human_check");
-  // Only CAPTCHAs wait for a person (above). Other directories that would
+  // Only CAPTCHAs wait for a person (they stay until one clears them, or the
+  // order is complete). Other directories that would
   // (older tasks, or a site an admin moved to manual or off) are swapped.
   const swap = await db.$queryRaw<
     {
@@ -405,14 +383,11 @@ export async function sweep(now = new Date()) {
   for (const task of swap)
     // An admin switching a site off isn't the site failing.
     await replaceDirectory(task.id, task.siteDomain, task.reason, task.manual);
-  for (const orderId of new Set(
-    [...swap, ...expired].map((row) => row.orderId),
-  ))
+  for (const orderId of new Set(swap.map((row) => row.orderId)))
     await completeOrderIfDone(db, orderId);
   return {
     stale: stale.count,
     staleAssist: staleAssist.count,
-    expired: expired.length,
     replaced: swap.length,
   };
 }

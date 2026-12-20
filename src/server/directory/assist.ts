@@ -44,23 +44,25 @@ export type AssistInputData = z.infer<typeof assistInput>;
 /** States in which the worker is (or will be) on it. */
 const ACTIVE = ["requested", "working", "waiting"];
 
-const waitingWhere = (now: Date) => ({
+const waitingWhere = () => ({
   status: "needs_manual",
   reason: "human_check",
-  runAfter: { gt: now },
   order: { status: "paid" },
 });
 
-/** Directories waiting for a person, oldest deadline first. */
+/** Directories waiting for a person: earliest paid order first. */
 export async function assistQueue(limit = 50) {
   return db.directoryTask.findMany({
-    where: waitingWhere(new Date()),
-    orderBy: [{ runAfter: "asc" }, { id: "asc" }],
+    where: waitingWhere(),
+    orderBy: [
+      { order: { paidAt: "asc" } },
+      { updatedAt: "asc" },
+      { id: "asc" },
+    ],
     take: limit,
     select: {
       id: true,
       siteDomain: true,
-      runAfter: true,
       order: { select: { name: true } },
     },
   });
@@ -84,7 +86,6 @@ export async function startAssist(
     select: {
       status: true,
       reason: true,
-      runAfter: true,
       order: { select: { status: true } },
       assist: { select: { state: true } },
     },
@@ -100,7 +101,6 @@ export async function startAssist(
   const waiting =
     task.status === "needs_manual" &&
     task.reason === "human_check" &&
-    task.runAfter > now &&
     task.order.status === "paid";
   if (!waiting)
     return {
@@ -175,8 +175,12 @@ export async function assistView(taskId: string, since: Date | null) {
     session.state === "finished"
       ? ((
           await db.directoryTask.findFirst({
-            where: { ...waitingWhere(now), id: { not: taskId } },
-            orderBy: [{ runAfter: "asc" }, { id: "asc" }],
+            where: { ...waitingWhere(), id: { not: taskId } },
+            orderBy: [
+              { order: { paidAt: "asc" } },
+              { updatedAt: "asc" },
+              { id: "asc" },
+            ],
             select: { id: true },
           })
         )?.id ?? null)

@@ -131,4 +131,17 @@ describe.skipIf(!database)("submitting before an email is connected", () => {
       reason: "agent_failed",
     });
   });
+
+  it("keeps a CAPTCHA directory for a person when none is left to swap in", async () => {
+    await queue.recordResult((await task(open)).id, 1, {
+      outcome: { kind: "give_up", reason: "human_check", note: "" },
+      log: [],
+      proof: null,
+    });
+    expect(await task(open)).toMatchObject({
+      status: "needs_manual",
+      reason: "human_check",
+    });
+    expect(await queue.assistBacklog()).toBeGreaterThanOrEqual(1);
+  });
 });

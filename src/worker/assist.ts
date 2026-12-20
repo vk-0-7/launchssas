@@ -11,8 +11,8 @@
  * meets far fewer checks than the server does.
  *
  * It uses .env.local (the same DATABASE_URL, OPENAI_API_KEY and AUTH_SECRET
- * as the site). Directories nobody clears within 48 hours are swapped for
- * another one by the server worker, as before.
+ * as the site). A directory waits for a person only once its order has
+ * tried every directory the agent can do alone.
  */
 import { execFile } from "node:child_process";
 import { createInterface, type Interface } from "node:readline";

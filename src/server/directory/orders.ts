@@ -137,9 +137,9 @@ export async function markOrderPaid(
         data: sitesForOrder(sites, order.priceCents)
           .slice(0, order.directoryLimit)
           .map((site) => ({
-          orderId,
-          siteDomain: site.domain,
-        })),
+            orderId,
+            siteDomain: site.domain,
+          })),
         skipDuplicates: true,
       });
       return "paid" as const;
@@ -306,6 +306,10 @@ export async function cancelBundledOrder(checkoutId: string | null) {
  */
 export const REPLACED = "replaced";
 
+const HUMAN_CHECK = "human_check";
+/** Note on a CAPTCHA directory set aside for a person at the end. */
+export const SET_ASIDE = "Needs a person; set aside for the end.";
+
 /**
  * Takes a directory the agent can't finish out of its order and adds the
  * best directory the order doesn't have yet, so the customer still gets the
@@ -325,6 +329,7 @@ export async function replaceTask(taskId: string, reason: string) {
       },
     });
     if (!task || task.status === REPLACED) return null;
+    const paid = task.order.status === "paid";
     const used = new Set(
       (
         await tx.directoryTask.findMany({
@@ -333,26 +338,78 @@ export async function replaceTask(taskId: string, reason: string) {
         })
       ).map((row) => row.siteDomain),
     );
-    const next =
-      task.order.status === "paid"
-        ? sitesForOrder(sites, task.order.priceCents).find(
-            (site) => !used.has(site.domain),
-          )
-        : undefined;
+    const next = paid
+      ? sitesForOrder(sites, task.order.priceCents).find(
+          (site) => !used.has(site.domain),
+        )
+      : undefined;
+    if (next) {
+      // A CAPTCHA directory is set aside (hidden from the customer like any
+      // replaced one) and comes back for a person if the order runs out.
+      await tx.directoryTask.update({
+        where: { id: taskId },
+        data: {
+          status: REPLACED,
+          reason,
+          claimedAt: null,
+          note:
+            reason === HUMAN_CHECK
+              ? `${SET_ASIDE} Replaced by ${next.domain}`
+              : `Replaced by ${next.domain}`,
+        },
+      });
+      await tx.directoryTask.create({
+        data: { orderId: task.orderId, siteDomain: next.domain },
+      });
+      return next.domain;
+    }
+    // No directory left. A CAPTCHA one now waits for a person.
+    if (reason === HUMAN_CHECK && paid) {
+      await tx.directoryTask.update({
+        where: { id: taskId },
+        data: {
+          status: "needs_manual",
+          reason,
+          claimedAt: null,
+          note: null,
+        },
+      });
+      return null;
+    }
+    // Otherwise one set aside earlier for a person takes its place.
+    const setAside = paid
+      ? await tx.directoryTask.findFirst({
+          where: {
+            orderId: task.orderId,
+            status: REPLACED,
+            reason: HUMAN_CHECK,
+          },
+          orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
+          select: { id: true, siteDomain: true },
+        })
+      : null;
     await tx.directoryTask.update({
       where: { id: taskId },
+      data: setAside
+        ? {
+            status: REPLACED,
+            reason,
+            claimedAt: null,
+            note: `Replaced by ${setAside.siteDomain} (needs a person)`,
+          }
+        : { status: "failed", reason, claimedAt: null, note: null },
+    });
+    if (!setAside) return null;
+    await tx.directoryTask.update({
+      where: { id: setAside.id },
       data: {
-        status: next ? REPLACED : "failed",
-        reason,
+        status: "needs_manual",
+        reason: HUMAN_CHECK,
         claimedAt: null,
-        note: next ? `Replaced by ${next.domain}` : null,
+        note: null,
       },
     });
-    if (!next) return null;
-    await tx.directoryTask.create({
-      data: { orderId: task.orderId, siteDomain: next.domain },
-    });
-    return next.domain;
+    return setAside.siteDomain;
   });
 }
 

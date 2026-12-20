@@ -14,12 +14,6 @@ export const metadata: Metadata = {
 };
 export const dynamic = "force-dynamic";
 
-const dateFormat = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
-
 /** Directories behind a CAPTCHA, to solve from any device. */
 export default async function AssistList() {
   const user = (await auth.api.getSession({ headers: await headers() }))?.user;
@@ -39,8 +33,9 @@ export default async function AssistList() {
         <p className="admin-muted">
           These directories stopped at a CAPTCHA. Open one: the agent fills in
           the form in the worker’s browser and hands it to you at the check. Tap
-          and type on the picture, then press Done. Each waits 48 hours before
-          it’s swapped for another directory.
+          and type on the picture, then press Done. A directory only lands here
+          once its order has tried every directory the agent can do alone; the
+          rest stay set aside until then.
         </p>
         {waiting.length ? (
           <ul className="assist-list">
@@ -49,9 +44,6 @@ export default async function AssistList() {
                 <div>
                   <strong>{task.siteDomain}</strong>{" "}
                   <span className="admin-muted">for {task.order.name}</span>
-                  <div className="admin-muted">
-                    Swapped after {dateFormat.format(task.runAfter)} UTC
-                  </div>
                 </div>
                 <Link
                   className="admin-button primary"

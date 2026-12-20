@@ -284,8 +284,9 @@ describe.skipIf(!database)("directory submission service", () => {
     );
     expect(await queue.claimTask()).toBeNull();
 
-    // A CAPTCHA: the directory waits 48 hours for a person with the assist
-    // worker. The server worker never picks it up.
+    // A CAPTCHA: machines go first. The directory is set aside (counted as a
+    // failure, hidden from the customer) and the next directory the order
+    // doesn't have yet (the "manual" site, now automatic) starts right away.
     await db.submissionSite.update({
       where: { domain: sites[2] },
       data: { mode: "auto" },
@@ -296,80 +297,13 @@ describe.skipIf(!database)("directory submission service", () => {
       log: [],
       proof: null,
     });
-    const waiting = await db.directoryTask.findUniqueOrThrow({
+    const { SET_ASIDE } = await import("./orders");
+    const aside = await db.directoryTask.findUniqueOrThrow({
       where: { id: captcha },
     });
-    expect(waiting).toMatchObject({
-      status: "needs_manual",
-      reason: "human_check",
-    });
-    const deadline = waiting.runAfter.getTime();
-    expect(Math.abs(deadline - Date.now() - queue.ASSIST_WINDOW)).toBeLessThan(
-      60 * 1000,
-    );
-    expect(await queue.claimTask()).toBeNull();
-    expect(await queue.assistBacklog()).toBe(1);
-    expect(await queue.assistBacklog("another-order")).toBe(0);
-    expect(await queue.claimAssistTask("another-order")).toBeNull();
-
-    // The assist worker claims it without using up an attempt.
-    expect(await queue.claimAssistTask()).toBe(captcha);
-    expect(
-      await db.directoryTask.findUniqueOrThrow({ where: { id: captcha } }),
-    ).toMatchObject({ status: "running", reason: queue.ASSIST, attempts: 1 });
-    expect(await queue.claimAssistTask()).toBeNull();
-    // Its computer went away: back on the people's list, same deadline (and
-    // not to the server worker's queue).
-    expect(
-      await queue.sweep(new Date(Date.now() + 61 * 60 * 1000)),
-    ).toMatchObject({ stale: 0, staleAssist: 1, expired: 0 });
-    const back = await db.directoryTask.findUniqueOrThrow({
-      where: { id: captcha },
-    });
-    expect(back).toMatchObject({
-      status: "needs_manual",
-      reason: "human_check",
-      claimedAt: null,
-    });
-    expect(back.runAfter.getTime()).toBe(deadline);
-
-    // An assist run that errors (or is skipped) also goes back, same deadline.
-    expect(await queue.claimAssistTask()).toBe(captcha);
-    await queue.recordResult(
-      captcha,
-      1,
-      { outcome: { kind: "error", message: "timeout" }, log: [], proof: null },
-      new Date(),
-      { assist: true },
-    );
-    const again = await db.directoryTask.findUniqueOrThrow({
-      where: { id: captcha },
-    });
-    expect(again).toMatchObject({
-      status: "needs_manual",
-      reason: "human_check",
-      attempts: 1,
-    });
-    expect(again.runAfter.getTime()).toBe(deadline);
-    // A directory skipped this session isn't offered again.
-    expect(await queue.claimAssistTask(null, [captcha])).toBeNull();
-    expect(
-      (
-        await db.submissionSite.findUniqueOrThrow({
-          where: { domain: sites[1] },
-        })
-      ).failures,
-    ).toBe(0);
-
-    // Nobody cleared it in 48 hours: swapped for the next directory the
-    // order doesn't have yet (the "manual" site, now automatic) and counted
-    // as a failure.
-    expect(await queue.sweep(new Date(deadline + 60 * 1000))).toMatchObject({
-      expired: 1,
-    });
-    expect(
-      await db.directoryTask.findUniqueOrThrow({ where: { id: captcha } }),
-    ).toMatchObject({ status: "replaced", reason: "human_check" });
+    expect(aside).toMatchObject({ status: "replaced", reason: "human_check" });
+    expect(aside.note).toBe(`${SET_ASIDE} Replaced by ${sites[2]}`);
+    expect(await queue.assistBacklog()).toBe(0);
     expect(
       await db.submissionSite.findUniqueOrThrow({
         where: { domain: sites[1] },
@@ -389,7 +323,8 @@ describe.skipIf(!database)("directory submission service", () => {
       [sites[2], "queued"],
     ]);
 
-    // Out of attempts with nothing left to swap in: it shows as couldn't list.
+    // The replacement fails too and no directory is left: the set-aside
+    // CAPTCHA directory comes back, now waiting for a person.
     const replacement = view.tasks.find((t) => t.siteDomain === sites[2])!;
     await queue.recordResult(replacement.id, 3, {
       outcome: { kind: "give_up", reason: "other", note: "" },
@@ -400,7 +335,78 @@ describe.skipIf(!database)("directory submission service", () => {
       await db.directoryTask.findUniqueOrThrow({
         where: { id: replacement.id },
       }),
-    ).toMatchObject({ status: "failed", reason: "agent_failed" });
+    ).toMatchObject({
+      status: "replaced",
+      reason: "agent_failed",
+      note: `Replaced by ${sites[1]} (needs a person)`,
+    });
+    expect(
+      await db.directoryTask.findUniqueOrThrow({ where: { id: captcha } }),
+    ).toMatchObject({ status: "needs_manual", reason: "human_check" });
+    expect(await queue.claimTask()).toBeNull();
+    expect(await queue.assistBacklog()).toBe(1);
+    expect(await queue.assistBacklog("another-order")).toBe(0);
+    expect(await queue.claimAssistTask("another-order")).toBeNull();
+
+    // The assist worker claims it without using up an attempt.
+    expect(await queue.claimAssistTask()).toBe(captcha);
+    expect(
+      await db.directoryTask.findUniqueOrThrow({ where: { id: captcha } }),
+    ).toMatchObject({ status: "running", reason: queue.ASSIST, attempts: 1 });
+    expect(await queue.claimAssistTask()).toBeNull();
+    // Its computer went away: back on the people's list (not the server
+    // worker's queue). It never expires: it waits for a person.
+    expect(
+      await queue.sweep(new Date(Date.now() + 7 * 24 * 3600 * 1000)),
+    ).toMatchObject({ stale: 0, staleAssist: 1, replaced: 0 });
+    expect(
+      await db.directoryTask.findUniqueOrThrow({ where: { id: captcha } }),
+    ).toMatchObject({
+      status: "needs_manual",
+      reason: "human_check",
+      claimedAt: null,
+    });
+
+    // An assist run that hits the check again (or errors) also goes back,
+    // and isn't swapped or counted again.
+    for (const outcome of [
+      { kind: "give_up" as const, reason: "human_check" as const, note: "" },
+      { kind: "error" as const, message: "timeout" },
+    ]) {
+      expect(await queue.claimAssistTask()).toBe(captcha);
+      await queue.recordResult(
+        captcha,
+        1,
+        { outcome, log: [], proof: null },
+        new Date(),
+        { assist: true },
+      );
+      expect(
+        await db.directoryTask.findUniqueOrThrow({ where: { id: captcha } }),
+      ).toMatchObject({
+        status: "needs_manual",
+        reason: "human_check",
+        attempts: 1,
+      });
+    }
+    // A directory skipped this session isn't offered again.
+    expect(await queue.claimAssistTask(null, [captcha])).toBeNull();
+    expect(
+      (
+        await db.submissionSite.findUniqueOrThrow({
+          where: { domain: sites[1] },
+        })
+      ).failures,
+    ).toBe(1);
+    // The order stays open while it waits; an admin gives up on it.
+    expect(
+      (await db.directoryOrder.findUniqueOrThrow({ where: { id: orderId } }))
+        .completedAt,
+    ).toBeNull();
+    const { resolveTask } = await import("./admin");
+    expect(await resolveTask(buyer, captcha, "failed", "", "")).toMatchObject({
+      ok: true,
+    });
 
     // The listing goes live once its page links the product.
     const fetcher = vi.fn(() =>
