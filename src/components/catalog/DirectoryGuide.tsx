@@ -156,7 +156,7 @@ export function DirectoryGuide({
           {[
             [
               "Which directories do you submit to?",
-              "$49 covers 100 directories and $99 covers 300. We use directories that offer a free listing, skipping paid-only listings and those that require a backlink badge. If a directory can’t list your product, we swap in another one, so you still get the number you paid for.",
+              "$49 covers 100 directories and $99 covers 250. We use directories that offer a free listing, skipping paid-only listings and those that require a backlink badge. If a directory can’t list your product, we swap in another one, so you still get the number you paid for.",
             ],
             [
               "Do I need to connect my email?",

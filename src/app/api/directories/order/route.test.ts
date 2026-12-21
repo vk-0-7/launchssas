@@ -77,7 +77,7 @@ it("defaults older requests to the 100-directory package", async () => {
     expect.objectContaining({ priceCents: 4900 }),
   );
 });
-it("does not use the cheaper product when the 300-directory product is missing", async () => {
+it("does not use the cheaper product when the 250-directory product is missing", async () => {
   vi.stubEnv("DODO_DIRECTORY_300_PRODUCT_ID", "");
   expect((await POST(request({ ...input, plan: "growth" }))).status).toBe(503);
   expect(mocks.create).not.toHaveBeenCalled();
@@ -86,7 +86,7 @@ it("does not use the cheaper product when the 300-directory product is missing",
 it.each([
   { plan: "other" },
   { plan: "growth", priceCents: 4900 },
-  { plan: "starter", directoryLimit: 300 },
+  { plan: "starter", directoryLimit: 250 },
 ])(
   "rejects unsupported plans and client-set price or limits",
   async (extra) => {

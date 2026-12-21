@@ -7,9 +7,9 @@ export const DIRECTORY_PLANS = {
     productEnv: "DODO_DIRECTORY_100_PRODUCT_ID",
   },
   growth: {
-    name: "300 directories",
+    name: "250 directories",
     price: 99,
-    directoryCount: 300,
+    directoryCount: 250,
     productEnv: "DODO_DIRECTORY_300_PRODUCT_ID",
   },
 } as const;

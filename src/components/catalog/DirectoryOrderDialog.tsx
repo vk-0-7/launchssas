@@ -267,7 +267,9 @@ export function DirectoryOrderDialog({
               <span>
                 <strong>{ORDER_PLANS[id].directoryCount} directories</strong>
                 <small>
-                  {id === "free" ? "Free" : `$${ORDER_PLANS[id].price} one-time`}
+                  {id === "free"
+                    ? "Free"
+                    : `$${ORDER_PLANS[id].price} one-time`}
                 </small>
               </span>
             </label>
@@ -427,7 +429,7 @@ export function DirectoryOrderDialog({
             </button>
             {free ? (
               <p className="catalog-refund-note">
-                One free submission per account. You can add 100 or 300 more
+                One free submission per account. You can add 100 or 250 more
                 directories from your dashboard later.
               </p>
             ) : (

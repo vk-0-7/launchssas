@@ -209,16 +209,16 @@ describe.skipIf(!database)("submitting before an email is connected", () => {
     await db.directoryOrder.delete({ where: { id: free.id } });
   });
 
-  it("keeps a CAPTCHA directory for a person when none is left to swap in", async () => {
+  it("shows a CAPTCHA directory as couldn't list when none is left to swap in", async () => {
     await queue.recordResult((await task(open)).id, 1, {
       outcome: { kind: "give_up", reason: "human_check", note: "" },
       log: [],
       proof: null,
     });
     expect(await task(open)).toMatchObject({
-      status: "needs_manual",
+      status: "failed",
       reason: "human_check",
     });
-    expect(await queue.assistBacklog()).toBeGreaterThanOrEqual(1);
+    expect(await queue.assistBacklog()).toBe(0);
   });
 });

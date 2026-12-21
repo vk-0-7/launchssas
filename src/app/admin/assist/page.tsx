@@ -33,9 +33,8 @@ export default async function AssistList() {
         <p className="admin-muted">
           These directories stopped at a CAPTCHA. Open one: the agent fills in
           the form in the worker’s browser and hands it to you at the check. Tap
-          and type on the picture, then press Done. A directory only lands here
-          once its order has tried every directory the agent can do alone; the
-          rest stay set aside until then.
+          and type on the picture, then press Done. CAPTCHA directories are now
+          swapped automatically, so only older ones can appear here.
         </p>
         {waiting.length ? (
           <ul className="assist-list">

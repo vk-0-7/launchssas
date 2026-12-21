@@ -51,7 +51,7 @@ const FEATURES: Record<OrderPlan, string[]> = {
     "No card, no email setup",
     "AI-filled listing details you can edit",
     "Live status and listing links on your dashboard",
-    "Add 100 or 300 more anytime",
+    "Add 100 or 250 more anytime",
   ],
   starter: [
     "100 directories, the free listing on each",
@@ -61,7 +61,7 @@ const FEATURES: Record<OrderPlan, string[]> = {
     "Links tagged with UTM so you see the traffic",
   ],
   growth: [
-    "300 directories, the free listing on each",
+    "250 directories, the free listing on each",
     "Sign-ups and email confirmations done for you",
     "AI-filled listing details you can edit",
     "Live status and listing links on your dashboard",

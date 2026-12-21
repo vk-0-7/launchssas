@@ -1363,12 +1363,10 @@ async function Submissions({
       </div>
       {filter === "needs_manual" && (
         <p className="admin-muted">
-          Directories behind a CAPTCHA are set aside while the agent tries every
-          other directory; the ones an order still needs then wait here for a
-          person. <Link href="/admin/assist">Solve them from any device</Link>:
-          the agent fills in each form and hands you the check in a live view.
-          (Or run <code>pnpm worker:assist</code> on your computer to use your
-          own Chrome.) You can also finish one by hand below.
+          Directories behind a CAPTCHA are swapped for another directory
+          automatically, so nothing new waits here. Older ones can still be{" "}
+          <Link href="/admin/assist">solved from any device</Link> or finished
+          by hand below.
         </p>
       )}
       <div className="admin-table-wrap">

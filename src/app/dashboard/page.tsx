@@ -141,7 +141,7 @@ export default async function DashboardPage() {
           <Link href="/directories">Submit a product</Link>
         </h2>
         {orders.length === 0 && (
-          <p>We can submit your product to up to 300 directories for you.</p>
+          <p>We can submit your product to up to 250 directories for you.</p>
         )}
         <ul className="acct-list">
           {orders.map((order) => (

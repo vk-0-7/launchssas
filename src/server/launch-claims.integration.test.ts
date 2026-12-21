@@ -260,7 +260,7 @@ describe.skipIf(!database)("launch website claims", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("sells a $99 bundle that publishes, queues 300 directories and refunds both", async () => {
+  it("sells a $99 bundle that publishes, queues 250 directories and refunds both", async () => {
     const website = site();
     const about = "Helps founders launch their websites quickly.";
     const short = await launch(website, "claim-test-a", "Bundle", "Too short");
@@ -287,7 +287,7 @@ describe.skipIf(!database)("launch website claims", () => {
       });
     expect(await order()).toMatchObject({
       status: "pending_payment",
-      directoryLimit: 300,
+      directoryLimit: 250,
       tasks: [],
     });
 
@@ -308,7 +308,7 @@ describe.skipIf(!database)("launch website claims", () => {
     await handleDodoEvent(event, "evt_" + randomUUID());
     const paid = await order();
     expect(paid.status).toBe("paid");
-    expect(paid.tasks).toHaveLength(300);
+    expect(paid.tasks).toHaveLength(250);
 
     const admin = await import("~/server/admin");
     await db.productLaunch.update({

@@ -31,7 +31,16 @@ export const env = createEnv({
     R2_BUCKET_NAME: z.string().trim().min(1).optional(),
     R2_ACCESS_KEY_ID: z.string().trim().min(1).optional(),
     R2_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
-    WORKER_URL: optionalUrl,
+    // The worker's address; a bare domain gets https:// (a missing scheme
+    // must not fail the whole build).
+    WORKER_URL: z
+      .string()
+      .trim()
+      .transform((value) =>
+        /^https?:\/\//i.test(value) ? value : `https://${value}`,
+      )
+      .pipe(z.string().url())
+      .optional(),
     WORKER_WAKE_SECRET: z.string().trim().min(16).optional(),
   },
   client: {

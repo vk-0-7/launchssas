@@ -244,10 +244,9 @@ export async function recordResult(
     };
     worked = true;
   } else if (outcome.kind === "give_up" && outcome.reason === "human_check") {
-    // A CAPTCHA. Machines go first: it's set aside for the end and the next
-    // directory starts now (replaceTask). Only once the order runs out of
-    // directories does it wait for a person. A run that came from a person
-    // (skipped, or still blocked) goes back on their list.
+    // A CAPTCHA: swapped for the next directory like any failure (nothing
+    // waits for a person; with no directory left it couldn't list). A run
+    // an admin started by hand (skipped, or still blocked) goes back to them.
     data = waitForPerson;
     if (!assist) replace = "human_check";
   } else if (outcome.kind === "give_up" && SWAP_REASONS.has(outcome.reason)) {

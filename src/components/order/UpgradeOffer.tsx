@@ -12,7 +12,7 @@ const PITCH: Record<DirectoryPlan, string> = {
   starter:
     "100 more directories on top of your free ones, including sites that need a sign-up. We confirm the emails for you.",
   growth:
-    "300 more directories on top of your free ones: our full list of startup, SaaS and AI directories, sign-ups included.",
+    "250 more directories on top of your free ones: our full list of startup, SaaS and AI directories, sign-ups included.",
 };
 
 /**
