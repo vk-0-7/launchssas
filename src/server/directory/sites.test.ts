@@ -5,7 +5,7 @@ import { SITE_CONFIG } from "./sites";
 
 it("fills both plans with directories that need no account", () => {
   const used = SITE_CONFIG.filter((site) => site.mode !== "off");
-  expect(used).toHaveLength(674);
+  expect(used).toHaveLength(861);
   expect(used.slice(0, 250).every((site) => site.access === "open")).toBe(true);
   expect(new Set(SITE_CONFIG.map((site) => site.domain)).size).toBe(
     SITE_CONFIG.length,

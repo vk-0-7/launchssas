@@ -59,7 +59,7 @@ Register one Dodo webhook at `/api/billing/webhook` for `payment.succeeded` and 
 
 ## Directory submissions
 
-A paid service offering 100 submissions for $49 or 300 submissions for $99, selected from `src/config/submission-sites.json` (all 674 in use). The list is in priority order: directories that already accepted a product come first, open forms before ones that need an account; the last 87 are ones that looked unlikely (badge, paid-only, no form, offline, CAPTCHA, unproven) but are still tried, since the agent checks each one itself.
+A paid service offering 100 submissions for $49 or 300 submissions for $99, selected from `src/config/submission-sites.json` (all 861 in use). The list is in priority order: directories that already accepted a product come first, open forms before ones that need an account; then 87 that looked unlikely (badge, paid-only, no form, offline, CAPTCHA, unproven) and, last, 187 found in public launch lists (online when added, not yet tried); all are still tried, since the agent checks each one itself.
 
 1. On `/directories` the customer pastes their URL. The form fetches the name, tagline, description, logo and screenshot (same AI extraction as launches), they choose **100 directories for $49** or **250 directories for $99**, check the details and pay once through Dodo. One paid order per website.
 2. The Dodo webhook marks the order paid and creates tasks up to the purchased package limit. They land on `/dashboard/directories/<order>`, which shows every directory with its status (In progress, In review, Live with the listing link, Couldn't list with a plain reason).
