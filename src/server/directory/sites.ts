@@ -1,3 +1,4 @@
+import { FREE_DIRECTORIES } from "~/config/free-directories";
 import sites from "~/config/submission-sites.json";
 import { db } from "~/server/db";
 
@@ -91,14 +92,35 @@ export async function orderSites() {
   );
 }
 
-/** Free orders only get directories with an open form: no email needed. */
-export function sitesForOrder<T extends { access: string }>(
-  sites: T[],
-  priceCents: number,
-) {
-  return priceCents === 0
-    ? sites.filter((site) => site.access === "open")
-    : sites;
+const FREE_RANK = new Map(
+  FREE_DIRECTORIES.map((domain, index) => [domain, index]),
+);
+
+/**
+ * Free orders only get directories with an open form: no email needed. The
+ * hand-picked quick ones (FREE_DIRECTORIES) come first, in their order,
+ * unless one has started failing more often than it works; then the other
+ * open forms, as ranked.
+ */
+export function sitesForOrder<
+  T extends {
+    access: string;
+    domain?: string;
+    successes?: number;
+    failures?: number;
+  },
+>(sites: T[], priceCents: number) {
+  if (priceCents !== 0) return sites;
+  const rank = (site: T) => {
+    const index = site.domain ? FREE_RANK.get(site.domain) : undefined;
+    const failing = (site.failures ?? 0) > (site.successes ?? 0);
+    return index === undefined || failing ? Infinity : index;
+  };
+  return sites
+    .filter((site) => site.access === "open")
+    .map((site, order) => ({ site, order, rank: rank(site) }))
+    .sort((a, b) => a.rank - b.rank || a.order - b.order)
+    .map(({ site }) => site);
 }
 
 /** Same count as orderSites, from the bundled list (for the sales page). */
