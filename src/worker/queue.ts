@@ -207,7 +207,12 @@ export async function recordResult(
   const { outcome } = result;
   const task = await db.directoryTask.findUniqueOrThrow({
     where: { id: taskId },
-    select: { orderId: true, siteDomain: true, proof: true },
+    select: {
+      orderId: true,
+      siteDomain: true,
+      proof: true,
+      order: { select: { priceCents: true } },
+    },
   });
   // The screenshot goes to R2; the row keeps a reference (or, without R2,
   // the image itself).
@@ -219,6 +224,8 @@ export async function recordResult(
   let data: Parameters<typeof db.directoryTask.update>[0]["data"];
   let worked = false;
   let replace: string | null = null;
+  // Whether a swap counts against the directory (moves it down the list).
+  let siteFailed = true;
   if (
     outcome.kind === "submitted" ||
     outcome.kind === "live" ||
@@ -246,6 +253,16 @@ export async function recordResult(
   } else if (outcome.kind === "give_up" && SWAP_REASONS.has(outcome.reason)) {
     data = { status: "failed", reason: outcome.reason };
     replace = outcome.reason;
+  } else if (
+    outcome.kind === "give_up" &&
+    outcome.reason === "email_needed" &&
+    task.order.priceCents === 0
+  ) {
+    // A free order never asks for an email: swap it for another open form.
+    // The directory itself is fine for paid orders, so it isn't counted.
+    data = { status: "failed", reason: "email_needed" };
+    replace = "email_needed";
+    siteFailed = false;
   } else if (outcome.kind === "give_up" && outcome.reason === "email_needed") {
     // Waits in the queue until the customer connects their email.
     data = { status: "queued", reason: "email_needed" };
@@ -292,7 +309,8 @@ export async function recordResult(
       where: { domain: task.siteDomain },
       data: { successes: { increment: 1 } },
     });
-  if (replace) await replaceDirectory(taskId, task.siteDomain, replace);
+  if (replace)
+    await replaceDirectory(taskId, task.siteDomain, replace, siteFailed);
   await completeOrderIfDone(db, task.orderId);
 }
 

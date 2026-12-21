@@ -155,6 +155,60 @@ describe.skipIf(!database)("submitting before an email is connected", () => {
     });
   });
 
+  it("swaps a directory that needs an email right away on a free order", async () => {
+    await onlyOurs();
+    const free = await db.directoryOrder.create({
+      data: {
+        userId: user,
+        website: `https://free-${run}.example/`,
+        name: "Free",
+        tagline: "F",
+        description: "A description that is long enough",
+        category: "Other",
+        logo: "",
+        details: {},
+        status: "paid",
+        paidAt: new Date(),
+        priceCents: 0,
+        directoryLimit: 1,
+        tasks: {
+          create: [{ siteDomain: open, status: "running", attempts: 1 }],
+        },
+      },
+      include: { tasks: true },
+    });
+    const before = await db.submissionSite.findUniqueOrThrow({
+      where: { domain: open },
+    });
+    await queue.recordResult(free.tasks[0]!.id, 1, {
+      outcome: { kind: "give_up", reason: "email_needed", note: "" },
+      log: [],
+      proof: null,
+    });
+    // Replaced by the next open form (never the one that needs an account),
+    // and not held against the directory.
+    expect(
+      await db.directoryTask.findUniqueOrThrow({
+        where: { id: free.tasks[0]!.id },
+      }),
+    ).toMatchObject({
+      status: "replaced",
+      reason: "email_needed",
+      note: `Replaced by ${hidden}`,
+    });
+    expect(
+      await db.directoryTask.findMany({
+        where: { orderId: free.id, status: "queued" },
+        select: { siteDomain: true },
+      }),
+    ).toEqual([{ siteDomain: hidden }]);
+    expect(
+      (await db.submissionSite.findUniqueOrThrow({ where: { domain: open } }))
+        .failures,
+    ).toBe(before.failures);
+    await db.directoryOrder.delete({ where: { id: free.id } });
+  });
+
   it("keeps a CAPTCHA directory for a person when none is left to swap in", async () => {
     await queue.recordResult((await task(open)).id, 1, {
       outcome: { kind: "give_up", reason: "human_check", note: "" },
