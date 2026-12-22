@@ -299,7 +299,7 @@ model EmailNotification {
   userId    String?
   toEmail   String?
   productId String?
-  /// "comment" | "milestone" | "rank" | "digest" | "report" | "launch_status" | "directory_request" | "co_maker_invite"
+  /// "comment" | "milestone" | "rank" | "digest" | "report" | "launch_status" | "directory_request" | "directory_order" | "co_maker_invite" | "directory_offer"
   kind      String
   /// Stops repeats, e.g. "milestone:<product>:100" or "rank:<product>:1".
   dedupeKey String?        @unique
@@ -328,6 +328,8 @@ model EmailPreference {
   digest     Boolean  @default(true)
   /// The Monday email to makers with last week's views, clicks and votes.
   reports    Boolean  @default(true)
+  /// At most two emails about the directory submission service.
+  offers     Boolean  @default(true)
   updatedAt  DateTime @updatedAt
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 

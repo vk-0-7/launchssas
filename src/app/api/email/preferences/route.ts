@@ -11,6 +11,7 @@ const changes = z
     milestones: z.boolean(),
     digest: z.boolean(),
     reports: z.boolean(),
+    offers: z.boolean(),
   })
   .partial()
   .strict();

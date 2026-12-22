@@ -497,3 +497,21 @@
   border-radius: 9px;
   font-size: 16px;
 }
+.admin-offers {
+  background: #fff;
+  border: 1px solid #e6e8ee;
+  border-radius: 14px;
+  padding: 4px 16px 4px;
+  margin-bottom: 18px;
+  font-size: 14px;
+}
+.admin-offers h2 {
+  margin-top: 14px;
+}
+.admin-offers p {
+  margin: 0 0 10px;
+}
+.admin-offers a {
+  color: #c2410c;
+  text-decoration: underline;
+}

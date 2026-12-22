@@ -4,6 +4,7 @@ import { deleteOldInboundEmail } from "~/server/directory/inbox";
 import { deleteOldRateLimits } from "~/server/rate-limit";
 import { promoteDueLaunches } from "~/server/schedule";
 import { recheckBadges } from "~/server/badge-check";
+import { queueDirectoryOffers } from "~/server/directory-offers";
 import {
   deliverPendingEmails,
   queueMakerReports,
@@ -24,7 +25,7 @@ function authorized(request: Request) {
 /**
  * Daily job (see vercel.json). On Monday it queues the weekly winners email
  * and each maker's weekly report;
- * every day it sends whatever is waiting in the email outbox and deletes
+ * every day it queues the directory offers that are due, sends whatever is waiting in the email outbox and deletes
  * forwarded directory mail older than 14 days. Any scheduler
  * can call it with `Authorization: Bearer $CRON_SECRET`.
  */
@@ -38,6 +39,8 @@ export async function GET(request: Request) {
   const badges = await recheckBadges().catch(() => null);
   const digest = await queueWeeklyDigest();
   const reports = await queueMakerReports();
+  // A day after a launch goes live or a free order finishes.
+  const offers = await queueDirectoryOffers();
   // Forwarded directory mail is kept for 14 days only.
   const inboundDeleted = await deleteOldInboundEmail();
   await deleteOldRateLimits();
@@ -52,6 +55,7 @@ export async function GET(request: Request) {
     badges,
     digest,
     reports,
+    offers,
     delivered,
     inboundDeleted,
   });

@@ -19,6 +19,7 @@ import {
   type ActionResult,
   type DirectoryStatus,
 } from "~/server/admin";
+import { queueExistingMakerOffers } from "~/server/directory-offers";
 import { deliverPendingEmails } from "~/server/email-notifications";
 import {
   refundOrder,
@@ -108,6 +109,23 @@ export async function retryEmailAction(form: FormData) {
   const result = await retryEmail(user.id, text(form, "id"));
   if (result.ok) after(() => deliverPendingEmails());
   back(form, result);
+}
+
+/** The one-time directory offer to makers who launched before it existed. */
+export async function sendExistingOffersAction(form: FormData) {
+  await admin();
+  const queued = await queueExistingMakerOffers();
+  if (queued)
+    after(async () => {
+      // A big audience goes out over several batches.
+      while ((await deliverPendingEmails(50)).length) continue;
+    });
+  back(form, {
+    ok: true,
+    message: queued
+      ? `Sending the directory offer to ${queued} maker${queued === 1 ? "" : "s"}.`
+      : "Nobody to send it to: every maker has had it, bought, or turned it off.",
+  });
 }
 
 export async function removeSamplesAction(form: FormData) {

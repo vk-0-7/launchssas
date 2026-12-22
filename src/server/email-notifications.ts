@@ -5,8 +5,13 @@ import { env } from "~/env";
 import { launchWeek, WEEK_MS, weekLabel } from "~/lib/launch-week";
 import type { CoMakerPayload } from "~/server/co-makers";
 import { db } from "~/server/db";
+import {
+  offerContent,
+  type DirectoryOfferPayload,
+} from "~/server/directory-offers";
 import { notificationSender, sendEmail } from "~/server/email";
 import {
+  directoryOfferEmail,
   commentEmail,
   digestEmail,
   directoryOrderEmail,
@@ -31,12 +36,18 @@ export const COMMENT_EMAILS_PER_HOUR = 10;
 const MAX_ATTEMPTS = 3;
 const HOUR = 60 * 60 * 1000;
 
-export type EmailScope = "comments" | "milestones" | "digest" | "reports";
+export type EmailScope =
+  | "comments"
+  | "milestones"
+  | "digest"
+  | "reports"
+  | "offers";
 export const EMAIL_SCOPES: readonly EmailScope[] = [
   "comments",
   "milestones",
   "digest",
   "reports",
+  "offers",
 ];
 const SCOPE_OF = {
   comment: "comments",
@@ -44,6 +55,7 @@ const SCOPE_OF = {
   rank: "milestones",
   digest: "digest",
   report: "reports",
+  directory_offer: "offers",
 } as const;
 
 type CommentPayload = { commentId: string; reply: boolean };
@@ -227,6 +239,7 @@ export async function getEmailPreferences(userId: string) {
     milestones: row?.milestones ?? true,
     digest: row?.digest ?? true,
     reports: row?.reports ?? true,
+    offers: row?.offers ?? true,
   };
 }
 
@@ -244,6 +257,7 @@ export async function setEmailPreferences(
     milestones: row.milestones,
     digest: row.digest,
     reports: row.reports,
+    offers: row.offers,
   };
 }
 
@@ -301,6 +315,27 @@ function serviceLinks(reason: string): EmailLinks {
 }
 
 async function render(row: OutboxRow): Promise<RenderedEmail | string> {
+  if (row.kind === "directory_offer") {
+    if (!row.userId) return "no_recipient";
+    const payload = row.payload as DirectoryOfferPayload;
+    const content = await offerContent(
+      row.userId,
+      payload,
+      row.product?.id ?? null,
+    );
+    if (typeof content === "string") return content;
+    return directoryOfferEmail({
+      links: optionalLinks(
+        row.userId,
+        "offers",
+        payload.trigger === "free_done"
+          ? `you used GetLaunched’s free directory submissions for ${content.productName}`
+          : `you launched ${content.productName} on GetLaunched`,
+        "directory offers",
+      ),
+      ...content,
+    });
+  }
   if (row.kind === "launch_status") {
     if (!row.product) return "product_deleted";
     const { event, note } = row.payload as LaunchStatusPayload;

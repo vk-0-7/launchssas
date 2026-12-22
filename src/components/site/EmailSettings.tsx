@@ -7,6 +7,7 @@ type Preferences = {
   milestones: boolean;
   digest: boolean;
   reports: boolean;
+  offers: boolean;
 };
 
 const OPTIONS: { key: keyof Preferences; title: string; detail: string }[] = [
@@ -31,6 +32,12 @@ const OPTIONS: { key: keyof Preferences; title: string; detail: string }[] = [
     title: "Weekly launch report",
     detail:
       "Every Monday, last week’s views, website clicks, upvotes and comments on your launches.",
+  },
+  {
+    key: "offers",
+    title: "Directory submission offers",
+    detail:
+      "At most two emails about having us submit your product to directories.",
   },
 ];
 

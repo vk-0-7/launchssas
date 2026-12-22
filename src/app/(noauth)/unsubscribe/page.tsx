@@ -13,6 +13,7 @@ const LABELS = {
   milestones: "emails about upvote milestones and weekly rankings",
   digest: "the weekly winners email",
   reports: "the weekly report on your launches",
+  offers: "emails about our directory submission service",
 };
 
 /**

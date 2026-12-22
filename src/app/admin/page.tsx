@@ -3,6 +3,12 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { Nav } from "~/components/site/Nav";
+import {
+  existingMakerAudience,
+  OFFER_GAP_DAYS,
+  OFFER_LIMIT,
+  offerCounts,
+} from "~/server/directory-offers";
 import { auth } from "~/lib/auth";
 import { launchPlanName } from "~/config/pricing";
 import {
@@ -21,6 +27,7 @@ import {
   type LaunchFilter,
 } from "~/server/admin";
 import {
+  sendExistingOffersAction,
   closeReportAction,
   refundOrderAction,
   resolveTaskAction,
@@ -996,9 +1003,53 @@ async function Emails({
   path: string;
 }) {
   const filter = pick(params.filter, ["failed", "all"] as const, "failed");
-  const { rows, total, counts } = await listEmails(filter, page);
+  const [{ rows, total, counts }, audience, offers] = await Promise.all([
+    listEmails(filter, page),
+    existingMakerAudience(),
+    offerCounts(),
+  ]);
   return (
     <>
+      <section className="admin-offers">
+        <h2>Directory offer emails</h2>
+        <p className="admin-muted">
+          Sent automatically a day after a launch goes live and a day after a
+          free order finishes. At most {OFFER_LIMIT} per person,{" "}
+          {OFFER_GAP_DAYS} days apart, never to anyone who has paid for
+          directories, and anyone can turn them off. Sent so far: {offers.sent}{" "}
+          · waiting: {offers.pending} · skipped: {offers.skipped}.
+        </p>
+        <p>
+          Preview:{" "}
+          <a href="/api/admin/offer-preview?trigger=launch" target="_blank">
+            after a launch
+          </a>{" "}
+          ·{" "}
+          <a href="/api/admin/offer-preview?trigger=free_done" target="_blank">
+            after free directories
+          </a>{" "}
+          ·{" "}
+          <a href="/api/admin/offer-preview?trigger=existing" target="_blank">
+            to existing makers
+          </a>
+        </p>
+        <form action={sendExistingOffersAction} className="admin-toolbar">
+          <Back path={path} />
+          {audience.length ? (
+            <ConfirmSubmit
+              tone="primary"
+              confirm={`Send the directory offer to ${audience.length} maker${audience.length === 1 ? "" : "s"} now? Each person gets it once.`}
+            >
+              Send to {audience.length} existing maker
+              {audience.length === 1 ? "" : "s"}
+            </ConfirmSubmit>
+          ) : (
+            <span className="admin-muted">
+              No existing makers left to send the one-time offer to.
+            </span>
+          )}
+        </form>
+      </section>
       <div className="admin-toolbar">
         <nav className="admin-chips">
           <Link

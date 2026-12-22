@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   queueWeeklyDigest: vi.fn(),
   queueMakerReports: vi.fn(),
   deliverPendingEmails: vi.fn(),
+  queueDirectoryOffers: vi.fn(() => Promise.resolve(4)),
   deleteOldInboundEmail: vi.fn(() => Promise.resolve(3)),
 }));
 vi.mock("~/server/directory/inbox", () => ({
@@ -19,6 +20,9 @@ vi.mock("~/server/badge-check", () => ({
 }));
 vi.mock("~/server/schedule", () => ({
   promoteDueLaunches: () => Promise.resolve(2),
+}));
+vi.mock("~/server/directory-offers", () => ({
+  queueDirectoryOffers: mocks.queueDirectoryOffers,
 }));
 vi.mock("~/server/email-notifications", () => ({
   queueWeeklyDigest: mocks.queueWeeklyDigest,
@@ -61,8 +65,10 @@ it("queues the digest and reports and sends batches until the outbox is empty", 
     badges: { checked: 1, removed: 0 },
     digest: { queued: 2, reason: null },
     reports: { queued: 1, reason: null },
+    offers: 4,
     delivered: 51,
     inboundDeleted: 3,
   });
   expect(mocks.deliverPendingEmails).toHaveBeenCalledTimes(3);
+  expect(mocks.queueDirectoryOffers).toHaveBeenCalledTimes(1);
 });
