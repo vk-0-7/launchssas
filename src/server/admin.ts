@@ -15,6 +15,7 @@ import {
 } from "~/server/refunds";
 import { deleteComment } from "~/server/engagement";
 import { isUniqueViolation, lockWebsite } from "~/server/publish";
+import { refreshCatalog } from "~/server/catalog-cache";
 
 type Tx = Prisma.TransactionClient;
 export const PAGE_SIZE = 25;
@@ -121,6 +122,7 @@ export async function hideLaunch(adminId: string, id: string, note: string) {
       where: { slug: id, kind: { in: ["product", "upcoming-product"] } },
       data: { kind: "hidden-product" },
     });
+    refreshCatalog();
     await log(tx, adminId, "launch.hide", id, note);
     await closeReports(tx, "launch", id);
     await notifyMaker(tx, id, { event: "hidden", note });
@@ -170,6 +172,7 @@ export async function restoreLaunch(adminId: string, id: string) {
               : "product",
         },
       });
+      refreshCatalog();
       await log(tx, adminId, "launch.restore", id);
       await notifyMaker(tx, id, { event: "restored" });
       return ok("Launch restored. The maker was emailed.");
@@ -388,6 +391,7 @@ export async function removeSampleProducts(adminId: string) {
   const { count } = await db.catalogListing.deleteMany({
     where: { kind: "product", sample: true },
   });
+  refreshCatalog();
   await log(
     db,
     adminId,

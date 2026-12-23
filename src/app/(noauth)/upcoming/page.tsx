@@ -8,7 +8,7 @@ import { FREE_PER_WEEK } from "~/server/schedule";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
 
-export const revalidate = 300;
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: "Upcoming SaaS Launches",

@@ -7,7 +7,7 @@ import "~/styles/launches.css";
 import "~/styles/product-page.css";
 import "~/styles/blog.css";
 
-export const revalidate = 600;
+export const revalidate = 3600;
 
 type Props = { searchParams: Promise<{ page?: string }> };
 

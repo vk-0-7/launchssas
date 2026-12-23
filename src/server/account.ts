@@ -3,6 +3,7 @@ import sharp from "sharp";
 import type { MakerProfileInput } from "~/lib/maker-profile";
 import { db } from "~/server/db";
 import { dodo } from "~/server/dodo";
+import { refreshCatalog } from "~/server/catalog-cache";
 
 /** Saves a person's name, photo, bio and links. False: unreadable photo. */
 export async function saveProfile(
@@ -156,6 +157,7 @@ export async function deleteAccount(
       });
       const ids = launches.map((launch) => launch.id);
       await tx.catalogListing.deleteMany({ where: { slug: { in: ids } } });
+      refreshCatalog();
       await tx.productLaunch.deleteMany({ where: { userId } });
       // Listings show stored counts, so take this person's votes and comments
       // out of them (replies to a deleted comment go with it).

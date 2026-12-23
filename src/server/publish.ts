@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { readDetails } from "~/lib/launch";
 import { db } from "~/server/db";
 import { goLiveAt } from "~/server/schedule";
+import { refreshCatalog } from "~/server/catalog-cache";
 
 type Tx = Prisma.TransactionClient;
 
@@ -100,6 +101,7 @@ export async function publishWith(
       featured: product.plan !== "Free",
     },
   });
+  refreshCatalog();
   // First publish only (not an admin restore): tell the maker's followers.
   if (!existing) {
     const followers = await tx.makerFollow.findMany({

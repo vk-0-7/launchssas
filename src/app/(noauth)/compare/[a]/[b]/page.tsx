@@ -13,7 +13,7 @@ import { comparePath, productFacts, type ProductFacts } from "~/server/compare";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
 
-export const revalidate = 600;
+export const revalidate = 3600;
 
 type Params = { params: Promise<{ a: string; b: string }> };
 

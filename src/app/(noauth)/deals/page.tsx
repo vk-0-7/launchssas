@@ -9,7 +9,7 @@ import { activeDeals } from "~/server/deals";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
 
-export const revalidate = 600;
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: "SaaS Deals and Discounts from New Launches",

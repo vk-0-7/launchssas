@@ -5,6 +5,7 @@ import {
   queueCommentEmail,
   queueVoteEmails,
 } from "~/server/email-notifications";
+import { refreshCatalog } from "~/server/catalog-cache";
 
 export const COMMENT_MAX_LENGTH = 1000;
 export const commentBody = z.string().trim().min(1).max(COMMENT_MAX_LENGTH);
@@ -51,6 +52,7 @@ export async function setVote(
         where: { slug: productId },
         data: { score: voted ? { increment: count } : { decrement: count } },
       });
+      refreshCatalog();
       if (product.userId !== userId) {
         const dedupeKey = upvoteKey(productId, userId);
         if (voted)
@@ -144,6 +146,7 @@ export async function addComment(
       where: { slug: productId },
       data: { comments: { increment: 1 } },
     });
+    refreshCatalog();
     const notices = new Map<string, "reply" | "comment">();
     if (target && target.userId !== userId) notices.set(target.userId, "reply");
     if (product.userId !== userId && !notices.has(product.userId))
@@ -204,6 +207,7 @@ export async function deleteComment(
           comments: await tx.productComment.count({ where: { productId } }),
         },
       });
+    if (count) refreshCatalog();
     return "deleted" as const;
   });
 }

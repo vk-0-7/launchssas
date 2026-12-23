@@ -1,5 +1,5 @@
 import { weeklyWinners } from "~/server/listings";
-export const revalidate = 300;
+export const revalidate = 3600;
 
 /** The top 3 launches of last week, for the sidebar. Empty if there were none. */
 export async function GET() {

@@ -3,6 +3,7 @@ import { env } from "~/env";
 import { deleteOldInboundEmail } from "~/server/directory/inbox";
 import { deleteOldRateLimits } from "~/server/rate-limit";
 import { promoteDueLaunches } from "~/server/schedule";
+import { refreshCatalog } from "~/server/catalog-cache";
 import { recheckBadges } from "~/server/badge-check";
 import { queueDirectoryOffers } from "~/server/directory-offers";
 import {
@@ -36,6 +37,7 @@ export async function GET(request: Request) {
     return Response.json({ error: "Unauthorized." }, { status: 401 });
   const started = Date.now();
   const promoted = await promoteDueLaunches({ force: true });
+  if (promoted) refreshCatalog();
   const badges = await recheckBadges().catch(() => null);
   const digest = await queueWeeklyDigest();
   const reports = await queueMakerReports();

@@ -7,7 +7,7 @@ import {
 import type { Metadata } from "next";
 
 import { ProductBoard } from "~/components/catalog/ProductBoard";
-import { loadCatalog, loadUpcoming } from "~/server/catalog";
+import { loadCachedProducts, loadCachedUpcoming } from "~/server/catalog-cache";
 
 export const metadata: Metadata = {
   title: "Discover and Launch SaaS Products",
@@ -35,9 +35,10 @@ export default async function HomePage({
       requested >= FIRST_WEEK && requested <= lastWeek ? requested : latestWeek,
     query: typeof q === "string" ? q : "",
   };
-  // Promotes launches whose week has started before upcoming ones are read.
-  const listings = await loadCatalog("product");
-  const upcoming = await loadUpcoming(lastWeek + WEEK_MS);
+  // Cached for everyone (see catalog-cache). Loading products promotes launches
+  // whose week has started before upcoming ones are read.
+  const listings = await loadCachedProducts();
+  const upcoming = await loadCachedUpcoming(lastWeek + WEEK_MS);
 
   return (
     <ProductBoard

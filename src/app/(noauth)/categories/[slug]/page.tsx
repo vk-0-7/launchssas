@@ -8,7 +8,7 @@ import { categoryRows } from "~/server/listings";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
 
-export const revalidate = 600;
+export const revalidate = 3600;
 
 export function generateStaticParams() {
   return CATEGORIES.map((category) => ({ slug: category.slug }));
