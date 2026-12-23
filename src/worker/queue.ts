@@ -409,23 +409,34 @@ export async function sweep(now = new Date()) {
   };
 }
 
+const LIVE_CHECK_EVERY = 6 * 60 * MINUTE;
+const LIVE_CHECK_FOR = 30 * 24 * 60 * MINUTE;
+
+/** Submitted listings whose live check is due (or will be, after `now`). */
+const checkable = (now: Date) => ({
+  status: "submitted",
+  listingUrl: { not: null },
+  submittedAt: { gte: new Date(now.getTime() - LIVE_CHECK_FOR) },
+});
+
 /**
  * Submitted listings with a known URL are checked every 6 hours for 30 days;
- * once the page loads and links the product, the listing is live.
+ * once the page loads and links the product, the listing is live. Everything
+ * due is checked in one go, a few at a time, so the worker (and the
+ * database) can sleep until the next round.
  */
 export async function checkLiveListings(
   fetcher: typeof fetch = fetch,
   now = new Date(),
-  limit = 20,
+  limit = 500,
+  parallel = 8,
 ) {
   const due = await db.directoryTask.findMany({
     where: {
-      status: "submitted",
-      listingUrl: { not: null },
-      submittedAt: { gte: new Date(now.getTime() - 30 * 24 * 60 * MINUTE) },
+      ...checkable(now),
       OR: [
         { checkedAt: null },
-        { checkedAt: { lt: new Date(now.getTime() - 6 * 60 * MINUTE) } },
+        { checkedAt: { lt: new Date(now.getTime() - LIVE_CHECK_EVERY) } },
       ],
     },
     select: {
@@ -433,10 +444,21 @@ export async function checkLiveListings(
       listingUrl: true,
       order: { select: { website: true } },
     },
+    orderBy: { checkedAt: { sort: "asc", nulls: "first" } },
     take: limit,
   });
   let live = 0;
-  for (const task of due) {
+  const queue = [...due];
+  const next = async (): Promise<void> => {
+    const task = queue.shift();
+    if (!task) return;
+    if (await checkOne(task)) live++;
+    return next();
+  };
+  await Promise.all(Array.from({ length: parallel }, next));
+  return { checked: due.length, live };
+
+  async function checkOne(task: (typeof due)[number]) {
     const host = new URL(task.order.website).hostname.replace(/^www\./, "");
     let isLive = false;
     try {
@@ -456,7 +478,36 @@ export async function checkLiveListings(
         ? { status: "live", liveAt: now, checkedAt: now }
         : { checkedAt: now },
     });
-    if (isLive) live++;
+    return isLive;
   }
-  return { checked: due.length, live };
+}
+
+/**
+ * When the worker next has something to do without being woken: the
+ * earliest retry still in the future, or the next listing check. Work that
+ * is due already but can't run (waiting for a customer's email, say) starts
+ * when the web app wakes the worker, so it isn't counted. Null: nothing.
+ */
+export async function nextDueAt(now = new Date()) {
+  const [retry, check] = await Promise.all([
+    db.directoryTask.findFirst({
+      where: {
+        status: "queued",
+        runAfter: { gt: now },
+        order: { status: "paid" },
+      },
+      orderBy: { runAfter: "asc" },
+      select: { runAfter: true },
+    }),
+    db.directoryTask.findFirst({
+      where: { ...checkable(now), checkedAt: { not: null } },
+      orderBy: { checkedAt: "asc" },
+      select: { checkedAt: true },
+    }),
+  ]);
+  const times = [
+    retry?.runAfter.getTime(),
+    check?.checkedAt && check.checkedAt.getTime() + LIVE_CHECK_EVERY,
+  ].filter((time): time is number => typeof time === "number");
+  return times.length ? Math.min(...times) : null;
 }

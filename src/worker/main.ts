@@ -28,6 +28,7 @@ import {
   claimTask,
   expireAssistSessions,
   loadJob,
+  nextDueAt,
   recordResult,
   sweep,
 } from "./queue";
@@ -40,13 +41,17 @@ let stopping = false;
 /**
  * The loops below (submission slots, remote assist, housekeeping) share one
  * idle gate: with nothing to do they all go quiet and drop the database
- * connection, so Neon can scale to zero; the web app wakes them.
+ * connection, so Neon can scale to zero. The web app wakes them when there
+ * is new work; otherwise they sleep until the next retry or listing check
+ * is due (housekeeping works that out), and at most IDLE_WAIT.
  */
+const IDLE_WAIT = 6 * 60 * 60 * 1000;
 const gate = idleGate({
   loops: concurrency + 2,
+  idleWait: IDLE_WAIT,
   onIdle: async () => {
     console.log(
-      "Nothing to do: idle until the site wakes the worker (or 30 minutes).",
+      "Nothing to do: idle until the site wakes the worker or a retry or listing check is due.",
     );
     await db.$disconnect().catch(() => undefined);
   },
@@ -340,6 +345,13 @@ async function housekeeping() {
       await deliverPendingEmails().catch((error: unknown) =>
         console.error("Email delivery failed:", error),
       );
+    gate.wakeAt(
+      await nextDueAt().catch((error: unknown) => {
+        console.error("Next due time failed:", error);
+        // Look again in half an hour rather than sleeping the full wait.
+        return Date.now() + 30 * 60_000;
+      }),
+    );
     await gate.rest(60000);
   }
 }
@@ -384,7 +396,7 @@ async function main() {
   if (wakeServer) console.log(`Wake endpoint listening on port ${port}.`);
   else
     console.warn(
-      "Not set: PORT and WORKER_WAKE_SECRET (16+ characters). The worker can't be woken early: new work waits up to 30 minutes when it's idle.",
+      "Not set: PORT and WORKER_WAKE_SECRET (16+ characters). The worker can't be woken early: new work waits up to 6 hours when it's idle.",
     );
   const stop = () => {
     stopping = true;

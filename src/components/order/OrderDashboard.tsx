@@ -86,15 +86,14 @@ export function OrderDashboard({
   useEffect(() => {
     setTimeZone(undefined);
   }, []);
-  // Keep the numbers fresh while the page is open.
+  // Keep the numbers fresh while the page is open and the order is running.
+  // A finished order only changes when a listing goes live (checked every
+  // 6 hours), so it isn't polled: that kept the database awake.
   useEffect(() => {
-    if (!paid) return;
-    const timer = setInterval(
-      () => {
-        if (document.visibilityState === "visible") router.refresh();
-      },
-      finished ? 300_000 : 30_000,
-    );
+    if (!paid || finished) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, 30_000);
     return () => clearInterval(timer);
   }, [paid, finished, router]);
 
@@ -186,18 +185,18 @@ export function OrderDashboard({
   const steps = [
     unverified &&
       (!order.free || needEmail > 0) && {
-      key: "email",
-      Icon: RiAtLine,
-      title: needEmail
-        ? `${needEmail} ${needEmail === 1 ? "directory needs" : "directories need"} your email`
-        : "Connect your email",
-      text: needEmail
-        ? "They send a sign-up link or code. Connect your email and forward its mail to us, and we’ll submit these too."
-        : "We’re already submitting to directories that don’t need it. Connect it now in case one asks for a sign-up.",
-      action: "Connect email",
-      ActionIcon: RiAtLine,
-      go: () => open("email"),
-    },
+        key: "email",
+        Icon: RiAtLine,
+        title: needEmail
+          ? `${needEmail} ${needEmail === 1 ? "directory needs" : "directories need"} your email`
+          : "Connect your email",
+        text: needEmail
+          ? "They send a sign-up link or code. Connect your email and forward its mail to us, and we’ll submit these too."
+          : "We’re already submitting to directories that don’t need it. Connect it now in case one asks for a sign-up.",
+        action: "Connect email",
+        ActionIcon: RiAtLine,
+        go: () => open("email"),
+      },
     paid &&
       !finished &&
       !order.free &&

@@ -9,8 +9,12 @@
  * once per `idleWait`, so the database wakes once rather than once per
  * loop. When every loop is parked, `onIdle` runs (the worker closes its
  * database connections). `wake()` (the web app pinging the worker) ends
- * the wait at once.
+ * the wait at once, and `wakeAt(time)` ends it early when something is
+ * due then (a retry, the next listing check).
  */
+/** A due time already passed still waits this long, so it can never spin. */
+const MIN_IDLE_DELAY = 60_000;
+
 export function idleGate({
   loops,
   activeFor = 2 * 60_000,
@@ -30,11 +34,19 @@ export function idleGate({
   let release: () => void = () => undefined;
   let signal = new Promise<void>((resolve) => (release = resolve));
   let idleTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The earliest time something is due, if sooner than idleWait. */
+  let dueAt: number | null = null;
+  const idleDelay = () =>
+    Math.max(
+      MIN_IDLE_DELAY,
+      Math.min(idleWait, dueAt === null ? Infinity : dueAt - now()),
+    );
 
   /** Lets every waiting loop go now. */
   const fire = () => {
     if (idleTimer) clearTimeout(idleTimer);
     idleTimer = null;
+    dueAt = null;
     const go = release;
     signal = new Promise<void>((resolve) => (release = resolve));
     go();
@@ -58,6 +70,18 @@ export function idleGate({
       lastWork = now();
       fire();
     },
+    /**
+     * Something is due at `time` (ms): an idle wait ends then rather than
+     * after the full idleWait. Earlier calls win until the wait ends.
+     */
+    wakeAt(time: number | null) {
+      if (time === null || (dueAt !== null && dueAt <= time)) return;
+      dueAt = time;
+      if (idleTimer) {
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(fire, idleDelay());
+      }
+    },
     /** How many loops are parked (for tests). */
     parked: () => parked,
     /**
@@ -78,7 +102,7 @@ export function idleGate({
         return;
       }
       const wait = signal;
-      idleTimer ??= setTimeout(fire, idleWait);
+      idleTimer ??= setTimeout(fire, idleDelay());
       parked++;
       try {
         if (parked === loops) await onIdle();

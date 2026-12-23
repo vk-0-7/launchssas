@@ -65,4 +65,45 @@ describe("the worker going quiet", () => {
     await vi.advanceTimersByTimeAsync(15_000);
     expect(again).toBe(true);
   });
+
+  it("sleeps only until the next retry or check is due", async () => {
+    vi.useFakeTimers();
+    const hours = 60 * 60_000;
+    const gate = idleGate({ loops: 2, activeFor: 60_000, idleWait: 6 * hours });
+    await vi.advanceTimersByTimeAsync(61_000);
+    // A retry is due in 40 minutes: known before the loops park...
+    gate.wakeAt(Date.now() + 40 * 60_000);
+    let woke = 0;
+    void gate.rest(15_000).then(() => woke++);
+    await settle();
+    // ...and a sooner one learned while parked moves the timer up.
+    gate.wakeAt(Date.now() + 20 * 60_000);
+    gate.wakeAt(Date.now() + 30 * 60_000);
+    void gate.rest(15_000).then(() => woke++);
+    await vi.advanceTimersByTimeAsync(20 * 60_000 - 1);
+    expect(woke).toBe(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(woke).toBe(2);
+    // Once woken, the old due time is forgotten: the next sleep is the full
+    // wait.
+    await vi.advanceTimersByTimeAsync(61_000);
+    void gate.rest(15_000).then(() => woke++);
+    await vi.advanceTimersByTimeAsync(6 * hours - 1);
+    expect(woke).toBe(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(woke).toBe(3);
+  });
+
+  it("never spins on a due time already passed", async () => {
+    vi.useFakeTimers();
+    const gate = idleGate({ loops: 1, activeFor: 60_000, idleWait: 3_600_000 });
+    await vi.advanceTimersByTimeAsync(61_000);
+    gate.wakeAt(Date.now() - 5_000);
+    let woke = false;
+    void gate.rest(15_000).then(() => (woke = true));
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(woke).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(woke).toBe(true);
+  });
 });

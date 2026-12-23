@@ -75,23 +75,19 @@ export function LaunchShell({
   useEffect(() => {
     if (!home) return;
     const controller = new AbortController();
-    const refresh = () =>
-      void fetch("/api/ads/active", { signal: controller.signal })
-        .then((r) => (r.ok ? r.json() : []))
-        .then((items: PublicAd[]) => setAds(items))
-        .catch(() => {
-          /* Keep the ad placeholders if inventory is unavailable. */
-        });
-    refresh();
-    const timer = setInterval(refresh, 60_000);
+    // Once per visit: polling kept the database awake around the clock for
+    // any home page left open in a tab.
+    void fetch("/api/ads/active", { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((items: PublicAd[]) => setAds(items))
+      .catch(() => {
+        /* Keep the ad placeholders if inventory is unavailable. */
+      });
     void fetch("/api/launch/last-week", { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : []))
       .then((items: LastWinner[]) => setWinners(items))
       .catch(() => undefined);
-    return () => {
-      controller.abort();
-      clearInterval(timer);
-    };
+    return () => controller.abort();
   }, [home]);
 
   function showLastWeek() {

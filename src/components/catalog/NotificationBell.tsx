@@ -8,7 +8,13 @@ import type { PublicNotification } from "~/server/engagement";
 
 type Feed = { unread: number; items: PublicNotification[] };
 
-const POLL_MS = 60_000;
+/**
+ * How often an open, visible tab checks for new notifications. Each check
+ * wakes the database, so it stays well above Neon's 5-minute sleep timer;
+ * coming back to the tab checks at once.
+ */
+const POLL_MS = 15 * 60_000;
+const RECHECK_AFTER_MS = 60_000;
 
 function ago(iso: string) {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 6e4));
@@ -70,11 +76,27 @@ export function NotificationBell({
   useEffect(() => {
     setFeed(null);
     if (!userId) return;
-    void load();
+    let last = Date.now();
+    const check = () => {
+      last = Date.now();
+      void load();
+    };
+    check();
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void load();
+      if (document.visibilityState === "visible") check();
     }, POLL_MS);
-    return () => clearInterval(timer);
+    const back = () => {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - last > RECHECK_AFTER_MS
+      )
+        check();
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", back);
+    };
   }, [userId, load]);
 
   useEffect(() => {

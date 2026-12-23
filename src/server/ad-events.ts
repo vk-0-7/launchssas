@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db } from "./db";
 import { dodo } from "./dodo";
 import { trackServerEvent } from "./analytics";
+import { refreshActiveAds } from "./ads-cache";
 
 export async function handleAdEvent(event: unknown) {
   const parsed = z
@@ -59,6 +60,7 @@ export async function handleAdEvent(event: unknown) {
       ...(extendsPaidWeek ? { paidUntil } : {}),
     },
   });
+  refreshActiveAds();
   // A paid week that moves paidUntil forward is counted once, even when the
   // webhook is delivered again.
   if (payment && extendsPaidWeek)

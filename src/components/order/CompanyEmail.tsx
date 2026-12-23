@@ -43,15 +43,21 @@ export function CompanyEmail({
     }).catch(() => null);
     if (response?.ok) setInbox((await response.json()) as InboxState);
   }
-  // While a test email is on its way, check for it.
+  // While a test email is on its way, check for it (in a visible tab, for
+  // 15 minutes at most: each check wakes the database).
   useEffect(() => {
     if (verified) {
       router.refresh();
       return;
     }
-    const timer = setInterval(() => void refresh(), 5000);
+    if (!pending) return;
+    const until = Date.now() + 15 * 60_000;
+    const timer = setInterval(() => {
+      if (Date.now() > until) clearInterval(timer);
+      else if (document.visibilityState === "visible") void refresh();
+    }, 5000);
     return () => clearInterval(timer);
-  }, [verified, router]);
+  }, [verified, pending, router]);
 
   async function save(mode: "direct" | "forward") {
     setSending(true);

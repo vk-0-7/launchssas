@@ -3,6 +3,7 @@ import sharp, { type Sharp } from "sharp";
 import type { z } from "zod";
 import type { adEditInput } from "~/lib/ads";
 import { db } from "~/server/db";
+import { refreshActiveAds } from "./ads-cache";
 import type { StatEvent } from "~/server/stats";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -176,6 +177,7 @@ export async function updateAd(
       editedAt: new Date(),
     },
   });
+  refreshActiveAds();
   return { ok: true };
 }
 

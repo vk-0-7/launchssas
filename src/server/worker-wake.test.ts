@@ -33,6 +33,14 @@ describe("waking the worker", () => {
     const errors = vi.spyOn(console, "error").mockReturnValue(undefined);
     const down = vi.fn(() => Promise.reject(new Error("ECONNREFUSED")));
     expect(await wakeWorker(down as unknown as typeof fetch)).toBe(false);
+    expect(down).toHaveBeenCalledTimes(2);
+    expect(errors).toHaveBeenCalledOnce();
+    // A worker that was restarting answers the second time.
+    const restarting = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("ECONNRESET"))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    expect(await wakeWorker(restarting as unknown as typeof fetch)).toBe(true);
     expect(errors).toHaveBeenCalledOnce();
     errors.mockRestore();
   });
