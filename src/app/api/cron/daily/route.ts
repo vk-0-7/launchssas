@@ -3,7 +3,7 @@ import { env } from "~/env";
 import { deleteOldInboundEmail } from "~/server/directory/inbox";
 import { deleteOldRateLimits } from "~/server/rate-limit";
 import { promoteDueLaunches } from "~/server/schedule";
-import { refreshCatalog } from "~/server/catalog-cache";
+import { refreshCatalog } from "~/server/catalog-refresh";
 import { recheckBadges } from "~/server/badge-check";
 import { queueDirectoryOffers } from "~/server/directory-offers";
 import {

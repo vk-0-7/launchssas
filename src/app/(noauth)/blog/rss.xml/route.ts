@@ -1,5 +1,5 @@
 import { absoluteUrl, siteConfig } from "~/config/site";
-import { listPosts } from "~/server/blog";
+import { cachedPosts } from "~/server/catalog-cache";
 
 export const revalidate = 3600;
 
@@ -12,7 +12,7 @@ const escape = (text: string) =>
 
 /** RSS 2.0 feed of the newest posts. */
 export async function GET() {
-  const { posts } = await listPosts(1);
+  const { posts } = await cachedPosts(1);
   const items = posts
     .map((post) => {
       const url = absoluteUrl(`/blog/${post.slug}`);

@@ -1,4 +1,5 @@
 import { madeBy } from "~/server/co-makers";
+import { refreshCatalog } from "~/server/catalog-refresh";
 import { db } from "~/server/db";
 
 /**
@@ -13,6 +14,7 @@ export async function setFollow(
   if (followerId === makerId) return false;
   if (!on) {
     await db.makerFollow.deleteMany({ where: { followerId, makerId } });
+    refreshCatalog();
     return true;
   }
   const launch = await db.productLaunch.findFirst({
@@ -24,6 +26,7 @@ export async function setFollow(
     data: [{ followerId, makerId }],
     skipDuplicates: true,
   });
+  refreshCatalog();
   return true;
 }
 

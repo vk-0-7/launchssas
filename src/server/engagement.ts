@@ -5,7 +5,7 @@ import {
   queueCommentEmail,
   queueVoteEmails,
 } from "~/server/email-notifications";
-import { refreshCatalog } from "~/server/catalog-cache";
+import { refreshCatalog } from "~/server/catalog-refresh";
 
 export const COMMENT_MAX_LENGTH = 1000;
 export const commentBody = z.string().trim().min(1).max(COMMENT_MAX_LENGTH);

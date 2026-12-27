@@ -1,30 +1,19 @@
-import { db } from "~/server/db";
+import { cachedAds } from "~/server/catalog-cache";
+
+export const dynamic = "force-dynamic";
+
 /**
- * The ads running now, for the home page. Cached for 10 minutes so visitors
- * don't each wake the database; a paid, renewed or edited ad drops the
- * cache (refreshActiveAds). An ad whose week ran out can show up to 10
- * minutes longer.
+ * The ads running now, for the home page. The list is cached (see
+ * catalog-cache) so visitors don't each wake the database; an ad whose time
+ * ran out since is left out here.
  */
-export const revalidate = 600;
 export async function GET() {
   try {
-    const ads = await db.adBooking.findMany({
-      where: {
-        status: { in: ["active", "past_due"] },
-        paidUntil: { gt: new Date() },
-      },
-      select: {
-        id: true,
-        website: true,
-        name: true,
-        tagline: true,
-        logo: true,
-        previewImage: true,
-        slot: true,
-      },
-      orderBy: { createdAt: "asc" },
-    });
-    return Response.json(ads);
+    const now = Date.now();
+    const ads = (await cachedAds()).filter(
+      (ad) => ad.paidUntil && ad.paidUntil.getTime() > now,
+    );
+    return Response.json(ads.map(({ paidUntil: _paidUntil, ...ad }) => ad));
   } catch {
     return Response.json([], { headers: { "Cache-Control": "no-store" } });
   }

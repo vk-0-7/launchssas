@@ -17,7 +17,10 @@ describe.skipIf(!database)("when the idle worker next has work", () => {
   let queue: typeof Queue;
   const run = randomUUID().slice(0, 8);
   const user = `due-${run}`;
-  const T = new Date(Date.UTC(2200, 0, 1) + Math.floor(Math.random() * 1e9));
+  // Three hours into a 6-hour round of checks, on a random day.
+  const T = new Date(
+    Date.UTC(2200, 0, 1) + Math.floor(Math.random() * 1000) * 24 * HOUR + 3 * HOUR,
+  );
   const at = (ms: number) => new Date(T.getTime() + ms);
   let retry = "";
   let laterCheck = "";
@@ -112,7 +115,7 @@ describe.skipIf(!database)("when the idle worker next has work", () => {
     ).toEqual({ checked: 12, live: 1 });
     expect(most).toBeLessThanOrEqual(8);
     expect(most).toBeGreaterThan(1);
-    // The one checked two hours ago waits for its turn.
+    // The one checked two hours ago, in this round, waits for the next.
     expect(fetcher.mock.calls.map(([url]) => url)).not.toContain(
       `https://checked-${run}.example/listing`,
     );
@@ -124,13 +127,12 @@ describe.skipIf(!database)("when the idle worker next has work", () => {
       where: { id: retry },
       data: { status: "failed" },
     });
-    // Checked 2 hours before T: next due 4 hours after it.
-    expect(await queue.nextDueAt(T)).toBe(at(4 * HOUR).getTime());
+    // Every listing shares the next round, whenever it was last checked.
+    expect(await queue.nextDueAt(T)).toBe(at(3 * HOUR).getTime());
     await db.directoryTask.update({
       where: { id: laterCheck },
       data: { status: "live" },
     });
-    // Then the 11 just checked, 6 hours on.
-    expect(await queue.nextDueAt(T)).toBe(at(6 * HOUR).getTime());
+    expect(await queue.nextDueAt(T)).toBe(at(3 * HOUR).getTime());
   });
 });

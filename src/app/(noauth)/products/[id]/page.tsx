@@ -40,22 +40,24 @@ import { launchWeek, weekLabel } from "~/lib/launch-week";
 import { db } from "~/server/db";
 import { websiteRel } from "~/server/badge-check";
 import { isAdmin } from "~/server/admin";
-import { articleFor } from "~/server/blog";
-import { relaunchLinks, relaunchStatus } from "~/server/relaunch";
-import { coMakerInvites, coMakers } from "~/server/co-makers";
-import { activeDeal } from "~/server/deals";
-import { productReviews } from "~/server/reviews";
-import { similarRows } from "~/server/listings";
+import { cachedProductPage } from "~/server/catalog-cache";
+import { relaunchStatus } from "~/server/relaunch";
+import { coMakerInvites } from "~/server/co-makers";
+import { readProductPage } from "~/server/product-page";
 import { launchStats } from "~/server/stats";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
 
 export const dynamic = "force-dynamic";
 
-const loadProduct = cache(async (id: string) => {
-  if (!/^[a-z0-9]{1,40}$/i.test(id)) return null;
-  return db.productLaunch.findUnique({ where: { id } });
-});
+const viewer = cache(
+  async () => (await auth.api.getSession({ headers: await headers() }))?.user,
+);
+
+/** Signed-in people see live data; everyone else the shared cached copy. */
+const load = cache(async (id: string) =>
+  (await viewer()) ? readProductPage(id) : cachedProductPage(id),
+);
 
 const dateFormat = new Intl.DateTimeFormat("en", {
   month: "long",
@@ -69,7 +71,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
-  const product = await loadProduct((await params).id);
+  const product = (await load((await params).id))?.product;
   if (!product?.published) return { robots: { index: false, follow: false } };
   const title = `${product.name}: ${product.tagline}`;
   const description =
@@ -89,49 +91,28 @@ export default async function ProductPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const product = await loadProduct((await params).id);
-  const session = await auth.api.getSession({ headers: await headers() });
-  const viewerId = session?.user?.id;
-  const isMaker = !!product && product.userId === viewerId;
+  const page = await load((await params).id);
+  const user = await viewer();
+  const viewerId = user?.id;
+  const isMaker = !!page && page.product.userId === viewerId;
   // Only the maker can see a launch before it's public.
-  if (!product || (!product.published && !isMaker)) notFound();
+  if (!page || (!page.product.published && !isMaker)) notFound();
 
-  const details = readDetails(product.details);
-  const category = details.category ? categoryFor(details.category) : null;
-  const [
+  const {
+    product,
     listing,
     maker,
     comments,
-    vote,
     similar,
     deal,
-    ownDeal,
     reviews,
-    saved,
     team,
-    invites,
     article,
-  ] = await Promise.all([
-    db.catalogListing.findUnique({
-      where: { slug: product.id },
-      select: { score: true, launchedAt: true, kind: true },
-    }),
-    db.user.findUnique({
-      where: { id: product.userId },
-      select: { name: true },
-    }),
-    db.productComment.findMany({
-      where: { productId: product.id },
-      orderBy: { createdAt: "asc" },
-      take: 500,
-      select: {
-        id: true,
-        body: true,
-        createdAt: true,
-        parentId: true,
-        user: { select: { id: true, name: true, image: true } },
-      },
-    }),
+    relaunched,
+  } = page;
+  const details = readDetails(product.details);
+  const category = details.category ? categoryFor(details.category) : null;
+  const [vote, ownDeal, saved, invites] = await Promise.all([
     viewerId
       ? db.productVote.findUnique({
           where: {
@@ -140,10 +121,6 @@ export default async function ProductPage({
           select: { userId: true },
         })
       : null,
-    category && product.published
-      ? similarRows(product.id, category.slug).catch(() => [])
-      : [],
-    product.published && !product.issue ? activeDeal(product.id) : null,
     // The maker edits their deal even after it ends.
     isMaker && !product.issue
       ? db.productDeal.findUnique({
@@ -151,7 +128,6 @@ export default async function ProductPage({
           select: { title: true, code: true, url: true, endsAt: true },
         })
       : null,
-    product.published ? productReviews(product.id).catch(() => null) : null,
     viewerId
       ? db.collectionItem.findFirst({
           where: {
@@ -161,9 +137,7 @@ export default async function ProductPage({
           select: { productId: true },
         })
       : null,
-    coMakers(product.id),
     isMaker ? coMakerInvites(product.id) : [],
-    product.published ? articleFor(product.id) : null,
   ]);
   // The owner and the co-makers who accepted.
   const makerIds = [product.userId, ...team.map((person) => person.id)];
@@ -172,12 +146,10 @@ export default async function ProductPage({
     d && { ...d, endsAt: d.endsAt?.toISOString() ?? null };
   const stats =
     isMaker && product.published ? await launchStats(product.id) : null;
-  const [relaunched, relaunch] = await Promise.all([
-    product.published
-      ? relaunchLinks(product.id)
-      : { previous: null, next: null },
-    onTeam && product.published ? relaunchStatus(product.id, viewerId) : null,
-  ]);
+  const relaunch =
+    onTeam && product.published
+      ? await relaunchStatus(product.id, viewerId)
+      : null;
   const launchedAt = listing?.launchedAt ?? null;
   // Booked for a week that hasn't started: visible, but not on the board yet.
   const upcoming =
@@ -560,11 +532,11 @@ export default async function ProductPage({
             name={product.name}
             open={product.published && !upcoming}
             viewer={
-              session?.user
+              user
                 ? {
-                    id: session.user.id,
+                    id: user.id,
                     isMaker: onTeam,
-                    isAdmin: isAdmin(session.user),
+                    isAdmin: isAdmin(user),
                   }
                 : null
             }

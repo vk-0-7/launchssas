@@ -9,7 +9,8 @@ import {
   pricingText,
   ratingText,
 } from "~/lib/compare-format";
-import { comparePath, productFacts, type ProductFacts } from "~/server/compare";
+import { cachedFacts } from "~/server/catalog-cache";
+import { comparePath, type ProductFacts } from "~/server/compare";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
 
@@ -20,7 +21,7 @@ type Params = { params: Promise<{ a: string; b: string }> };
 async function load(params: Params["params"]) {
   const { a, b } = await params;
   if (a === b) return null;
-  const facts = await productFacts([a, b]).catch(() => []);
+  const facts = await cachedFacts(a, b).catch(() => []);
   return facts.length === 2 ? (facts as [ProductFacts, ProductFacts]) : null;
 }
 

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LaunchList } from "~/components/catalog/LaunchList";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { weekLabel } from "~/lib/launch-week";
-import { weeklyWinners } from "~/server/listings";
+import { cachedWinners } from "~/server/catalog-cache";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
 
@@ -24,7 +24,7 @@ const range = new Intl.DateTimeFormat("en", {
 });
 
 export default async function WinnersPage() {
-  const weeks = await weeklyWinners().catch(() => []);
+  const weeks = await cachedWinners(52).catch(() => []);
   return (
     <LaunchShell className="product-page">
       <article className="product list-page">

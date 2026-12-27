@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
-import { db } from "~/server/db";
+import { cachedProductLogo } from "~/server/catalog-cache";
 
 export const alt = "Product launch on GetLaunched";
 export const size = { width: 1200, height: 630 };
@@ -26,10 +26,7 @@ export default async function Image({
 }) {
   const { id } = await params;
   const product = /^[a-z0-9]{1,40}$/i.test(id)
-    ? await db.productLaunch.findFirst({
-        where: { id, published: true },
-        select: { name: true, tagline: true, logo: true },
-      })
+    ? await cachedProductLogo(id)
     : null;
   const logo = product ? await logoPng(product.logo) : null;
   return new ImageResponse(

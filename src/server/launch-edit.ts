@@ -2,7 +2,7 @@ import type { z } from "zod";
 import { launchSchema } from "~/lib/launch";
 import { db } from "~/server/db";
 import { normalizeLaunchImage } from "~/server/launch-images";
-import { refreshCatalog } from "~/server/catalog-cache";
+import { refreshCatalog } from "~/server/catalog-refresh";
 
 /** What a maker can change after launching. The website and plan are fixed. */
 export const launchEditSchema = launchSchema.pick({

@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { db } from "~/server/db";
+import { cachedProductLogo } from "~/server/catalog-cache";
 
 /**
  * The product's logo as a 128px PNG. Stored logos are WebP data URLs, which
@@ -11,10 +11,7 @@ export async function GET(
 ) {
   const { id } = await params;
   const product = /^[a-z0-9]{1,40}$/i.test(id)
-    ? await db.productLaunch.findFirst({
-        where: { id, published: true },
-        select: { logo: true },
-      })
+    ? await cachedProductLogo(id)
     : null;
   const data = product?.logo.startsWith("data:image/")
     ? Buffer.from(product.logo.split(",")[1] ?? "", "base64")

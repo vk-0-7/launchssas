@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { auth } from "~/lib/auth";
 import { isAdmin } from "~/server/admin";
+import { refreshCatalog } from "~/server/catalog-refresh";
 import {
   BlogAIError,
   deletePost,
@@ -26,6 +27,7 @@ const notice = (path: string, message: string, ok: boolean) =>
   `${path}?notice=${encodeURIComponent(message)}&ok=${ok ? 1 : 0}`;
 
 function refresh(slug?: string) {
+  refreshCatalog();
   revalidatePath("/blog");
   if (slug) revalidatePath(`/blog/${slug}`);
 }

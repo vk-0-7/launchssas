@@ -8,7 +8,8 @@ import { absoluteUrl, siteConfig } from "~/config/site";
 import { auth } from "~/lib/auth";
 import { headings, Markdown, readingMinutes } from "~/lib/markdown";
 import { isAdmin } from "~/server/admin";
-import { morePosts, postBySlug } from "~/server/blog";
+import { postBySlug } from "~/server/blog";
+import { cachedMorePosts, cachedPost } from "~/server/catalog-cache";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
 import "~/styles/blog.css";
@@ -30,7 +31,7 @@ async function load({ params, searchParams }: Props) {
   const preview =
     wantsPreview &&
     isAdmin((await auth.api.getSession({ headers: await headers() }))?.user);
-  return postBySlug(slug, preview);
+  return preview ? postBySlug(slug, true) : cachedPost(slug);
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
@@ -61,7 +62,7 @@ export default async function BlogPost(props: Props) {
   const post = await load(props);
   if (!post) notFound();
   const toc = headings(post.body);
-  const more = await morePosts(post.id);
+  const more = await cachedMorePosts(post.id);
   const structured = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",

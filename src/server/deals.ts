@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { websiteURL } from "~/lib/launch";
+import { refreshCatalog } from "~/server/catalog-refresh";
 import { db } from "~/server/db";
 import { promoteDueLaunches } from "~/server/schedule";
 
@@ -70,6 +71,7 @@ export async function saveDeal(
     create: { productId, ...data },
     update: data,
   });
+  refreshCatalog();
   return { ok: true };
 }
 
@@ -78,6 +80,7 @@ export async function removeDeal(productId: string, userId: string) {
   const { count } = await db.productDeal.deleteMany({
     where: { productId, product: { userId } },
   });
+  if (count) refreshCatalog();
   return count > 0;
 }
 

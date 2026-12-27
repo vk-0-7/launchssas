@@ -6,10 +6,10 @@ import { RiArrowRightLine } from "react-icons/ri";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { platformsText, pricingText, ratingText } from "~/lib/compare-format";
 import {
-  alternativesFor,
   comparePath,
   MIN_ALTERNATIVES,
 } from "~/server/compare";
+import { cachedAlternatives } from "~/server/catalog-cache";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
 
@@ -18,7 +18,7 @@ export const revalidate = 3600;
 type Params = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const found = await alternativesFor((await params).id).catch(() => null);
+  const found = await cachedAlternatives((await params).id).catch(() => null);
   if (!found) return { robots: { index: false, follow: false } };
   const { product, alternatives } = found;
   const names = alternatives
@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 export default async function AlternativesPage({ params }: Params) {
-  const found = await alternativesFor((await params).id).catch(() => null);
+  const found = await cachedAlternatives((await params).id).catch(() => null);
   if (!found) notFound();
   const { product, alternatives } = found;
 

@@ -1,12 +1,11 @@
 import { type MetadataRoute } from "next";
 import { CATEGORIES, categoryFor } from "~/config/categories";
 import { MIN_ALTERNATIVES } from "~/server/compare";
-import { categoryCounts } from "~/server/listings";
+import { cachedCategoryCounts, cachedSitemapPosts, cachedSitemapProducts } from "~/server/catalog-cache";
 import { directoryCatalog } from "~/config/directories";
 import { availableLists } from "~/config/directory-lists";
 import { SEO_TOOLS } from "~/config/seo-tools";
 import { siteConfig } from "~/config/site";
-import { db } from "~/server/db";
 
 export const revalidate = 3600;
 
@@ -41,19 +40,10 @@ const pages = [
 
 async function productPages(origin: string): Promise<MetadataRoute.Sitemap> {
   try {
-    const products = await db.productLaunch.findMany({
-      where: { published: true },
-      select: { id: true, userId: true, createdAt: true, editedAt: true },
-      orderBy: { createdAt: "desc" },
-      take: 45000,
-    });
+    const { products, listings } = await cachedSitemapProducts();
     const makers = [...new Set(products.map((product) => product.userId))];
     // An alternatives page is worth indexing once its category has enough.
-    const counts = await categoryCounts();
-    const listings = await db.catalogListing.findMany({
-      where: { kind: "product", sample: false },
-      select: { slug: true, category: true },
-    });
+    const counts = await cachedCategoryCounts();
     const withAlternatives = listings.filter(
       (listing) =>
         (counts.get(categoryFor(listing.category).slug) ?? 0) >
@@ -85,12 +75,7 @@ async function productPages(origin: string): Promise<MetadataRoute.Sitemap> {
 
 async function blogPages(origin: string): Promise<MetadataRoute.Sitemap> {
   try {
-    const posts = await db.blogPost.findMany({
-      where: { publishedAt: { not: null, lte: new Date() } },
-      select: { slug: true, updatedAt: true },
-      orderBy: { publishedAt: "desc" },
-      take: 5000,
-    });
+    const posts = await cachedSitemapPosts();
     return posts.map((post) => ({
       url: `${origin}/blog/${post.slug}`,
       lastModified: post.updatedAt,

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LaunchList } from "~/components/catalog/LaunchList";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
-import { launchRows } from "~/server/listings";
+import { cachedTopRows } from "~/server/catalog-cache";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
 
@@ -16,10 +16,7 @@ export const metadata: Metadata = {
 };
 
 export default async function TopPage() {
-  const rows = await launchRows(
-    {},
-    { take: 100, orderBy: [{ score: "desc" }, { launchedAt: "desc" }] },
-  ).catch(() => []);
+  const rows = await cachedTopRows().catch(() => []);
   return (
     <LaunchShell className="product-page">
       <article className="product list-page">

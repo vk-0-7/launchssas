@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { readDetails } from "~/lib/launch";
 import { db } from "~/server/db";
 import { goLiveAt } from "~/server/schedule";
-import { refreshCatalog } from "~/server/catalog-cache";
+import { refreshCatalog } from "~/server/catalog-refresh";
 
 type Tx = Prisma.TransactionClient;
 

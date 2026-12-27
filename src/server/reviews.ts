@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isLaunchMaker, madeBy } from "~/server/co-makers";
+import { refreshCatalog } from "~/server/catalog-refresh";
 import { db } from "~/server/db";
 import { allow } from "~/server/rate-limit";
 import { isUpcoming } from "~/server/schedule";
@@ -61,6 +62,7 @@ export async function saveReview(
       skipDuplicates: true,
     });
   });
+  refreshCatalog();
   return { ok: true };
 }
 
@@ -74,6 +76,7 @@ export async function deleteReview(
   const { count } = await db.productReview.deleteMany({
     where: { id: reviewId, productId, ...(asAdmin ? {} : { userId }) },
   });
+  if (count) refreshCatalog();
   return count > 0;
 }
 
@@ -90,6 +93,7 @@ export async function replyToReview(
       ? { makerReply: reply, repliedAt: new Date() }
       : { makerReply: null, repliedAt: null },
   });
+  if (count) refreshCatalog();
   return count > 0;
 }
 

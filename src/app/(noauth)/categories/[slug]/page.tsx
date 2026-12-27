@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { LaunchList } from "~/components/catalog/LaunchList";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { CATEGORIES, categoryBySlug } from "~/config/categories";
-import { categoryRows } from "~/server/listings";
+import { cachedCategoryRows } from "~/server/catalog-cache";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
 
@@ -35,7 +35,7 @@ export default async function CategoryPage({
 }) {
   const category = categoryBySlug((await params).slug);
   if (!category) notFound();
-  const rows = await categoryRows(category.slug).catch(() => []);
+  const rows = await cachedCategoryRows(category.slug).catch(() => []);
   return (
     <LaunchShell className="product-page">
       <article className="product list-page">

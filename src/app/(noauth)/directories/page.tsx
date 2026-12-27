@@ -4,7 +4,7 @@ import { auth } from "~/lib/auth";
 import type { Metadata } from "next";
 
 import { DirectoryBoard } from "~/components/catalog/DirectoryBoard";
-import { loadCatalog } from "~/server/catalog";
+import { loadCachedDirectories } from "~/server/catalog-cache";
 import { SITE_CONFIG } from "~/server/directory/sites";
 
 export const metadata: Metadata = {
@@ -33,7 +33,7 @@ export default async function DirectoriesPage({
           ),
       );
   }
-  const listings = await loadCatalog("directory");
+  const listings = await loadCachedDirectories();
   return (
     <DirectoryBoard
       listings={listings}

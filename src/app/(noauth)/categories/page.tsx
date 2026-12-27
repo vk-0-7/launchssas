@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { CATEGORIES } from "~/config/categories";
-import { categoryCounts } from "~/server/listings";
+import { cachedCategoryCounts } from "~/server/catalog-cache";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
 
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 export default async function CategoriesPage() {
-  const counts = await categoryCounts().catch(() => new Map<string, number>());
+  const counts = await cachedCategoryCounts().catch(() => new Map<string, number>());
   return (
     <LaunchShell className="product-page">
       <article className="product list-page">

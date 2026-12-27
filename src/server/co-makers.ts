@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { displayName } from "~/lib/display-name";
+import { refreshCatalog } from "~/server/catalog-refresh";
 import { db } from "~/server/db";
 import { allow } from "~/server/rate-limit";
 
@@ -117,6 +118,7 @@ async function dropInvite(id: string, productId: string, email: string) {
       },
     }),
   ]);
+  refreshCatalog();
 }
 
 /** Invites waiting for this person's answer, and launches they joined. */
@@ -185,6 +187,7 @@ export async function answerInvite(
     },
     data: { userId: user.id, acceptedAt: new Date() },
   });
+  if (count) refreshCatalog();
   return count > 0;
 }
 

@@ -3,7 +3,7 @@ import sharp from "sharp";
 import type { MakerProfileInput } from "~/lib/maker-profile";
 import { db } from "~/server/db";
 import { dodo } from "~/server/dodo";
-import { refreshCatalog } from "~/server/catalog-cache";
+import { refreshCatalog } from "~/server/catalog-refresh";
 
 /** Saves a person's name, photo, bio and links. False: unreadable photo. */
 export async function saveProfile(
@@ -43,6 +43,7 @@ export async function saveProfile(
       },
     }),
   ]);
+  refreshCatalog();
   return true;
 }
 

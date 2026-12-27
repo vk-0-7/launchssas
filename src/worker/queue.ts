@@ -410,6 +410,13 @@ export async function sweep(now = new Date()) {
 }
 
 const LIVE_CHECK_EVERY = 6 * 60 * MINUTE;
+/**
+ * Checks happen in shared rounds (00:00, 06:00, 12:00 and 18:00 UTC), not
+ * 6 hours after each listing's own last check: that gave every listing its
+ * own time, and the worker woke the database for each of them.
+ */
+const roundStart = (now: Date) =>
+  Math.floor(now.getTime() / LIVE_CHECK_EVERY) * LIVE_CHECK_EVERY;
 const LIVE_CHECK_FOR = 30 * 24 * 60 * MINUTE;
 
 /** Submitted listings whose live check is due (or will be, after `now`). */
@@ -436,7 +443,7 @@ export async function checkLiveListings(
       ...checkable(now),
       OR: [
         { checkedAt: null },
-        { checkedAt: { lt: new Date(now.getTime() - LIVE_CHECK_EVERY) } },
+        { checkedAt: { lt: new Date(roundStart(now)) } },
       ],
     },
     select: {
@@ -501,13 +508,12 @@ export async function nextDueAt(now = new Date()) {
     }),
     db.directoryTask.findFirst({
       where: { ...checkable(now), checkedAt: { not: null } },
-      orderBy: { checkedAt: "asc" },
-      select: { checkedAt: true },
+      select: { id: true },
     }),
   ]);
   const times = [
     retry?.runAfter.getTime(),
-    check?.checkedAt && check.checkedAt.getTime() + LIVE_CHECK_EVERY,
+    check && roundStart(now) + LIVE_CHECK_EVERY,
   ].filter((time): time is number => typeof time === "number");
   return times.length ? Math.min(...times) : null;
 }

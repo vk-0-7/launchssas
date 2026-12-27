@@ -3,7 +3,8 @@ import Link from "next/link";
 import { LaunchList } from "~/components/catalog/LaunchList";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { launchWeek, WEEK_MS, weekLabel } from "~/lib/launch-week";
-import { launchRows, type LaunchRow } from "~/server/listings";
+import { cachedUpcomingRows } from "~/server/catalog-cache";
+import type { LaunchRow } from "~/server/listings";
 import { FREE_PER_WEEK } from "~/server/schedule";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
@@ -25,13 +26,7 @@ const range = new Intl.DateTimeFormat("en", {
 });
 
 export default async function UpcomingPage() {
-  const rows = await launchRows(
-    { kind: "upcoming-product" },
-    {
-      take: 500,
-      orderBy: [{ launchedAt: "asc" }, { featured: "desc" }, { name: "asc" }],
-    },
-  ).catch(() => [] as LaunchRow[]);
+  const rows = await cachedUpcomingRows().catch(() => [] as LaunchRow[]);
   const weeks = new Map<number, LaunchRow[]>();
   for (const row of rows) {
     const week = launchWeek(row.launchedAt!);

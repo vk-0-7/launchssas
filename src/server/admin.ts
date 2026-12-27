@@ -15,7 +15,7 @@ import {
 } from "~/server/refunds";
 import { deleteComment } from "~/server/engagement";
 import { isUniqueViolation, lockWebsite } from "~/server/publish";
-import { refreshCatalog } from "~/server/catalog-cache";
+import { refreshCatalog } from "~/server/catalog-refresh";
 
 type Tx = Prisma.TransactionClient;
 export const PAGE_SIZE = 25;

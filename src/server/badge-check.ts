@@ -1,5 +1,6 @@
 import { load } from "cheerio";
 import { siteConfig } from "~/config/site";
+import { refreshCatalog } from "~/server/catalog-refresh";
 import { db } from "~/server/db";
 import { readPublicResource } from "~/server/product-resource";
 
@@ -76,6 +77,7 @@ export async function verifyBadge(
       badgeVerifiedAt: found ? (launch.badgeVerifiedAt ?? now) : null,
     },
   });
+  refreshCatalog();
   return { ok: true, found };
 }
 
@@ -121,6 +123,7 @@ export async function recheckBadges(limit = 20, now = Date.now()) {
     }),
   );
   const removed = results.filter((found) => found === false).length;
+  if (removed) refreshCatalog();
   return { checked: due.length, removed };
 }
 

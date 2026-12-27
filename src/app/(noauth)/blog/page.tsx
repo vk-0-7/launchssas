@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { RiRssLine } from "react-icons/ri";
 import { LaunchShell } from "~/components/catalog/LaunchShell";
-import { BLOG_PAGE_SIZE, listPosts } from "~/server/blog";
+import { BLOG_PAGE_SIZE } from "~/server/blog";
+import { cachedPosts } from "~/server/catalog-cache";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
 import "~/styles/blog.css";
@@ -36,7 +37,7 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
 
 export default async function BlogIndex({ searchParams }: Props) {
   const page = pageOf((await searchParams).page);
-  const { posts, total } = await listPosts(page);
+  const { posts, total } = await cachedPosts(page);
   const last = Math.max(1, Math.ceil(total / BLOG_PAGE_SIZE));
 
   return (

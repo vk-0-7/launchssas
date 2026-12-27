@@ -13,7 +13,7 @@ import {
   directoryList,
   listDirectories,
 } from "~/config/directory-lists";
-import { loadCatalog } from "~/server/catalog";
+import { loadCachedDirectories } from "~/server/catalog-cache";
 import "~/styles/launches.css";
 import "~/styles/directories.css";
 
@@ -42,7 +42,7 @@ const { growth } = DIRECTORY_PLANS;
 export default async function DirectoryListPage({ params }: Params) {
   const list = directoryList((await params).list);
   if (!list) notFound();
-  const catalog = await loadCatalog("directory");
+  const catalog = await loadCachedDirectories();
   const lists = availableLists(catalog);
   if (!lists.includes(list)) notFound();
   const rows = listDirectories(list, catalog);

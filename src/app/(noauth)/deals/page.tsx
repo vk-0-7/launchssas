@@ -5,7 +5,7 @@ import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { DealOffer } from "~/components/catalog/ProductDeal";
 import { categoryFor } from "~/config/categories";
 import { readDetails } from "~/lib/launch";
-import { activeDeals } from "~/server/deals";
+import { cachedDeals } from "~/server/catalog-cache";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
 
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 };
 
 export default async function DealsPage() {
-  const deals = await activeDeals().catch(() => []);
+  const deals = await cachedDeals().catch(() => []);
   return (
     <LaunchShell className="product-page">
       <article className="product list-page">

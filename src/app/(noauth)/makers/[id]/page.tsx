@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RiChat3Line, RiVerifiedBadgeFill } from "react-icons/ri";
 import { headers } from "next/headers";
+import { cache } from "react";
 import { FollowButton } from "~/components/catalog/FollowButton";
 import { auth } from "~/lib/auth";
 import { followState } from "~/server/follows";
@@ -11,6 +12,7 @@ import { LaunchShell } from "~/components/catalog/LaunchShell";
 import { PROFILE_LINKS } from "~/lib/maker-profile";
 import { displayName } from "~/lib/display-name";
 import { launchWeek, weekLabel } from "~/lib/launch-week";
+import { cachedMaker } from "~/server/catalog-cache";
 import { loadMaker } from "~/server/makers";
 import "~/styles/launches.css";
 import "~/styles/product-page.css";
@@ -23,12 +25,24 @@ const joined = new Intl.DateTimeFormat("en", {
   timeZone: "UTC",
 });
 
+const viewer = cache(
+  async () => (await auth.api.getSession({ headers: await headers() }))?.user,
+);
+
+/** Signed-in people see live data; everyone else the shared cached copy. */
+const load = cache(async (id: string) => {
+  const viewerId = (await viewer())?.id;
+  if (!viewerId) return cachedMaker(id);
+  const maker = await loadMaker(id);
+  return maker && { maker, follow: await followState(maker.id, viewerId) };
+});
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
-  const maker = await loadMaker((await params).id);
+  const maker = (await load((await params).id))?.maker;
   if (!maker) return { robots: { index: false, follow: false } };
   const name = displayName(maker.name, "Maker");
   const names = maker.launches.map((launch) => launch.name);
@@ -46,11 +60,10 @@ export default async function MakerPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const maker = await loadMaker((await params).id);
-  if (!maker) notFound();
-  const session = await auth.api.getSession({ headers: await headers() });
-  const viewerId = session?.user?.id;
-  const follow = await followState(maker.id, viewerId);
+  const loaded = await load((await params).id);
+  if (!loaded) notFound();
+  const { maker, follow } = loaded;
+  const viewerId = (await viewer())?.id;
   const name = displayName(maker.name, "Maker");
   const links = PROFILE_LINKS.filter((link) => maker.makerProfile?.[link.key]);
   const upvotes = maker.launches.reduce((sum, launch) => sum + launch.score, 0);
