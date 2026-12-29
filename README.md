@@ -169,6 +169,10 @@ Makers also get service emails, which can't be turned off, when an admin takes t
 
 The sender is `NOTIFY_EMAIL_FROM`, falling back to `AUTH_EMAIL_FROM`. Without a usable sender, rows are marked `skipped`. Emails are HTML with a plain-text version, and link logos through `/api/products/<id>/logo` (a PNG, because email clients don't show the stored WebP) and `/email/logo.png`, so `NEXT_PUBLIC_APP_URL` must be the public URL. Makers can turn off comment emails, milestone/ranking emails and the weekly winners email separately from **Email notifications** on `/dashboard`. Each email has an unsubscribe link (`/unsubscribe`, which asks before unsubscribing so link scanners can't) and `List-Unsubscribe` one-click headers (`POST /api/email/unsubscribe`), signed with `AUTH_SECRET`.
 
+#### Directory emails
+
+The daily cron also emails makers a short list of the best directories with a link to the full list: a day after their launch goes live, a day after their free directories finish, and once to everyone who launched before (up to 100 a day). At most two per person, 14 days apart, and none after paying for directories. The email never mentions prices or the submission service. Preview it under **Emails** in the admin.
+
 #### Weekly winners email
 
 Every Monday the daily cron (`/api/cron/daily`, scheduled in `vercel.json` for 09:00 UTC) emails last week's top 3 launches to every user who hasn't turned it off. The cron needs `CRON_SECRET` (16+ characters), which Vercel sends as `Authorization: Bearer <secret>`. Without it the route answers 503. The digest is only queued in the first 3 days of a week, so a late or repeated run never sends last week's winners twice or too late (`digest:<week>:<user>` dedupe keys). Each run also sends any queued or retryable emails, in batches, for up to 45 seconds.

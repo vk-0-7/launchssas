@@ -329,9 +329,9 @@ async function render(row: OutboxRow): Promise<RenderedEmail | string> {
         row.userId,
         "offers",
         payload.trigger === "free_done"
-          ? `you used GetLaunched’s free directory submissions for ${content.productName}`
+          ? `you added ${content.productName} to directories with GetLaunched`
           : `you launched ${content.productName} on GetLaunched`,
-        "directory offers",
+        "directory emails",
       ),
       ...content,
     });

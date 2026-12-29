@@ -615,182 +615,76 @@ export function coMakerInviteEmail({
 }
 
 export type DirectoryOfferTrigger = "launch" | "free_done" | "existing";
-export type DirectoryOfferRow = { name: string; live: boolean };
-export type DirectoryOfferPlan = {
+export type DirectoryOfferRow = {
   name: string;
-  detail: string;
-  price: string;
-  url: string;
-  recommended?: boolean;
+  category: string;
+  /** Domain Rating. */
+  rating: number;
+  logoUrl: string;
 };
 
-function sectionTitle(title: string) {
-  return `<div style="width:32px;height:3px;background:${BRAND};border-radius:2px;margin:30px 0 12px;font-size:0;line-height:0;">&nbsp;</div><h2 style="margin:0 0 14px;font-size:19px;line-height:25px;font-weight:750;color:${INK};letter-spacing:-0.2px;">${escapeHtml(title)}</h2>`;
-}
-
-function directoryBoard(
-  title: string,
-  badge: string,
-  rows: DirectoryOfferRow[],
-) {
-  const pill = (live: boolean) =>
-    live
-      ? `<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#e5f6ea;color:#17703a;font-size:12px;font-weight:600;line-height:16px;">Live</span>`
-      : `<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#eef0f4;color:#4b5468;font-size:12px;font-weight:600;line-height:16px;">Submitted</span>`;
+function directoryRows(rows: DirectoryOfferRow[]) {
   const body = rows
-    .map(
-      (row) =>
-        `<tr><td style="padding:11px 16px;border-top:1px solid ${LINE};font-size:14px;line-height:20px;color:${INK};">${escapeHtml(row.name)}</td><td align="right" style="padding:11px 16px;border-top:1px solid ${LINE};">${pill(row.live)}</td></tr>`,
-    )
+    .map((row, index) => {
+      const line = index ? `border-top:1px solid ${LINE};` : "";
+      return `<tr><td width="32" style="padding:12px 0 12px 16px;${line}"><img src="${escapeHtml(row.logoUrl)}" width="32" height="32" alt="" style="display:block;border-radius:8px;"></td><td style="padding:12px;${line}"><div style="font-size:15px;line-height:20px;font-weight:700;color:${INK};">${escapeHtml(row.name)}</div><div style="font-size:13px;line-height:18px;color:${COPY};">${escapeHtml(row.category)}</div></td><td align="right" style="padding:12px 16px 12px 0;${line}font-size:13px;line-height:18px;font-weight:700;color:${INK};white-space:nowrap;">DR ${row.rating}</td></tr>`;
+    })
     .join("");
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 6px;background:#f7f8fa;border:1px solid ${LINE};border-radius:16px;"><tr><td style="padding:16px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border:1px solid ${LINE};border-radius:12px;">
-<tr><td style="padding:14px 16px 12px;font-size:15px;line-height:20px;font-weight:700;color:${INK};">${escapeHtml(title)}</td><td align="right" style="padding:14px 16px 12px;"><span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#fff1e8;color:#b5440a;font-size:12px;font-weight:600;line-height:16px;">${escapeHtml(badge)}</span></td></tr>
-${body}
-</table></td></tr></table>`;
-}
-
-function planRows(plans: DirectoryOfferPlan[]) {
-  const rows = plans
-    .map(
-      (plan, index) =>
-        `<tr><td style="padding:16px 18px;${index ? `border-top:1px solid ${LINE};` : ""}">
-  <a href="${escapeHtml(plan.url)}" style="font-size:15px;line-height:21px;font-weight:700;color:${INK};text-decoration:none;">${escapeHtml(plan.name)}</a>${plan.recommended ? ` <span style="display:inline-block;padding:2px 9px;margin-left:4px;border-radius:999px;background:#fff1e8;color:#b5440a;font-size:12px;font-weight:600;line-height:16px;vertical-align:1px;">Recommended</span>` : ""}
-  <div style="font-size:13px;line-height:19px;color:${COPY};margin-top:2px;">${escapeHtml(plan.detail)}</div>
-</td><td align="right" valign="middle" style="padding:16px 18px;${index ? `border-top:1px solid ${LINE};` : ""}font-size:20px;line-height:24px;font-weight:750;color:${INK};white-space:nowrap;">${escapeHtml(plan.price)}</td></tr>`,
-    )
-    .join("");
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;border:1px solid ${LINE};border-radius:14px;">${rows}</table>`;
-}
-
-function proofRows(lines: string[]) {
-  const rows = lines
-    .map(
-      (line, index) =>
-        `<tr><td width="28" valign="top" style="padding:12px 0 12px 16px;${index ? `border-top:1px solid ${LINE};` : ""}font-size:15px;line-height:20px;color:#17703a;font-weight:700;">✓</td><td style="padding:12px 16px 12px 6px;${index ? `border-top:1px solid ${LINE};` : ""}font-size:14px;line-height:20px;color:${INK};">${escapeHtml(line)}</td></tr>`,
-    )
-    .join("");
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 6px;border:1px solid ${LINE};border-radius:14px;">${rows}</table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;border:1px solid ${LINE};border-radius:14px;">${body}</table>`;
 }
 
 /**
- * The offer of the paid directory service: after a launch goes live, after
- * the free directories finish, or once to makers who launched before. Every
- * number in it is real (worked out when it is sent); the board is marked
- * "Example" unless it shows the maker's own listings.
+ * Shows makers a few of the best directories, one result and a button to the
+ * full list. It says nothing about prices, plans or our submission service:
+ * people find those on the page.
  */
 export function directoryOfferEmail({
   links,
   trigger,
   productName,
-  listed = 0,
-  live = 0,
-  board,
-  proof,
-  plans,
-  timing,
-  plansUrl,
+  directories,
   listUrl,
 }: {
   links: EmailLinks;
   trigger: DirectoryOfferTrigger;
   productName: string;
-  /** Free orders: how many of their directories went through. */
-  listed?: number;
-  live?: number;
-  /** Their own listings (free_done) or an example. */
-  board: { own: boolean; rows: DirectoryOfferRow[] };
-  /** Lines like "250 of 250 directories submitted", from recent orders. */
-  proof: string[];
-  plans: DirectoryOfferPlan[];
-  /** e.g. "Recent orders finished in about 4 days." */
-  timing: string;
-  plansUrl: string;
+  directories: DirectoryOfferRow[];
   listUrl: string;
 }): RenderedEmail {
-  const most = plans.reduce(
-    (count, plan) => Math.max(count, Number(/\d+/.exec(plan.name)?.[0] ?? 0)),
-    0,
-  );
+  const more = trigger === "free_done";
   const subject = oneLine(
-    trigger === "free_done"
-      ? `${productName} is in ${listed} directories. Want ${most} more?`
-      : trigger === "launch"
-        ? `Next for ${productName}: get listed in ${most} directories`
-        : `Get ${productName} listed in ${most} directories`,
+    more
+      ? `More directories for ${productName}`
+      : `${directories.length} directories to list ${productName} on`,
   );
-  const heading =
-    trigger === "free_done"
-      ? "Your free directories are done"
-      : `Let us submit ${productName} to directories for you`;
-  const how =
-    "Submitting by hand takes hours: every directory asks for the same name, logo and description in a different form, and many want a sign-up and an email confirmation first. We do all of it for you, and your dashboard shows each listing as it goes through.";
-  const intro =
-    trigger === "free_done"
-      ? [
-          `We’ve finished ${productName}’s free directories: ${listed} ${listed === 1 ? "listing is" : "listings are"} submitted${live ? `, ${live} of them already live` : ""}.`,
-          `The free plan only uses directories with an open form. A paid plan adds the ones that need an account and an email confirmation, on top of what you have, in the same dashboard.`,
-        ]
-      : trigger === "launch"
-        ? [
-            `${productName} is live on GetLaunched. The next step most makers take is getting listed in startup and AI directories: every listing is another backlink and another place people find you.`,
-            how,
-          ]
-        : [
-            `Thanks for launching ${productName} on GetLaunched. We now also submit products to startup and AI directories: every listing is another backlink and another place people find you.`,
-            how,
-          ];
-  const boardTitle = board.own
-    ? `${productName}’s directories`
-    : "Your directories";
+  const intro = `Here are ${directories.length} of the best directories for getting ${productName} in front of new people${more ? " next" : ""}.`;
+  const story = "Slizo’s website went from DR 2 to DR 37 in 1 month.";
+  const meaning =
+    "DR (Domain Rating) scores the strength of a website’s backlinks from 0 to 100.";
+  const cta = "Check 300+ more directories";
   const html = layout({
-    preheader: intro[0]!,
-    heading: escapeHtml(heading),
+    preheader: story,
+    heading: escapeHtml(subject),
     links,
     body:
-      intro.map((line) => paragraph(escapeHtml(line))).join("") +
-      (board.rows.length
-        ? directoryBoard(
-            boardTitle,
-            board.own ? "Yours" : "Example",
-            board.rows,
-          )
-        : "") +
-      (proof.length
-        ? sectionTitle("Our recent orders") + proofRows(proof)
-        : "") +
-      sectionTitle("Pick a plan") +
-      planRows(plans) +
-      paragraph(escapeHtml(`One payment, no subscription. ${timing}`)) +
-      `<div style="margin:0 0 14px;">${button(plansUrl, trigger === "free_done" ? "Add more directories" : "See the plans")}</div>` +
-      `<p style="margin:0;font-size:14px;line-height:21px;"><a href="${escapeHtml(listUrl)}" style="color:${COPY};text-decoration:underline;">Rather do it yourself? See the full directory list</a></p>`,
+      paragraph(escapeHtml(intro)) +
+      directoryRows(directories) +
+      `<div style="margin:0 0 20px;padding:16px 18px;background:#fff1e8;border-radius:14px;"><div style="font-size:17px;line-height:24px;font-weight:750;color:${INK};">${escapeHtml(story)}</div><div style="margin-top:4px;font-size:13px;line-height:19px;color:${COPY};">${escapeHtml(meaning)}</div></div>` +
+      `<div style="margin:0 0 4px;">${button(listUrl, cta)}</div>`,
   });
   const text = [
     subject,
     "",
-    ...intro.flatMap((line) => [line, ""]),
-    ...(board.rows.length
-      ? [
-          `${boardTitle}${board.own ? "" : " (example)"}:`,
-          ...board.rows.map(
-            (row) => `- ${row.name}: ${row.live ? "Live" : "Submitted"}`,
-          ),
-          "",
-        ]
-      : []),
-    ...(proof.length
-      ? ["Our recent orders:", ...proof.map((line) => `- ${line}`), ""]
-      : []),
-    "Plans:",
-    ...plans.map(
-      (plan) =>
-        `- ${plan.name}, ${plan.price}${plan.recommended ? " (recommended)" : ""}: ${plan.detail}. ${plan.url}`,
+    intro,
+    "",
+    ...directories.map(
+      (row) => `- ${row.name} (${row.category}), DR ${row.rating}`,
     ),
     "",
-    `One payment, no subscription. ${timing}`,
+    story,
+    meaning,
     "",
-    `See the plans: ${plansUrl}`,
-    `Rather do it yourself? The full directory list: ${listUrl}`,
+    `${cta}: ${listUrl}`,
   ].join("\n");
   return { subject, html, text: text + textFooter(links) };
 }

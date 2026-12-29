@@ -1,24 +1,17 @@
 import { Prisma } from "@prisma/client";
 import { absoluteUrl } from "~/config/site";
-import {
-  DIRECTORY_PLAN_IDS,
-  DIRECTORY_PLANS,
-  FREE_DIRECTORY_PLAN,
-  type DirectoryPlan,
-} from "~/config/directory-service";
+import { directoryCatalog } from "~/config/directories";
 import { db } from "~/server/db";
-import { SITE_CONFIG } from "~/server/directory/sites";
 import type {
-  DirectoryOfferPlan,
   DirectoryOfferRow,
   DirectoryOfferTrigger,
 } from "~/server/email-templates";
 
 /**
- * Emails that offer the paid directory service, at the moments it is most
- * useful: a day after someone's launch goes live, a day after their free
- * directories finish, and once (sent by an admin) to makers who launched
- * before. Nobody gets more than OFFER_LIMIT of them, never two within
+ * Emails that show makers directories worth listing on, with a button to the
+ * full list: a day after someone's launch goes live, a day after their free
+ * directories finish, and once to makers who launched before. All sent by the
+ * daily job. Nobody gets more than OFFER_LIMIT of them, never two within
  * OFFER_GAP_DAYS, and none once they have paid for directories (or bought
  * the bundle, which includes them). They can be turned off like any other
  * optional email (the "offers" setting).
@@ -30,6 +23,8 @@ export const OFFER_GAP_DAYS = 14;
 /** The automatic offers go out a day after their moment, for two days. */
 const AFTER = 1 * DAY;
 const UNTIL = 3 * DAY;
+/** Existing makers emailed per daily run, so the job ends in time. */
+const EXISTING_PER_RUN = 100;
 
 export const OFFER_KIND = "directory_offer";
 export type DirectoryOfferPayload = {
@@ -38,20 +33,17 @@ export type DirectoryOfferPayload = {
   orderId?: string;
 };
 
-/**
- * Directories our agent has submitted to for real orders, for the example
- * board (directory-offers.test checks they are in the list).
- */
-export const EXAMPLE_DIRECTORIES = [
-  ["tinylaunch.com", true],
-  ["manytools.com", true],
-  ["toolsforhumans.ai", false],
-  ["infrabase.ai", false],
-  ["nextool.ai", false],
+/** The directories in the email, by slug in the directory catalog. */
+export const FEATURED_DIRECTORIES = [
+  "producthunt-com",
+  "g2-com",
+  "crunchbase-com",
+  "fazier-com",
+  "saashub-com",
+  "alternativeto-net",
+  "indiehackers-com",
+  "peerpush-com",
 ] as const;
-
-const LISTED = ["submitted", "live"];
-const SITE_NAMES = new Map(SITE_CONFIG.map((site) => [site.domain, site.name]));
 
 type Client = Prisma.TransactionClient | typeof db;
 
@@ -190,10 +182,13 @@ export async function queueDirectoryOffers(now = Date.now()) {
 
 /**
  * Makers with a live launch who have never had an offer and haven't paid
- * for directories: the audience of the one-time email. One launch each, the
- * newest.
+ * for directories: the audience of the one-time email, at most `limit` of
+ * them. One launch each, the newest.
  */
-export async function existingMakerAudience(now = Date.now()) {
+export async function existingMakerAudience(
+  now = Date.now(),
+  limit = EXISTING_PER_RUN,
+) {
   const live = await db.catalogListing.findMany({
     where: { kind: "product", launchedAt: { lte: new Date(now - AFTER) } },
     select: { slug: true },
@@ -219,6 +214,7 @@ export async function existingMakerAudience(now = Date.now()) {
   const audience: { userId: string; productId: string }[] = [];
   const seen = new Set<string>();
   for (const launch of launches) {
+    if (audience.length >= limit) break;
     if (seen.has(launch.userId) || offered.has(launch.userId)) continue;
     seen.add(launch.userId);
     if (await offerBlocker(launch.userId, now)) continue;
@@ -227,7 +223,10 @@ export async function existingMakerAudience(now = Date.now()) {
   return audience;
 }
 
-/** Queues the one-time offer to existing makers. Returns how many. */
+/**
+ * The other daily part: the one-time email to existing makers, a batch a day
+ * until everyone has had it. Returns how many were queued.
+ */
 export async function queueExistingMakerOffers(now = Date.now()) {
   let queued = 0;
   for (const maker of await existingMakerAudience(now))
@@ -244,241 +243,79 @@ export async function queueExistingMakerOffers(now = Date.now()) {
   return queued;
 }
 
-/** Real results of recent finished paid orders, for the email. */
-export async function offerProof() {
-  const orders = await db.directoryOrder.findMany({
-    where: {
-      priceCents: { gt: 0 },
-      status: "paid",
-      completedAt: { not: null },
-      paidAt: { not: null },
-    },
-    orderBy: { completedAt: "desc" },
-    take: 3,
-    select: {
-      directoryLimit: true,
-      paidAt: true,
-      completedAt: true,
-      _count: { select: { tasks: { where: { status: { in: LISTED } } } } },
-    },
+export function featuredDirectories(): DirectoryOfferRow[] {
+  return FEATURED_DIRECTORIES.flatMap((slug) => {
+    const row = directoryCatalog.find((item) => item.slug === slug);
+    return row
+      ? [
+          {
+            name: row.name,
+            category: row.category,
+            rating: row.score,
+            logoUrl: absoluteUrl(row.icon),
+          },
+        ]
+      : [];
   });
-  const proof = orders
-    .filter((order) => order._count.tasks > 0)
-    .map(
-      (order) =>
-        `${order._count.tasks.toLocaleString("en-US")} of ${order.directoryLimit.toLocaleString("en-US")} directories submitted`,
-    );
-  const total = await db.directoryTask.count({
-    where: { status: { in: LISTED } },
-  });
-  if (total >= 100)
-    proof.push(
-      `${total.toLocaleString("en-US")} listings submitted for makers so far`,
-    );
-  const hours = orders
-    .map(
-      (order) =>
-        (order.completedAt!.getTime() - order.paidAt!.getTime()) / 36e5,
-    )
-    .sort((a, b) => a - b);
-  const median = hours.length
-    ? hours.length % 2
-      ? hours[(hours.length - 1) / 2]!
-      : (hours[hours.length / 2 - 1]! + hours[hours.length / 2]!) / 2
-    : null;
-  const days = median === null ? null : Math.max(1, Math.round(median / 24));
-  const timing =
-    days === null
-      ? "Most orders finish within a week."
-      : `Recent orders finished in about ${days} day${days === 1 ? "" : "s"}.`;
-  return { proof, timing };
 }
 
-const PLAN_DETAIL: Record<DirectoryPlan, string> = {
-  starter:
-    "Startup, SaaS and AI directories. Sign-ups and email confirmations done for you",
-  growth: `Everything in ${DIRECTORY_PLANS.starter.directoryCount}, plus ${DIRECTORY_PLANS.growth.directoryCount - DIRECTORY_PLANS.starter.directoryCount} more directories`,
-};
+const listUrl = () => absoluteUrl("/directories#all-directories");
 
-/**
- * The plans in the email. Someone with a free order upgrades it from its
- * dashboard (paid directories are added on top); everyone else orders for
- * their website, with the plan already picked.
- */
-export function offerPlans({
-  website,
-  upgradeOrderId,
-}: {
-  website: string | null;
-  upgradeOrderId: string | null;
-}) {
-  const orderUrl = (plan: DirectoryPlan) =>
-    upgradeOrderId
-      ? absoluteUrl(`/dashboard/directories/${upgradeOrderId}`)
-      : absoluteUrl(
-          `/directories?${new URLSearchParams({
-            submit: "1",
-            plan,
-            ...(website ? { url: website } : {}),
-          }).toString()}`,
-        );
-  const plans: DirectoryOfferPlan[] = [];
-  if (!upgradeOrderId)
-    plans.push({
-      name: FREE_DIRECTORY_PLAN.name,
-      detail: "Open forms only, a free way to try it",
-      price: "Free",
-      url: absoluteUrl("/free-directories"),
-    });
-  for (const id of DIRECTORY_PLAN_IDS)
-    plans.push({
-      name: DIRECTORY_PLANS[id].name,
-      detail: PLAN_DETAIL[id],
-      price: `$${DIRECTORY_PLANS[id].price}`,
-      url: orderUrl(id),
-      recommended: id === "growth",
-    });
-  return {
-    plans,
-    plansUrl: upgradeOrderId
-      ? absoluteUrl(`/dashboard/directories/${upgradeOrderId}`)
-      : absoluteUrl("/directories#plans"),
-    listUrl: absoluteUrl("/directories#all-directories"),
-  };
-}
-
-export function exampleBoard(): DirectoryOfferRow[] {
-  return EXAMPLE_DIRECTORIES.map(([domain, live]) => ({
-    name: SITE_NAMES.get(domain) ?? domain,
-    live,
-  }));
-}
-
-/**
- * Everything the offer email shows, worked out when it is sent, or why it
- * shouldn't be sent any more.
- */
+/** What the email shows, or why it shouldn't be sent any more. */
 export async function offerContent(
   userId: string,
   payload: DirectoryOfferPayload,
   productId: string | null,
 ) {
   if (await isCustomer(userId)) return "already_customer" as const;
-  const free = await db.directoryOrder.findFirst({
-    where: { userId, priceCents: 0, status: "paid" },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, siteKey: true, name: true },
-  });
   let productName: string;
-  let website: string | null = null;
-  let upgradeOrderId: string | null = null;
-  let listed = 0;
-  let live = 0;
-  let board: { own: boolean; rows: DirectoryOfferRow[] } = {
-    own: false,
-    rows: exampleBoard(),
-  };
   if (payload.trigger === "free_done") {
     const order = await db.directoryOrder.findUnique({
       where: { id: payload.orderId ?? "" },
-      select: {
-        id: true,
-        userId: true,
-        name: true,
-        priceCents: true,
-        tasks: {
-          where: { status: { in: LISTED } },
-          select: { siteDomain: true, status: true },
-        },
-      },
+      select: { userId: true, name: true },
     });
-    if (!order || order.userId !== userId) return "order_deleted" as const;
-    if (order.priceCents > 0) return "already_customer" as const;
+    if (order?.userId !== userId) return "order_deleted" as const;
     productName = order.name;
-    upgradeOrderId = order.id;
-    listed = order.tasks.length;
-    live = order.tasks.filter((task) => task.status === "live").length;
-    if (!listed) return "nothing_listed" as const;
-    board = {
-      own: true,
-      rows: [...order.tasks]
-        .sort(
-          (a, b) => Number(b.status === "live") - Number(a.status === "live"),
-        )
-        .slice(0, 5)
-        .map((task) => ({
-          name: SITE_NAMES.get(task.siteDomain) ?? task.siteDomain,
-          live: task.status === "live",
-        })),
-    };
   } else {
     const launch = productId
       ? await db.productLaunch.findUnique({
           where: { id: productId },
-          select: { name: true, website: true, siteKey: true, published: true },
+          select: { name: true, published: true },
         })
       : null;
     if (!launch?.published) return "product_deleted" as const;
     productName = launch.name;
-    website = launch.website;
-    // Their free order is for this website: they upgrade it instead.
-    if (free && free.siteKey === launch.siteKey) upgradeOrderId = free.id;
   }
-  const { proof, timing } = await offerProof();
-  const { plans, plansUrl, listUrl } = offerPlans({ website, upgradeOrderId });
-  // Someone who already had the free gift (for another site) can't get it again.
-  const shownPlans =
-    free && !upgradeOrderId
-      ? plans.filter((plan) => plan.price !== "Free")
-      : plans;
   return {
     trigger: payload.trigger,
     productName,
-    listed,
-    live,
-    board,
-    proof,
-    timing,
-    plans: shownPlans,
-    plansUrl,
-    listUrl,
+    directories: featuredDirectories(),
+    listUrl: listUrl(),
   };
 }
 
 /**
- * The offer as it would go out now, with a made-up product and today's real
- * numbers, for the admin preview. Its links point at the live pages; the
- * unsubscribe link goes nowhere.
+ * The email as it would go out now, with a made-up product, for the admin
+ * preview. The unsubscribe link goes nowhere.
  */
 export async function previewOffer(trigger: DirectoryOfferTrigger) {
   const { directoryOfferEmail } = await import("~/server/email-templates");
-  const free = trigger === "free_done";
-  const { proof, timing } = await offerProof();
-  const { plans, plansUrl, listUrl } = offerPlans({
-    website: "https://example.com",
-    upgradeOrderId: free ? "example-order" : null,
-  });
   return directoryOfferEmail({
     links: {
       siteUrl: absoluteUrl("/"),
       logoUrl: absoluteUrl("/email/logo.png"),
       settingsUrl: absoluteUrl("/dashboard/settings#email-settings"),
       unsubscribeUrl: "#",
-      unsubscribeLabel: "directory offers",
-      reason: free
-        ? "you used GetLaunched’s free directory submissions for Acme"
-        : "you launched Acme on GetLaunched",
+      unsubscribeLabel: "directory emails",
+      reason:
+        trigger === "free_done"
+          ? "you added Acme to directories with GetLaunched"
+          : "you launched Acme on GetLaunched",
     },
     trigger,
     productName: "Acme",
-    listed: free ? 18 : 0,
-    live: free ? 2 : 0,
-    board: { own: free, rows: exampleBoard() },
-    proof,
-    timing,
-    plans,
-    plansUrl,
-    listUrl,
+    directories: featuredDirectories(),
+    listUrl: listUrl(),
   });
 }
 

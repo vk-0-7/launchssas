@@ -5,34 +5,25 @@ vi.mock("~/env", () => ({
 }));
 vi.mock("~/server/db", () => ({ db: {} }));
 
-const { EXAMPLE_DIRECTORIES, exampleBoard, offerPlans } =
+const { FEATURED_DIRECTORIES, featuredDirectories, previewOffer } =
   await import("~/server/directory-offers");
-const { SITE_CONFIG } = await import("~/server/directory/sites");
 
-it("only shows real directories in the example", () => {
-  const domains = new Set(SITE_CONFIG.map((site) => site.domain));
-  for (const [domain] of EXAMPLE_DIRECTORIES)
-    expect(domains.has(domain)).toBe(true);
-  expect(exampleBoard().map((row) => row.name)).toContain("ManyTools");
+it("finds every featured directory in the catalog", () => {
+  expect(featuredDirectories()).toHaveLength(FEATURED_DIRECTORIES.length);
 });
 
-it("links each plan to an order for the maker's website", () => {
-  const { plans, plansUrl } = offerPlans({
-    website: "https://acme.example/",
-    upgradeOrderId: null,
-  });
-  expect(plans.map((plan) => [plan.name, plan.price])).toEqual([
-    ["20 directories", "Free"],
-    ["100 directories", "$49"],
-    ["250 directories", "$99"],
-  ]);
-  expect(plans.find((plan) => plan.recommended)?.name).toBe("250 directories");
-  expect(plans[2]!.url).toMatch(
-    /\/directories\?submit=1&plan=growth&url=https%3A%2F%2Facme\.example%2F$/,
-  );
-  expect(plansUrl).toMatch(/\/directories#plans$/);
-  // Someone with a free order upgrades it instead.
-  const upgrade = offerPlans({ website: null, upgradeOrderId: "o1" });
-  expect(upgrade.plans.map((plan) => plan.price)).toEqual(["$49", "$99"]);
-  expect(upgrade.plansUrl).toMatch(/\/dashboard\/directories\/o1$/);
-});
+it.each(["launch", "free_done", "existing"] as const)(
+  "shows directories and the full list, never prices or our service (%s)",
+  async (trigger) => {
+    const email = await previewOffer(trigger);
+    for (const body of [email.html, email.text]) {
+      expect(body).toContain("Product Hunt");
+      expect(body).toContain("DR 2 to DR 37 in 1 month");
+      expect(body).toContain("Check 300+ more directories");
+      expect(body).toContain("/directories#all-directories");
+    }
+    expect(email.subject + email.text).not.toMatch(
+      /\$|price|plan|free|\bbuy|\bpay|purchase|submit|submission|order/i,
+    );
+  },
+);

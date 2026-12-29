@@ -148,7 +148,6 @@ describe.skipIf(!database)("directory offer emails", () => {
     await launch(id("bundle"), 2 * DAY, "Bundle", { paymentId: "pay_" + run });
     await launch(id("both"), 2 * DAY);
     await launch(id("optout"), 2 * DAY);
-    // The customer's finished paid order is also the "recent order" proof.
     await order(id("customer"), 9900, 0, [
       "manytools.com",
       "sitesee.co",
@@ -216,7 +215,7 @@ describe.skipIf(!database)("directory offer emails", () => {
   });
 
   it("finds existing makers who never had one", async () => {
-    const audience = (await offers.existingMakerAudience(now)).map(
+    const audience = (await offers.existingMakerAudience(now, 10_000)).map(
       (maker) => maker.userId,
     );
     expect(audience).toContain(id("old"));
@@ -236,11 +235,13 @@ describe.skipIf(!database)("directory offer emails", () => {
       payload: { trigger: "existing" },
     });
     expect(
-      (await offers.existingMakerAudience(now)).map((maker) => maker.userId),
+      (await offers.existingMakerAudience(now, 10_000)).map(
+        (maker) => maker.userId,
+      ),
     ).not.toContain(id("old"));
   });
 
-  it("sends real numbers with an unsubscribe link, and skips new customers", async () => {
+  it("sends the directory list with an unsubscribe link, and skips new customers", async () => {
     sendEmail.mockReset();
     sendEmail.mockResolvedValue("message-id");
     // "fresh" buys before the email goes out.
@@ -267,18 +268,12 @@ describe.skipIf(!database)("directory offer emails", () => {
     const free = emails.find(
       (email) => email.to === id("free") + "@example.com",
     )!;
-    expect(free.subject).toBe(
-      `Name<${id("free")}> is in 2 directories. Want 250 more?`,
-    );
+    expect(free.subject).toBe(`More directories for Name<${id("free")}>`);
     expect(free.html).toContain("Name&lt;");
-    expect(free.html).toContain("ManyTools");
-    expect(free.html).toContain(">Yours<");
-    expect(free.html).toContain("3 of 250 directories submitted");
-    // Upgrades go through the free order's dashboard; no second free gift.
+    expect(free.html).toContain("Product Hunt");
     expect(free.html).toContain(
-      `https://getlaunched.test/dashboard/directories/${freeOrder}`,
+      "https://getlaunched.test/directories#all-directories",
     );
-    expect(free.html).not.toContain("/free-directories");
     expect(free.headers).toContainEqual({
       Name: "List-Unsubscribe-Post",
       Value: "List-Unsubscribe=One-Click",
@@ -289,16 +284,8 @@ describe.skipIf(!database)("directory offer emails", () => {
     const old = emails.find(
       (email) => email.to === id("old") + "@example.com",
     )!;
-    expect(old.subject).toBe(
-      `Get Name<${id("old")}> listed in 250 directories`,
-    );
-    expect(old.html).toContain(">Example<");
-    expect(old.html).toContain("/free-directories");
-    expect(old.html).toContain(
-      "/directories?submit=1&amp;plan=growth&amp;url=https%3A%2F%2F" +
-        id("old"),
-    );
-    expect(old.text).toContain("Unsubscribe from directory offers:");
+    expect(old.subject).toBe(`8 directories to list Name<${id("old")}> on`);
+    expect(old.text).toContain("Unsubscribe from directory emails:");
   });
 
   it("turns off with the offers setting", async () => {
